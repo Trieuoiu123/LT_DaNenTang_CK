@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1082424067377",
+    "project_id": "dngo-market-app",
+    "storage_bucket": "dngo-market-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1082424067377:android:f2aa073bfc4af47f305c10",
+        "android_client_info": {
+          "package_name": "com.dngo.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAC04ptfjf4_ePFSPvM44SHjzmIt9_yVSo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

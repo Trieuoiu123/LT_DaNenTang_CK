@@ -41,18 +41,6 @@ class NavigationStateService {
     return RouteName.splash;
   }
 
-  /// Kiểm tra có phải route chính không
-  bool _isMainRoute(String route) {
-    final mainRoutes = [
-      RouteName.main,
-      RouteName.home,
-      RouteName.productList,
-      RouteName.ingredient,
-      RouteName.user,
-    ];
-    return mainRoutes.contains(route);
-  }
-
   /// Reset về trạng thái ban đầu (khi logout)
   Future<void> reset() async {
     await clearSavedRoute();

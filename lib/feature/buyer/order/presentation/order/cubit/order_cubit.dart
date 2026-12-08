@@ -1,54 +1,72 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../../../core/config/app_config.dart';
+import '../../../../../../core/dependency/injection.dart';
 import '../../../../../../core/utils/app_logger.dart';
 import '../../../../../../core/services/order_service.dart';
 import '../../../../../../core/utils/status_formatter.dart';
+import '../../../domain/usecases/order_usecases.dart';
 
 part 'order_state.dart';
 
 /// Cubit quản lý logic cho Order
-/// 
-/// Chức năng:
-/// - Tải danh sách đơn hàng
-/// - Lọc đơn hàng theo trạng thái
-/// - Mở rộng/thu gọn chi tiết đơn hàng
 class OrderCubit extends Cubit<OrderState> {
-  final OrderService _orderService = OrderService();
-  
-  OrderCubit() : super(const OrderInitial());
+  final OrderService _orderService;
+  final GetOrdersUseCase? _getOrdersUseCase;
+
+  OrderCubit({
+    OrderService? orderService,
+    GetOrdersUseCase? getOrdersUseCase,
+  })  : _orderService = orderService ?? getIt<OrderService>(),
+        _getOrdersUseCase = getOrdersUseCase ??
+            (orderService == null && isDependencyRegistered<GetOrdersUseCase>()
+                ? getIt<GetOrdersUseCase>()
+                : null),
+        super(const OrderInitial());
 
   List<Order> _allOrders = [];
   OrderFilterType _currentFilter = OrderFilterType.all;
 
-  /// Tải danh sách đơn hàng từ API
+  /// Tải danh sách đơn hàng từ Firebase/API/Cache
   Future<void> loadOrders() async {
     if (AppConfig.enableApiLogging) {
-      AppLogger.info('Loading orders from API');
+      AppLogger.info('Loading orders');
     }
 
     emit(const OrderLoading());
 
     try {
-      // Gọi API để lấy danh sách đơn hàng
-      final response = await _orderService.getOrders(page: 1, limit: 20);
-
-      // Check if cubit is still open before continuing
-      if (isClosed) return;
-
-      // Convert API response to Order list
-      _allOrders = response.items.map((orderModel) {
-        return Order(
-          orderId: orderModel.maDonHang,
-          shopName: orderModel.diaChiGiaoHang?.name ?? 'Đơn hàng',
-          items: [], // Items sẽ được load khi xem chi tiết
-          totalAmount: orderModel.tongTien,
-          status: _mapOrderStatus(orderModel.tinhTrangDonHang),
-          orderDate: orderModel.thoiGianGiaoHang ?? DateTime.now(),
-          paymentStatus: orderModel.thanhToan?.tinhTrangThanhToan,
-          paymentMethod: orderModel.thanhToan?.hinhThucThanhToan,
-        );
-      }).toList();
+      if (_getOrdersUseCase != null) {
+        final entities = await _getOrdersUseCase(const GetOrdersParams(page: 1, limit: 20));
+        if (isClosed) return;
+        _allOrders = entities
+            .map((e) => Order(
+                  orderId: e.orderId,
+                  shopName: e.shopName,
+                  items: [],
+                  totalAmount: e.totalAmount,
+                  status: _mapOrderStatus(e.status),
+                  orderDate: e.orderDate,
+                  paymentStatus: e.paymentStatus,
+                  paymentMethod: e.paymentMethod,
+                ))
+            .toList();
+      } else {
+        final response = await _orderService.getOrders(page: 1, limit: 20);
+        if (isClosed) return;
+        _allOrders = response.items.map((orderModel) {
+          return Order(
+            orderId: orderModel.maDonHang,
+            shopName: orderModel.diaChiGiaoHang?.name ?? 'Đơn hàng',
+            items: [],
+            totalAmount: orderModel.tongTien,
+            status: _mapOrderStatus(orderModel.tinhTrangDonHang),
+            orderDate: orderModel.thoiGianGiaoHang ?? DateTime.now(),
+            paymentStatus: orderModel.thanhToan?.tinhTrangThanhToan,
+            paymentMethod: orderModel.thanhToan?.hinhThucThanhToan,
+          );
+        }).toList();
+      }
 
       if (AppConfig.enableApiLogging) {
         AppLogger.info('Orders loaded successfully: ${_allOrders.length} orders');

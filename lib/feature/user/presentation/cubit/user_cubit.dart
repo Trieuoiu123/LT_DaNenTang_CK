@@ -1,6 +1,8 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:dngo/feature/user/presentation/cubit/user_state.dart';
+import '../../../../core/dependency/injection.dart';
 import '../../../../core/services/auth/auth_service.dart';
+import '../../../../core/services/order_service.dart';
 import '../../../../core/services/home_state_service.dart';
 import '../../../../core/error/app_exception.dart';
 import '../../../../core/utils/app_logger.dart';
@@ -8,12 +10,22 @@ import '../../../../core/utils/app_logger.dart';
 /// Cubit quản lý state cho User/Account Screen
 class UserCubit extends Cubit<UserState> {
   final AuthService _authService;
+  final OrderService? _orderService;
 
-  UserCubit({AuthService? authService})
-      : _authService = authService ?? AuthService(),
+  UserCubit({
+    AuthService? authService,
+    OrderService? orderService,
+  })  : _authService = authService ??
+            (isDependencyRegistered<AuthService>()
+                ? getIt<AuthService>()
+                : AuthService()),
+        _orderService = orderService ??
+            (isDependencyRegistered<OrderService>()
+                ? getIt<OrderService>()
+                : null),
         super(const UserState());
 
-  /// Load thông tin user từ API
+  /// Load thông tin user và số lượng đơn hàng thật từ API/DB
   Future<void> loadUserData({
     int? pendingOrders,
     int? processingOrders,
@@ -23,21 +35,53 @@ class UserCubit extends Cubit<UserState> {
     emit(state.copyWith(isLoading: true));
 
     try {
-      // Gọi API để lấy thông tin người dùng
       final user = await _authService.getCurrentUser();
 
-      // Check if cubit is still open before emitting
+      int pending = pendingOrders ?? 0;
+      int processing = processingOrders ?? 0;
+      int shipping = shippingOrders ?? 0;
+      int completed = completedOrders ?? 0;
+
+      if (_orderService != null &&
+          pendingOrders == null &&
+          processingOrders == null &&
+          shippingOrders == null &&
+          completedOrders == null) {
+        try {
+          final ordersRes = await _orderService.getOrders(page: 1, limit: 50);
+          for (final order in ordersRes.items) {
+            switch (order.tinhTrangDonHang) {
+              case 'cho_xac_nhan':
+              case 'chua_xac_nhan':
+                pending++;
+                break;
+              case 'da_xac_nhan':
+                processing++;
+                break;
+              case 'dang_giao':
+                shipping++;
+                break;
+              case 'da_giao':
+              case 'hoan_thanh':
+                completed++;
+                break;
+            }
+          }
+        } catch (e) {
+          AppLogger.warning('⚠️ [USER] Không tải được thống kê đơn hàng: $e');
+        }
+      }
+
       if (!isClosed) {
         AppLogger.info('👤 [USER] Loaded user: ${user.tenNguoiDung}');
 
-        // Cập nhật state với thông tin người dùng thực
         emit(state.copyWith(
           userName: user.tenNguoiDung,
-          userImage: 'assets/img/user_profile_image.png', // Sử dụng ảnh mặc định
-          pendingOrders: pendingOrders ?? 1,
-          processingOrders: processingOrders ?? 0,
-          shippingOrders: shippingOrders ?? 3,
-          completedOrders: completedOrders ?? 1,
+          userImage: 'assets/img/user_profile_image.png',
+          pendingOrders: pending,
+          processingOrders: processing,
+          shippingOrders: shipping,
+          completedOrders: completed,
           isLoading: false,
           errorMessage: null,
         ));

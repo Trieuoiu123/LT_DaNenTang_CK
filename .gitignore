@@ -48,3 +48,12 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Secrets & local env
+.env
+.env.*
+functions/.env
+functions/.secret.local
+functions/node_modules/
+serviceAccountKey.json
+*-firebase-adminsdk-*.json

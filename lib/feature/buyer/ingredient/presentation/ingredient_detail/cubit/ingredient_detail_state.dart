@@ -29,6 +29,7 @@ class IngredientDetailState extends Equatable {
   final bool isAddingToCart;
   final String? lastCartActionMessage;
   final bool? lastCartActionSuccess;
+  final bool cartBadgeDirty;
 
   const IngredientDetailState({
     this.maNguyenLieu,
@@ -57,6 +58,7 @@ class IngredientDetailState extends Equatable {
     this.isAddingToCart = false,
     this.lastCartActionMessage,
     this.lastCartActionSuccess,
+    this.cartBadgeDirty = false,
   });
 
   IngredientDetailState copyWith({
@@ -86,6 +88,7 @@ class IngredientDetailState extends Equatable {
     bool? isAddingToCart,
     String? lastCartActionMessage,
     bool? lastCartActionSuccess,
+    bool? cartBadgeDirty,
   }) {
     return IngredientDetailState(
       maNguyenLieu: maNguyenLieu ?? this.maNguyenLieu,
@@ -116,6 +119,7 @@ class IngredientDetailState extends Equatable {
       isAddingToCart: isAddingToCart ?? this.isAddingToCart,
       lastCartActionMessage: lastCartActionMessage, // Luôn reset hoặc set mới
       lastCartActionSuccess: lastCartActionSuccess, // Luôn reset hoặc set mới
+      cartBadgeDirty: cartBadgeDirty ?? false,
     );
   }
 
@@ -147,6 +151,7 @@ class IngredientDetailState extends Equatable {
         isAddingToCart,
         lastCartActionMessage,
         lastCartActionSuccess,
+        cartBadgeDirty,
       ];
 }
 

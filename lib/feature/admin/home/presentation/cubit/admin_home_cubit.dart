@@ -1,13 +1,23 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../../core/dependency/injection.dart';
+import '../../../../../core/services/auth/auth_service.dart';
 import '../../../../../core/services/market_manager_service.dart';
 import 'admin_home_state.dart';
 
 class AdminHomeCubit extends Cubit<AdminHomeState> {
   final MarketManagerService _service;
+  final AuthService? _authService;
 
-  AdminHomeCubit({MarketManagerService? service})
-      : _service = service ?? MarketManagerService(),
+  AdminHomeCubit({
+    MarketManagerService? service,
+    AuthService? authService,
+  })  : _service = service ??
+            (isDependencyRegistered<MarketManagerService>()
+                ? getIt<MarketManagerService>()
+                : MarketManagerService()),
+        _authService = authService ??
+            (isDependencyRegistered<AuthService>() ? getIt<AuthService>() : null),
         super(const AdminHomeState());
 
   String _formatDateTime(DateTime dateTime) {
@@ -23,30 +33,35 @@ class AdminHomeCubit extends Cubit<AdminHomeState> {
     emit(state.copyWith(isLoading: true));
 
     try {
-      // Fetch market info
       final marketInfo = await _service.getMarketInfo();
-      
-      // Fetch sellers to get counts
-      final sellersResponse = await _service.getSellers(page: 1, limit: 1);
-      
-      // Count active and locked sellers from total
-      final totalSellers = sellersResponse.pagination.total;
+      final sellersResponse = await _service.getSellers(page: 1, limit: 100);
+      final userData = await _authService?.getUserData();
+
+      final activeCount =
+          sellersResponse.sellers.where((s) => s.isActive).length;
+      final lockedCount =
+          sellersResponse.sellers.where((s) => !s.isActive).length;
+      final totalSellers = sellersResponse.pagination.total > 0
+          ? sellersResponse.pagination.total
+          : sellersResponse.sellers.length;
 
       emit(state.copyWith(
         isLoading: false,
-        managerName: 'Quản lý chợ',
+        managerName: (userData?.tenNguoiDung?.isNotEmpty == true)
+            ? userData!.tenNguoiDung!
+            : 'Quản lý chợ',
         marketLocation: marketInfo.data?.tenCho ?? 'Chợ',
-        activeSellers: totalSellers,
+        activeSellers: activeCount > 0 ? activeCount : totalSellers,
         ordersToday: 0,
         lastMapUpdate: _formatDateTime(DateTime.now()),
         isMapUpdated: true,
-        lockedSellers: 0,
+        lockedSellers: lockedCount,
       ));
     } catch (e) {
       debugPrint('❌ [ADMIN HOME] Error: $e');
       emit(state.copyWith(
         isLoading: false,
-        errorMessage: 'Không thể tải dữ liệu: ${e.toString()}',
+        errorMessage: 'Không thể tải dữ liệu: $e',
       ));
     }
   }
@@ -58,4 +73,3 @@ class AdminHomeCubit extends Cubit<AdminHomeState> {
     ));
   }
 }
-

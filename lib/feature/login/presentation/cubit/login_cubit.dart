@@ -1,24 +1,38 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:equatable/equatable.dart';
+import '../../../../core/dependency/injection.dart';
 import '../../../../core/services/auth/auth_service.dart';
 import '../../../../core/error/app_exception.dart';
+import '../../../../core/usecase/usecase.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../../../core/config/app_config.dart';
+import '../../../auth/domain/usecases/login_usecase.dart';
+import '../../../auth/domain/usecases/logout_usecase.dart';
 
 part 'login_state.dart';
 
 /// Login Cubit quản lý logic nghiệp vụ của màn hình đăng nhập
-/// 
-/// Chức năng chính:
-/// - Xử lý đăng nhập với email và mật khẩu
-/// - Validate input
-/// - Quản lý trạng thái hiển thị mật khẩu
-/// - Xử lý lỗi và hiển thị thông báo
 class LoginCubit extends Cubit<LoginState> {
-  final AuthService _authService;
-  
-  LoginCubit({AuthService? authService})
-      : _authService = authService ?? AuthService(),
+  final LoginUseCase? _loginUseCase;
+  final LogoutUseCase? _logoutUseCase;
+  final AuthService? _authService;
+
+  LoginCubit({
+    LoginUseCase? loginUseCase,
+    LogoutUseCase? logoutUseCase,
+    AuthService? authService,
+  })  : _loginUseCase = loginUseCase ??
+            (authService == null && isDependencyRegistered<LoginUseCase>()
+                ? getIt<LoginUseCase>()
+                : null),
+        _logoutUseCase = logoutUseCase ??
+            (authService == null && isDependencyRegistered<LogoutUseCase>()
+                ? getIt<LogoutUseCase>()
+                : null),
+        _authService = authService ??
+            (loginUseCase == null && isDependencyRegistered<AuthService>()
+                ? getIt<AuthService>()
+                : null),
         super(LoginInitial());
 
   bool _isPasswordVisible = false;
@@ -115,11 +129,15 @@ class LoginCubit extends Cubit<LoginState> {
         AppLogger.info('🔄 [LOGIN] Đang gọi API login...');
       }
 
-      // Call API login
-      await _authService.login(
-        username: email,
-        password: password,
-      );
+      // Call UseCase (Clean Architecture) hoặc AuthService (test fallback)
+      if (_loginUseCase != null) {
+        await _loginUseCase(LoginParams(username: email, password: password));
+      } else {
+        await _authService!.login(
+          username: email,
+          password: password,
+        );
+      }
 
       // Check if cubit is still open before emitting success
       if (!isClosed) {
@@ -178,51 +196,31 @@ class LoginCubit extends Cubit<LoginState> {
   /// Đăng xuất
   Future<void> logout() async {
     try {
-      await _authService.logout();
+      if (_logoutUseCase != null) {
+        await _logoutUseCase(const NoParams());
+      } else {
+        await _authService?.logout();
+      }
       emit(LoginInitial());
     } catch (e) {
       // Handle logout error silently
     }
   }
 
-  /// Đăng nhập với Google
+  /// Đăng nhập với Google (yêu cầu cấu hình Google OAuth Provider trên Firebase)
   Future<void> loginWithGoogle() async {
-    try {
-      emit(LoginLoading());
-
-      // TODO: Implement Google Sign-In
-      await Future.delayed(const Duration(seconds: 2));
-
-      if (!isClosed) {
-        emit(const LoginSuccess(message: 'Đăng nhập Google thành công!'));
-      }
-    } catch (e) {
-      if (!isClosed) {
-        emit(LoginFailure(
-          errorMessage: 'Đăng nhập Google thất bại: ${e.toString()}',
-        ));
-      }
-    }
+    emit(const LoginFailure(
+      errorMessage:
+          'Đăng nhập Google chưa được kích hoạt OAuth Client ID trên dự án Firebase này.',
+    ));
   }
 
-  /// Đăng nhập với Facebook
+  /// Đăng nhập với Facebook (yêu cầu cấu hình Facebook App ID trên Firebase)
   Future<void> loginWithFacebook() async {
-    try {
-      emit(LoginLoading());
-
-      // TODO: Implement Facebook Sign-In
-      await Future.delayed(const Duration(seconds: 2));
-
-      if (!isClosed) {
-        emit(const LoginSuccess(message: 'Đăng nhập Facebook thành công!'));
-      }
-    } catch (e) {
-      if (!isClosed) {
-        emit(LoginFailure(
-          errorMessage: 'Đăng nhập Facebook thất bại: ${e.toString()}',
-        ));
-      }
-    }
+    emit(const LoginFailure(
+      errorMessage:
+          'Đăng nhập Facebook chưa được kích hoạt App ID trên dự án Firebase này.',
+    ));
   }
 
   /// Reset state về initial

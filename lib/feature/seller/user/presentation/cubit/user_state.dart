@@ -1,5 +1,4 @@
 import 'package:equatable/equatable.dart';
-import '../../../../../core/models/user_model.dart';
 import '../../../../../core/services/user_profile_service.dart';
 
 /// Model đại diện cho thông tin người bán

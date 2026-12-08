@@ -18,6 +18,7 @@ class LlmChatbotService {
     final response = await _chatAiService.sendMessage(
       message: message,
       conversationId: normalizedSessionId,
+      history: history.map((e) => e.toJson()).toList(),
     );
 
     return LlmChatResponse.fromChatAIResponse(response);

@@ -15,12 +15,14 @@ class ChatMessageWidget extends StatelessWidget {
   final ChatMessage message;
   final Function(ChatOption) onOptionTap;
   final Function(String)? onMenuSelected;
+  final Function(String)? onRetryTap;
 
   const ChatMessageWidget({
     super.key,
     required this.message,
     required this.onOptionTap,
     this.onMenuSelected,
+    this.onRetryTap,
   });
 
   @override
@@ -53,15 +55,56 @@ class ChatMessageWidget extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   decoration: BoxDecoration(
-                    color: message.isBot ? Colors.white : const Color(0x4D008EDB),
+                    color: message.isError
+                        ? Colors.red.shade50
+                        : (message.isBot ? Colors.white : const Color(0x4D008EDB)),
                     borderRadius: message.isBot
                         ? const BorderRadius.only(topLeft: Radius.circular(20), topRight: Radius.circular(20), bottomRight: Radius.circular(20))
                         : const BorderRadius.only(topLeft: Radius.circular(20), topRight: Radius.circular(20), bottomLeft: Radius.circular(20)),
-                    border: message.isBot ? Border.all(color: const Color(0xFFE0E0E0), width: 1) : null,
+                    border: message.isBot
+                        ? Border.all(
+                            color: message.isError
+                                ? Colors.red.shade300
+                                : const Color(0xFFE0E0E0),
+                            width: 1,
+                          )
+                        : null,
                   ),
-                  child: Text(
-                    message.message,
-                    style: const TextStyle(fontFamily: 'Roboto', fontSize: 17, fontWeight: FontWeight.w300, height: 1.33, color: Colors.black),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        message.message,
+                        style: TextStyle(
+                          fontFamily: 'Roboto',
+                          fontSize: 17,
+                          fontWeight: FontWeight.w300,
+                          height: 1.33,
+                          color: message.isError
+                              ? Colors.red.shade900
+                              : Colors.black,
+                        ),
+                      ),
+                      if (message.isError &&
+                          message.retryMessage != null &&
+                          onRetryTap != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: TextButton.icon(
+                            onPressed: () => onRetryTap!(message.retryMessage!),
+                            icon: const Icon(Icons.refresh, size: 16),
+                            label: const Text('Thử lại'),
+                            style: TextButton.styleFrom(
+                              foregroundColor: Colors.red.shade700,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              minimumSize: const Size(0, 28),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
                 if (message.options != null && message.options!.isNotEmpty)

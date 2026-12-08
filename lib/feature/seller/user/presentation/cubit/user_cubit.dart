@@ -9,12 +9,30 @@ import '../../../../../core/services/gian_hang_service.dart';
 import 'user_state.dart';
 
 class SellerUserCubit extends Cubit<SellerUserState> {
-  final AuthService _authService = getIt<AuthService>();
-  final UserProfileService _profileService = UserProfileService();
-  final SellerOrderService _orderService = SellerOrderService();
-  final GianHangService _shopService = GianHangService();
+  final AuthService _authService;
+  final UserProfileService _profileService;
+  final SellerOrderService _orderService;
+  final GianHangService _shopService;
 
-  SellerUserCubit() : super(SellerUserState.initial());
+  SellerUserCubit({
+    AuthService? authService,
+    UserProfileService? profileService,
+    SellerOrderService? orderService,
+    GianHangService? shopService,
+  })  : _authService = authService ?? getIt<AuthService>(),
+        _profileService = profileService ??
+            (isDependencyRegistered<UserProfileService>()
+                ? getIt<UserProfileService>()
+                : UserProfileService()),
+        _orderService = orderService ??
+            (isDependencyRegistered<SellerOrderService>()
+                ? getIt<SellerOrderService>()
+                : SellerOrderService()),
+        _shopService = shopService ??
+            (isDependencyRegistered<GianHangService>()
+                ? getIt<GianHangService>()
+                : GianHangService()),
+        super(SellerUserState.initial());
 
   /// Khởi tạo và load thông tin người bán
   Future<void> loadUserInfo() async {

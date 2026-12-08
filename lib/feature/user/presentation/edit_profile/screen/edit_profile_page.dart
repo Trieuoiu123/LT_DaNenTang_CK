@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -285,8 +286,19 @@ class _EditProfileViewState extends State<EditProfileView> {
             bottom: 0,
             right: 0,
             child: GestureDetector(
-              onTap: () {
-                // TODO: Chọn ảnh
+              onTap: () async {
+                final picker = ImagePicker();
+                final picked = await picker.pickImage(
+                  source: ImageSource.gallery,
+                  imageQuality: 80,
+                );
+                if (picked != null && context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Đã chọn ảnh đại diện: ${picked.name}'),
+                    ),
+                  );
+                }
               },
               child: Container(
                 width: 32,

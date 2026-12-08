@@ -1,12 +1,18 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'market_info_state.dart';
+import '../../../../../core/dependency/injection.dart';
 import '../../../../../core/services/market_manager_service.dart';
 
 class MarketInfoCubit extends Cubit<MarketInfoState> {
-  final MarketManagerService _service = MarketManagerService();
+  final MarketManagerService _service;
 
-  MarketInfoCubit() : super(MarketInfoState.initial());
+  MarketInfoCubit({MarketManagerService? service})
+      : _service = service ??
+            (isDependencyRegistered<MarketManagerService>()
+                ? getIt<MarketManagerService>()
+                : MarketManagerService()),
+        super(MarketInfoState.initial());
 
   Future<void> loadMarketInfo() async {
     emit(state.copyWith(isLoading: true, errorMessage: null));

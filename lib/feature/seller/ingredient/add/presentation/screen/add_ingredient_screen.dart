@@ -1149,60 +1149,6 @@ class _AddIngredientViewState extends State<_AddIngredientView> {
     );
   }
 
-  /// Category picker dialog
-  void _showCategoryPicker(BuildContext context, AddIngredientState state) {
-    final cubit = context.read<AddIngredientCubit>();
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (bottomSheetContext) {
-        return Container(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Chọn danh mục',
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontWeight: FontWeight.w700,
-                  fontSize: 18,
-                  color: Color(0xFF1A202C),
-                ),
-              ),
-              const SizedBox(height: 16),
-              ...state.categories.map((category) {
-                final isSelected = state.selectedCategory?.id == category.id;
-                return ListTile(
-                  title: Text(
-                    category.name,
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 16,
-                      color: isSelected ? const Color(0xFF2F8000) : const Color(0xFF1A202C),
-                      fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-                    ),
-                  ),
-                  trailing: isSelected
-                      ? const Icon(Icons.check, color: Color(0xFF2F8000))
-                      : null,
-                  onTap: () {
-                    cubit.selectCategory(category);
-                    Navigator.pop(bottomSheetContext);
-                  },
-                );
-              }),
-              const SizedBox(height: 16),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
   /// Unit picker dialog
   void _showUnitPicker(BuildContext context, AddIngredientState state) {
     final cubit = context.read<AddIngredientCubit>();

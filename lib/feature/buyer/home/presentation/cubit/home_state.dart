@@ -76,6 +76,8 @@ class ChatMessage extends Equatable {
   final List<MenuSelection>? menus; // Menu selection
   final SelectedMenuDetail? selectedMenu; // Menu detail after selection
   final String? hint;
+  final bool isError;
+  final String? retryMessage;
 
   const ChatMessage({
     required this.message,
@@ -88,6 +90,8 @@ class ChatMessage extends Equatable {
     this.menus,
     this.selectedMenu,
     this.hint,
+    this.isError = false,
+    this.retryMessage,
   });
 
   @override
@@ -102,6 +106,8 @@ class ChatMessage extends Equatable {
         menus,
         selectedMenu,
         hint,
+        isError,
+        retryMessage,
       ];
 }
 

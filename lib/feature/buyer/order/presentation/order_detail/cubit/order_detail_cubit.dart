@@ -4,21 +4,32 @@ import '../../../../../../core/config/app_config.dart';
 import '../../../../../../core/utils/app_logger.dart';
 import '../../../../../../core/services/order_service.dart';
 import '../../../../../../core/services/nguyen_lieu_service.dart';
+import '../../../../../../core/services/cart_api_service.dart';
 import '../../../../../../core/dependency/injection.dart';
+import '../../../domain/usecases/order_usecases.dart';
 
 part 'order_detail_state.dart';
 
 /// Cubit quản lý logic cho OrderDetail
-/// 
-/// Chức năng:
-/// - Tải chi tiết đơn hàng
-/// - Hủy đơn hàng
-/// - Đặt lại đơn hàng
-/// - Đánh giá đơn hàng
 class OrderDetailCubit extends Cubit<OrderDetailState> {
-  final OrderService _orderService = OrderService();
-  
-  OrderDetailCubit() : super(const OrderDetailInitial());
+  final OrderService _orderService;
+  final ReorderUseCase? _reorderUseCase;
+  final CartApiService? _cartApiService;
+
+  OrderDetailCubit({
+    OrderService? orderService,
+    ReorderUseCase? reorderUseCase,
+    CartApiService? cartApiService,
+  })  : _orderService = orderService ?? getIt<OrderService>(),
+        _reorderUseCase = reorderUseCase ??
+            (isDependencyRegistered<ReorderUseCase>()
+                ? getIt<ReorderUseCase>()
+                : null),
+        _cartApiService = cartApiService ??
+            (isDependencyRegistered<CartApiService>()
+                ? getIt<CartApiService>()
+                : null),
+        super(const OrderDetailInitial());
 
   /// Tải chi tiết đơn hàng từ API
   Future<void> loadOrderDetail(String orderId) async {
@@ -115,7 +126,7 @@ class OrderDetailCubit extends Cubit<OrderDetailState> {
     }
   }
 
-  /// Đặt lại đơn hàng
+  /// Đặt lại đơn hàng (thêm lại các mặt hàng vào giỏ hàng thật)
   Future<void> reorder(String orderId) async {
     if (AppConfig.enableApiLogging) {
       AppLogger.info('Reordering: $orderId');
@@ -124,20 +135,25 @@ class OrderDetailCubit extends Cubit<OrderDetailState> {
     emit(const OrderDetailProcessing());
 
     try {
-      // TODO: Implement reorder API
-      await Future.delayed(const Duration(seconds: 1));
+      if (_reorderUseCase != null) {
+        await _reorderUseCase(orderId);
+      } else {
+        final detail = await _orderService.getOrderDetail(orderId);
+        final cartApi = _cartApiService ?? getIt<CartApiService>();
+        for (final item in detail.data.items) {
+          await cartApi.addToCart(
+            maNguyenLieu: item.maNguyenLieu,
+            maGianHang: item.maGianHang,
+            soLuong: (item.soLuong > 0 ? item.soLuong : 1).toDouble(),
+          );
+        }
+      }
 
       if (isClosed) return;
 
-      final newOrderId = 'ORD${DateTime.now().millisecondsSinceEpoch}';
-
-      if (AppConfig.enableApiLogging) {
-        AppLogger.info('Reorder successful, new order ID: $newOrderId');
-      }
-
       emit(OrderDetailReordered(
-        message: 'Đặt lại đơn hàng thành công',
-        newOrderId: newOrderId,
+        message: 'Đã thêm các sản phẩm của đơn hàng vào giỏ hàng',
+        newOrderId: orderId,
       ));
     } catch (e) {
       if (AppConfig.enableApiLogging) {

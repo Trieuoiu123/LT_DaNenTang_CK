@@ -1,12 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'productdetail_state.dart';
-import '../../../../../core/config/app_config.dart';
 import '../../../../../core/services/mon_an_service.dart';
 import '../../../../../core/services/nguyen_lieu_service.dart';
 import '../../../../../core/services/cart_api_service.dart';
 import '../../../../../core/dependency/injection.dart';
-import '../../../../../core/widgets/cart_badge_icon.dart';
 
 /// Cubit quản lý state cho ProductDetail
 class ProductDetailCubit extends Cubit<ProductDetailState> {
@@ -220,7 +218,7 @@ class ProductDetailCubit extends Cubit<ProductDetailState> {
     }
 
     if (successCount > 0) {
-      refreshCartBadge();
+      emit(state.copyWith(cartItemCount: state.cartItemCount + successCount));
     }
 
     return AddAllResult(

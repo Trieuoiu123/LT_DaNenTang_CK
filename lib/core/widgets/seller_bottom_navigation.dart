@@ -64,29 +64,6 @@ class SellerBottomNavigation extends StatelessWidget {
     );
   }
 
-  /// Center item (Avatar/Home)
-  Widget _buildCenterItem(BuildContext context) {
-    
-    
-    return InkWell(
-      onTap: () => {},
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-        child: Container(
-          width: 58,
-          height: 58,
-            child: Image.asset(
-              'assets/img/user_personas_presentation-26cd3a.png',
-              width: 58,
-              height: 58,
-              fit: BoxFit.cover,
-            ),
-          
-        ),
-      ),
-    );
-  }
-
   /// Bottom Navigation Item
   Widget _buildNavItem(
     BuildContext context, {

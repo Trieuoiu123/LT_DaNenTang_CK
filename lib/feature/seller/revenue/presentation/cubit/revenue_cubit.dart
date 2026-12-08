@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../../core/services/nhom_nguyen_lieu_service.dart';
 import '../../../../../core/services/revenue_service.dart';
@@ -138,6 +137,15 @@ class SellerRevenueCubit extends Cubit<SellerRevenueState> {
         
         bestSellingProducts.sort((a, b) => b.totalAmount.compareTo(a.totalAmount));
 
+        final completedCount = filteredOrders
+            .where((o) => o.tinhTrangDonHang == 'da_giao')
+            .length;
+        final computedConversionRate = orderCount > 0
+            ? double.parse(((completedCount / orderCount) * 100).toStringAsFixed(1))
+            : 0.0;
+        final computedRevenueChange =
+            (revenueResult['phan_tram_thay_doi'] as num?)?.toDouble() ?? 0.0;
+
         emit(state.copyWith(
           isLoading: false,
           errorMessage: null,
@@ -146,8 +154,8 @@ class SellerRevenueCubit extends Cubit<SellerRevenueState> {
           bestSellingProducts: bestSellingProducts.take(5).toList(),
           orderCount: orderCount,
           averageOrderValue: averageOrderValue,
-          conversionRate: 2.5, // Hardcoded for now
-          revenueChangePercentage: 15.0, // Hardcoded for now
+          conversionRate: computedConversionRate,
+          revenueChangePercentage: computedRevenueChange,
         ));
         print('📊 [REVENUE_CUBIT] State Emitted with real stats');
       } else {

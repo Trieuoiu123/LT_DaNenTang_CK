@@ -10,15 +10,17 @@ class ChatAIService {
   ChatAIService({ApiService? apiService})
       : _apiService = apiService ?? getIt<ApiService>();
 
-  /// Gửi tin nhắn chat đến AI
+  /// Gửi tin nhắn chat đến AI (bao gồm history ngữ cảnh hội thoại)
   Future<ChatAIResponse> sendMessage({
     required String message,
     String? conversationId,
+    List<Map<String, dynamic>> history = const [],
   }) async {
     try {
       final body = {
         'message': message,
         if (conversationId != null) 'conversation_id': conversationId,
+        if (history.isNotEmpty) 'history': history,
       };
 
       if (AppConfig.enableApiLogging) {

@@ -1,4 +1,9 @@
 import 'package:get_it/get_it.dart';
+import '../config/firebase_bootstrap.dart';
+import '../offline/conflict_resolver.dart';
+import '../offline/connectivity_service.dart';
+import '../offline/local_database_service.dart';
+import '../offline/sync_manager.dart';
 import '../services/api_service.dart';
 import '../services/local_storage_service.dart';
 import '../services/auth/auth_service.dart';
@@ -17,6 +22,7 @@ import '../services/search_history_service.dart';
 import '../services/cart_api_service.dart';
 import '../services/geocoding_service.dart';
 import '../services/market_manager_service.dart';
+import '../services/nhom_nguyen_lieu_service.dart';
 import '../services/order_service.dart';
 import '../services/revenue_service.dart';
 import '../services/review_api_service.dart';
@@ -26,169 +32,446 @@ import '../services/user_profile_service.dart';
 import '../services/vnpay_service.dart';
 import '../../feature/admin/home/presentation/cubit/admin_home_cubit.dart';
 import '../../feature/admin/map/presentation/cubit/admin_map_cubit.dart';
+import '../../feature/admin/map/update/presentation/cubit/update_stall_cubit.dart';
 import '../../feature/admin/market/presentation/cubit/market_info_cubit.dart';
 import '../../feature/admin/seller/presentation/cubit/seller_management_cubit.dart';
 import '../../feature/admin/user/presentation/cubit/admin_user_cubit.dart';
+import '../../feature/auth/data/datasources/firebase_auth_datasource.dart';
+import '../../feature/auth/data/repositories/auth_repository_impl.dart';
+import '../../feature/auth/domain/repositories/auth_repository.dart';
+import '../../feature/auth/domain/usecases/check_auth_session_usecase.dart';
+import '../../feature/auth/domain/usecases/get_current_user_usecase.dart';
+import '../../feature/auth/domain/usecases/login_usecase.dart';
+import '../../feature/auth/domain/usecases/logout_usecase.dart';
+import '../../feature/auth/domain/usecases/register_usecase.dart';
+import '../../feature/buyer/cart/data/datasources/firebase_cart_datasource.dart';
+import '../../feature/buyer/cart/data/datasources/local_cart_datasource.dart';
+import '../../feature/buyer/cart/data/models/cart_item_model.dart';
+import '../../feature/buyer/cart/data/repositories/cart_repository_impl.dart';
+import '../../feature/buyer/cart/domain/repositories/cart_repository.dart';
+import '../../feature/buyer/cart/domain/usecases/cart_usecases.dart';
 import '../../feature/buyer/cart/presentation/cubit/cart_cubit.dart';
+import '../../feature/buyer/home/data/datasources/ai_remote_datasource.dart';
+import '../../feature/buyer/home/data/repositories/ai_chat_repository_impl.dart';
+import '../../feature/buyer/home/domain/repositories/ai_chat_repository.dart';
+import '../../feature/buyer/home/domain/usecases/send_ai_message_usecase.dart';
 import '../../feature/buyer/home/presentation/cubit/home_cubit.dart';
+import '../../feature/buyer/ingredient/data/datasources/firebase_ingredient_datasource.dart';
+import '../../feature/buyer/ingredient/data/datasources/local_ingredient_datasource.dart';
+import '../../feature/buyer/ingredient/data/repositories/ingredient_repository_impl.dart';
+import '../../feature/buyer/ingredient/domain/repositories/ingredient_repository.dart';
+import '../../feature/buyer/ingredient/domain/usecases/get_categories_usecase.dart';
+import '../../feature/buyer/ingredient/domain/usecases/get_ingredient_detail_usecase.dart';
+import '../../feature/buyer/ingredient/domain/usecases/get_ingredients_usecase.dart';
 import '../../feature/buyer/ingredient/presentation/ingredient/cubit/ingredient_cubit.dart';
+import '../../feature/buyer/ingredient/presentation/ingredient_detail/cubit/ingredient_detail_cubit.dart';
+import '../../feature/buyer/order/data/datasources/firebase_order_datasource.dart';
+import '../../feature/buyer/order/data/repositories/order_repository_impl.dart';
+import '../../feature/buyer/order/domain/repositories/order_repository.dart';
+import '../../feature/buyer/order/domain/usecases/order_usecases.dart';
 import '../../feature/buyer/order/presentation/order/cubit/order_cubit.dart';
+import '../../feature/buyer/order/presentation/order_detail/cubit/order_detail_cubit.dart';
 import '../../feature/buyer/payment/presentation/cubit/payment_cubit.dart';
 import '../../feature/buyer/product/presentation/cubit/product_cubit.dart';
+import '../../feature/buyer/review/data/datasources/firebase_review_datasource.dart';
+import '../../feature/buyer/review/data/repositories/review_repository_impl.dart';
+import '../../feature/buyer/review/domain/repositories/review_repository.dart';
+import '../../feature/buyer/review/domain/usecases/review_usecases.dart';
+import '../../feature/buyer/review/presentation/cubit/review_cubit.dart';
 import '../../feature/buyer/search/presentation/cubit/search_cubit.dart';
 import '../../feature/buyer/shop/presentation/shop_cubit.dart';
 import '../../feature/buyer/shops/presentation/cubit/all_shops_cubit.dart';
 import '../../feature/login/presentation/cubit/login_cubit.dart';
+import '../../feature/seller/home/presentation/cubit/home_cubit.dart';
 import '../../feature/seller/main/presentation/cubit/seller_main_cubit.dart';
+import '../../feature/seller/order/presentation/cubit/order_cubit.dart';
 import '../../feature/seller/revenue/presentation/cubit/revenue_cubit.dart';
+import '../../feature/seller/user/presentation/cubit/user_cubit.dart';
 import '../../feature/signup/presentation/cubit/signup_cubit.dart';
 import '../../feature/splash/presentation/cubit/splash_cubit.dart';
+import '../../feature/user/presentation/cubit/user_cubit.dart';
+import '../../feature/user/presentation/edit_profile/cubit/edit_profile_cubit.dart';
 import '../utils/app_logger.dart';
 
-/// Dependency Injection Container
-/// Sử dụng GetIt để quản lý dependencies
+/// Dependency Injection Container sử dụng GetIt
 final getIt = GetIt.instance;
 
 /// Initialize all dependencies
 Future<void> initDependencies() async {
   AppLogger.info('🚀 Initializing dependencies...');
 
-  // ==================== Services ====================
-  
-  // Local Storage Service - Singleton
+  // ==================== Core Storage, Offline & Network ====================
   final localStorageService = await LocalStorageService.getInstance();
   getIt.registerSingleton<LocalStorageService>(localStorageService);
-  AppLogger.info('✅ LocalStorageService registered');
 
-  // API Service - Singleton
-  final apiService = ApiService(getIt<LocalStorageService>());
+  final connectivityService = ConnectivityServiceImpl();
+  getIt.registerSingleton<ConnectivityService>(connectivityService);
+
+  final localDatabaseService = LocalDatabaseService();
+  getIt.registerSingleton<LocalDatabaseService>(localDatabaseService);
+
+  const conflictResolver = ConflictResolver();
+  getIt.registerSingleton<ConflictResolver>(conflictResolver);
+
+  final syncManager = SyncManager(
+    connectivityService: connectivityService,
+    localDatabase: localDatabaseService,
+    conflictResolver: conflictResolver,
+  );
+  getIt.registerSingleton<SyncManager>(syncManager);
+
+  final apiService = ApiService(localStorageService);
   getIt.registerSingleton<ApiService>(apiService);
-  AppLogger.info('✅ ApiService registered');
 
-  // Auth Service - Singleton
   final authService = AuthService(
     apiService: apiService,
-    localStorage: getIt<LocalStorageService>(),
+    localStorage: localStorageService,
   );
   apiService.onUnauthorized = authService.handleUnauthorized;
   getIt.registerSingleton<AuthService>(authService);
-  AppLogger.info('✅ AuthService registered');
 
-  // Category Service - Singleton
-  getIt.registerLazySingleton<CategoryService>(
-    () => CategoryService(),
-  );
-  AppLogger.info('✅ CategoryService registered');
-
-  // MonAn Service - Singleton
-  getIt.registerLazySingleton<MonAnService>(
-    () => MonAnService(),
-  );
-  AppLogger.info('✅ MonAnService registered');
-
-  // NguyenLieu Service - Singleton
-  getIt.registerLazySingleton<NguyenLieuService>(
-    () => NguyenLieuService(),
-  );
-  AppLogger.info('✅ NguyenLieuService registered');
-
-  // GianHang Service - Singleton
-  getIt.registerLazySingleton<GianHangService>(
-    () => GianHangService(),
-  );
-  AppLogger.info('✅ GianHangService registered');
-
-  // DanhMucNguyenLieu Service - Singleton
+  // ==================== Services ====================
+  getIt.registerLazySingleton<CategoryService>(() => CategoryService());
+  getIt.registerLazySingleton<MonAnService>(() => MonAnService());
+  getIt.registerLazySingleton<NguyenLieuService>(() => NguyenLieuService());
+  getIt.registerLazySingleton<GianHangService>(() => GianHangService());
   getIt.registerLazySingleton<DanhMucNguyenLieuService>(
     () => DanhMucNguyenLieuService(),
   );
-  AppLogger.info('✅ DanhMucNguyenLieuService registered');
-
-  // KhuVuc Service - Singleton
-  getIt.registerLazySingleton<KhuVucService>(
-    () => KhuVucService(getIt<AuthService>()),
+  getIt.registerLazySingleton<NhomNguyenLieuService>(
+    () => NhomNguyenLieuService(apiService: apiService),
   );
-  AppLogger.info('✅ KhuVucService registered');
-
-  // Cho Service - Singleton
-  getIt.registerLazySingleton<ChoService>(
-    () => ChoService(getIt<AuthService>()),
-  );
-  AppLogger.info('✅ ChoService registered');
-
-  // ChatAI Service - Singleton
-  getIt.registerLazySingleton<ChatAIService>(
-    () => ChatAIService(),
-  );
-  AppLogger.info('✅ ChatAIService registered');
-
-  // LLM Chatbot Service - Singleton
+  getIt.registerLazySingleton<KhuVucService>(() => KhuVucService(authService));
+  getIt.registerLazySingleton<ChoService>(() => ChoService(authService));
+  getIt.registerLazySingleton<ChatAIService>(() => ChatAIService());
   getIt.registerLazySingleton<LlmChatbotService>(
     () => LlmChatbotService(chatAiService: getIt<ChatAIService>()),
   );
-  AppLogger.info('âœ… LlmChatbotService registered');
-
-  // Search Service - Singleton
-  getIt.registerLazySingleton<SearchService>(
-    () => SearchService(),
-  );
-  AppLogger.info('✅ SearchService registered');
-
-  // SearchHistory Service - Singleton
+  getIt.registerLazySingleton<SearchService>(() => SearchService());
   getIt.registerLazySingleton<SearchHistoryService>(
-    () => SearchHistoryService(getIt<LocalStorageService>().prefs),
+    () => SearchHistoryService(localStorageService.prefs),
   );
-  AppLogger.info('✅ SearchHistoryService registered');
-
-  // Cart API Service - Singleton
-  getIt.registerLazySingleton<CartApiService>(
-    () => CartApiService(),
-  );
-  AppLogger.info('✅ CartApiService registered');
-
-  // NavigationState Service - Singleton
+  getIt.registerLazySingleton<CartApiService>(() => CartApiService());
   getIt.registerLazySingleton<NavigationStateService>(
-    () => NavigationStateService(getIt<LocalStorageService>().prefs),
+    () => NavigationStateService(localStorageService.prefs),
   );
-  AppLogger.info('✅ NavigationStateService registered');
+  getIt.registerLazySingleton<GeocodingService>(
+    () => GeocodingService(apiService: apiService),
+  );
+  getIt.registerLazySingleton<VNPayService>(
+    () => VNPayService(apiService: apiService, authService: authService),
+  );
+  getIt.registerLazySingleton<OrderService>(
+    () => OrderService(apiService: apiService, authService: authService),
+  );
+  getIt.registerLazySingleton<SellerOrderService>(
+    () => SellerOrderService(apiService: apiService, authService: authService),
+  );
+  getIt.registerLazySingleton<UserProfileService>(
+    () => UserProfileService(apiService: apiService, authService: authService),
+  );
+  getIt.registerLazySingleton<MarketManagerService>(
+    () => MarketManagerService(apiService: apiService),
+  );
+  getIt.registerLazySingleton<ReviewApiService>(
+    () => ReviewApiService(apiService: apiService, authService: authService),
+  );
+  getIt.registerLazySingleton<ShopApiService>(
+    () => ShopApiService(apiService: apiService, authService: authService),
+  );
+  getIt.registerLazySingleton<RevenueService>(
+    () => RevenueService(apiService: apiService),
+  );
 
-  // Additional Core Services
-  getIt.registerLazySingleton<GeocodingService>(() => GeocodingService(apiService: apiService));
-  getIt.registerLazySingleton<VNPayService>(() => VNPayService(apiService: apiService, authService: authService));
-  getIt.registerLazySingleton<OrderService>(() => OrderService(apiService: apiService, authService: authService));
-  getIt.registerLazySingleton<SellerOrderService>(() => SellerOrderService(apiService: apiService, authService: authService));
-  getIt.registerLazySingleton<UserProfileService>(() => UserProfileService(apiService: apiService, authService: authService));
-  getIt.registerLazySingleton<MarketManagerService>(() => MarketManagerService(apiService: apiService));
-  getIt.registerLazySingleton<ReviewApiService>(() => ReviewApiService(apiService: apiService, authService: authService));
-  getIt.registerLazySingleton<ShopApiService>(() => ShopApiService(apiService: apiService, authService: authService));
-  getIt.registerLazySingleton<RevenueService>(() => RevenueService(apiService: apiService));
+  // ==================== DataSources ====================
+  getIt.registerLazySingleton<LocalIngredientDataSource>(
+    () => LocalIngredientDataSource(localDatabaseService),
+  );
+  getIt.registerLazySingleton<LocalCartDataSource>(
+    () => LocalCartDataSource(localDatabaseService),
+  );
+  getIt.registerLazySingleton<AiRemoteDataSource>(
+    () => AiRemoteDataSource(fallbackService: getIt<LlmChatbotService>()),
+  );
+
+  // ==================== Repositories (Domain -> Data) ====================
+  getIt.registerLazySingleton<AuthRepository>(
+    () => AuthRepositoryImpl(
+      restAuthService: authService,
+      firebaseAuthDataSource: FirebaseBootstrap.isInitialized
+          ? FirebaseAuthDataSource(localStorage: localStorageService)
+          : null,
+    ),
+  );
+
+  getIt.registerLazySingleton<IngredientRepository>(
+    () => IngredientRepositoryImpl(
+      firebaseDataSource: FirebaseBootstrap.isInitialized
+          ? FirebaseIngredientDataSource()
+          : null,
+      nguyenLieuService: getIt<NguyenLieuService>(),
+      danhMucService: getIt<DanhMucNguyenLieuService>(),
+      localDataSource: getIt<LocalIngredientDataSource>(),
+      connectivityService: connectivityService,
+    ),
+  );
+
+  getIt.registerLazySingleton<CartRepository>(
+    () => CartRepositoryImpl(
+      firebaseDataSource: FirebaseBootstrap.isInitialized
+          ? FirebaseCartDataSource()
+          : null,
+      restCartApiService: getIt<CartApiService>(),
+      localCartDataSource: getIt<LocalCartDataSource>(),
+      connectivityService: connectivityService,
+      authService: authService,
+      syncManager: syncManager,
+    ),
+  );
+
+  getIt.registerLazySingleton<OrderRepository>(
+    () => OrderRepositoryImpl(
+      firebaseDataSource: FirebaseBootstrap.isInitialized
+          ? FirebaseOrderDataSource()
+          : null,
+      restOrderService: getIt<OrderService>(),
+      cartRepository: getIt<CartRepository>(),
+      localDb: localDatabaseService,
+      connectivityService: connectivityService,
+    ),
+  );
+
+  getIt.registerLazySingleton<ReviewRepository>(
+    () => ReviewRepositoryImpl(
+      firebaseDataSource: FirebaseBootstrap.isInitialized
+          ? FirebaseReviewDataSource()
+          : null,
+      restReviewService: getIt<ReviewApiService>(),
+      localDb: localDatabaseService,
+      connectivityService: connectivityService,
+      syncManager: syncManager,
+    ),
+  );
+
+  getIt.registerLazySingleton<AiChatRepository>(
+    () => AiChatRepositoryImpl(
+      remoteDataSource: getIt<AiRemoteDataSource>(),
+      localDb: localDatabaseService,
+      connectivityService: connectivityService,
+    ),
+  );
+
+  // Đăng ký SyncManager handlers để đồng bộ hàng đợi Offline -> Online
+  syncManager.registerHandler('cart', (item, resolver) async {
+    final model = CartItemModel.fromJson(item.payload);
+    final cartApi = getIt<CartApiService>();
+    if (item.operation == 'delete') {
+      await cartApi.deleteCartItem(
+        maNguyenLieu: model.ingredientId,
+        maGianHang: model.stallId,
+        cartId: model.cartId,
+      );
+      return null;
+    }
+    final resolved = resolver.resolve(
+      clientPayload: item.payload,
+      clientUpdatedAt: item.clientUpdatedAt,
+      serverPayload: const {},
+      serverUpdatedAt: DateTime.fromMillisecondsSinceEpoch(0),
+      strategy: ConflictStrategy.clientWins,
+    );
+    await cartApi.addToCart(
+      maNguyenLieu: model.ingredientId,
+      maGianHang: model.stallId,
+      soLuong: (resolved.resolvedPayload['quantity'] as num?)?.toDouble() ?? 1,
+    );
+    return null;
+  });
+
+  syncManager.registerHandler('review', (item, resolver) async {
+    await getIt<ReviewRepository>().submitReview(
+      shopId: (item.payload['shopId'] ?? '').toString(),
+      rating: (item.payload['rating'] as num?)?.toInt() ?? 5,
+      comment: (item.payload['comment'] ?? '').toString(),
+      orderId: item.payload['orderId']?.toString(),
+      ingredientId: item.payload['ingredientId']?.toString(),
+      images: (item.payload['images'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          const [],
+    );
+    return null;
+  });
+
+  // ==================== UseCases ====================
+  getIt.registerLazySingleton(() => LoginUseCase(getIt<AuthRepository>()));
+  getIt.registerLazySingleton(() => RegisterUseCase(getIt<AuthRepository>()));
+  getIt.registerLazySingleton(() => LogoutUseCase(getIt<AuthRepository>()));
+  getIt.registerLazySingleton(() => GetCurrentUserUseCase(getIt<AuthRepository>()));
+  getIt.registerLazySingleton(() => CheckAuthSessionUseCase(getIt<AuthRepository>()));
+
+  getIt.registerLazySingleton(() => GetCategoriesUseCase(getIt<IngredientRepository>()));
+  getIt.registerLazySingleton(() => GetIngredientsUseCase(getIt<IngredientRepository>()));
+  getIt.registerLazySingleton(() => GetIngredientDetailUseCase(getIt<IngredientRepository>()));
+
+  getIt.registerLazySingleton(() => GetCartUseCase(getIt<CartRepository>()));
+  getIt.registerLazySingleton(() => AddToCartUseCase(getIt<CartRepository>()));
+  getIt.registerLazySingleton(() => UpdateCartItemUseCase(getIt<CartRepository>()));
+  getIt.registerLazySingleton(() => RemoveCartItemUseCase(getIt<CartRepository>()));
+  getIt.registerLazySingleton(() => CheckoutCartUseCase(getIt<CartRepository>()));
+
+  getIt.registerLazySingleton(() => GetOrdersUseCase(getIt<OrderRepository>()));
+  getIt.registerLazySingleton(() => GetOrderDetailUseCase(getIt<OrderRepository>()));
+  getIt.registerLazySingleton(() => CancelOrderUseCase(getIt<OrderRepository>()));
+  getIt.registerLazySingleton(() => ReorderUseCase(getIt<OrderRepository>()));
+
+  getIt.registerLazySingleton(() => GetStoreReviewsUseCase(getIt<ReviewRepository>()));
+  getIt.registerLazySingleton(() => SubmitReviewUseCase(getIt<ReviewRepository>()));
+
+  getIt.registerLazySingleton(() => SendAiMessageUseCase(getIt<AiChatRepository>()));
 
   // ==================== BLoCs / Cubits (Factories) ====================
-  getIt.registerFactory<LoginCubit>(() => LoginCubit(authService: authService));
-  getIt.registerFactory<SignUpCubit>(() => SignUpCubit());
-  getIt.registerFactory<SplashCubit>(() => SplashCubit());
-  getIt.registerFactory<HomeCubit>(() => HomeCubit());
+  getIt.registerFactory<LoginCubit>(
+    () => LoginCubit(
+      loginUseCase: getIt<LoginUseCase>(),
+      logoutUseCase: getIt<LogoutUseCase>(),
+      authService: authService,
+    ),
+  );
+  getIt.registerFactory<SignUpCubit>(
+    () => SignUpCubit(
+      registerUseCase: getIt<RegisterUseCase>(),
+      authService: authService,
+    ),
+  );
+  getIt.registerFactory<SplashCubit>(
+    () => SplashCubit(
+      checkAuthSessionUseCase: getIt<CheckAuthSessionUseCase>(),
+      authService: authService,
+      localStorage: localStorageService,
+    ),
+  );
+  getIt.registerFactory<HomeCubit>(
+    () => HomeCubit(
+      sendAiMessageUseCase: getIt<SendAiMessageUseCase>(),
+      llmService: getIt<LlmChatbotService>(),
+      authService: authService,
+    ),
+  );
   getIt.registerFactory<CartCubit>(
     () => CartCubit(
       cartApiService: getIt<CartApiService>(),
       nguyenLieuService: getIt<NguyenLieuService>(),
+      getCartUseCase: getIt<GetCartUseCase>(),
+      updateCartItemUseCase: getIt<UpdateCartItemUseCase>(),
+      removeCartItemUseCase: getIt<RemoveCartItemUseCase>(),
+      checkoutCartUseCase: getIt<CheckoutCartUseCase>(),
     ),
   );
   getIt.registerFactory<PaymentCubit>(
-    () => PaymentCubit(geocodingService: getIt<GeocodingService>()),
+    () => PaymentCubit(
+      geocodingService: getIt<GeocodingService>(),
+      vnpayService: getIt<VNPayService>(),
+      cartApiService: getIt<CartApiService>(),
+      userProfileService: getIt<UserProfileService>(),
+    ),
   );
-  getIt.registerFactory<ShopCubit>(() => ShopCubit());
-  getIt.registerFactory<OrderCubit>(() => OrderCubit());
+  getIt.registerFactory<ShopCubit>(
+    () => ShopCubit(
+      gianHangService: getIt<GianHangService>(),
+      cartApiService: getIt<CartApiService>(),
+    ),
+  );
+  getIt.registerFactory<OrderCubit>(
+    () => OrderCubit(
+      orderService: getIt<OrderService>(),
+      getOrdersUseCase: getIt<GetOrdersUseCase>(),
+    ),
+  );
+  getIt.registerFactory<OrderDetailCubit>(
+    () => OrderDetailCubit(
+      orderService: getIt<OrderService>(),
+      reorderUseCase: getIt<ReorderUseCase>(),
+      cartApiService: getIt<CartApiService>(),
+    ),
+  );
+  getIt.registerFactory<ReviewCubit>(
+    () => ReviewCubit(
+      getStoreReviewsUseCase: getIt<GetStoreReviewsUseCase>(),
+      submitReviewUseCase: getIt<SubmitReviewUseCase>(),
+    ),
+  );
+  getIt.registerFactory<IngredientDetailCubit>(
+    () => IngredientDetailCubit(
+      nguyenLieuService: getIt<NguyenLieuService>(),
+      reviewService: getIt<ReviewApiService>(),
+      cartApiService: getIt<CartApiService>(),
+      getDetailUseCase: getIt<GetIngredientDetailUseCase>(),
+      addToCartUseCase: getIt<AddToCartUseCase>(),
+    ),
+  );
   getIt.registerFactory<SearchCubit>(() => SearchCubit());
   getIt.registerFactory<ProductCubit>(() => ProductCubit());
   getIt.registerFactory<IngredientCubit>(() => IngredientCubit());
   getIt.registerFactory<AllShopsCubit>(() => AllShopsCubit());
-  getIt.registerFactory<AdminHomeCubit>(() => AdminHomeCubit());
-  getIt.registerFactory<AdminMapCubit>(() => AdminMapCubit());
-  getIt.registerFactory<MarketInfoCubit>(() => MarketInfoCubit());
-  getIt.registerFactory<SellerManagementCubit>(() => SellerManagementCubit());
-  getIt.registerFactory<AdminUserCubit>(() => AdminUserCubit());
+  getIt.registerFactory<UserCubit>(
+    () => UserCubit(
+      authService: authService,
+      orderService: getIt<OrderService>(),
+    ),
+  );
+  getIt.registerFactory<EditProfileCubit>(
+    () => EditProfileCubit(
+      profileService: getIt<UserProfileService>(),
+      geocodingService: getIt<GeocodingService>(),
+    ),
+  );
+  getIt.registerFactory<AdminHomeCubit>(
+    () => AdminHomeCubit(
+      service: getIt<MarketManagerService>(),
+      authService: authService,
+    ),
+  );
+  getIt.registerFactory<AdminMapCubit>(
+    () => AdminMapCubit(marketManagerService: getIt<MarketManagerService>()),
+  );
+  getIt.registerFactory<MarketInfoCubit>(
+    () => MarketInfoCubit(service: getIt<MarketManagerService>()),
+  );
+  getIt.registerFactory<SellerManagementCubit>(
+    () => SellerManagementCubit(service: getIt<MarketManagerService>()),
+  );
+  getIt.registerFactory<AdminUserCubit>(
+    () => AdminUserCubit(
+      authService: authService,
+      profileService: getIt<UserProfileService>(),
+      marketManagerService: getIt<MarketManagerService>(),
+    ),
+  );
+  getIt.registerFactory<UpdateStallCubit>(
+    () => UpdateStallCubit(marketManagerService: getIt<MarketManagerService>()),
+  );
   getIt.registerFactory<SellerMainCubit>(() => SellerMainCubit());
+  getIt.registerFactory<SellerHomeCubit>(
+    () => SellerHomeCubit(
+      authService: authService,
+      orderService: getIt<SellerOrderService>(),
+      revenueService: getIt<RevenueService>(),
+      shopService: getIt<GianHangService>(),
+      localStorageService: localStorageService,
+    ),
+  );
+  getIt.registerFactory<SellerOrderCubit>(
+    () => SellerOrderCubit(orderService: getIt<SellerOrderService>()),
+  );
+  getIt.registerFactory<SellerUserCubit>(
+    () => SellerUserCubit(
+      authService: authService,
+      profileService: getIt<UserProfileService>(),
+      orderService: getIt<SellerOrderService>(),
+      shopService: getIt<GianHangService>(),
+    ),
+  );
   getIt.registerFactory<SellerRevenueCubit>(
     () => SellerRevenueCubit(
       revenueService: getIt<RevenueService>(),

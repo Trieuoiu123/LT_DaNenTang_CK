@@ -7,7 +7,6 @@ import 'package:dngo/core/services/search_history_service.dart';
 import 'package:dngo/core/services/mon_an_service.dart';
 import 'package:dngo/core/services/nguyen_lieu_service.dart';
 import 'package:dngo/core/models/search_response.dart';
-import 'package:dngo/core/models/nguyen_lieu_model.dart';
 import 'package:dngo/core/dependency/injection.dart';
 
 /// Cubit quản lý search

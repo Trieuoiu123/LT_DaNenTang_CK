@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../../core/dependency/injection.dart';
 import '../../../../../core/services/auth/auth_service.dart';
 import '../../../../../core/services/seller_order_service.dart';
 import '../../../../../core/services/nhom_nguyen_lieu_service.dart';
@@ -11,13 +12,25 @@ import 'package:intl/intl.dart';
 import '../../../../../core/models/seller_order_model.dart' as model;
 
 class SellerHomeCubit extends Cubit<SellerHomeState> {
-  final AuthService _authService = AuthService();
-  final SellerOrderService _orderService = SellerOrderService();
-  final RevenueService _revenueService = RevenueService();
-  final GianHangService _shopService = GianHangService();
-  final LocalStorageService _localStorageService = LocalStorageService();
+  final AuthService _authService;
+  final SellerOrderService _orderService;
+  final RevenueService _revenueService;
+  final GianHangService _shopService;
+  final LocalStorageService _localStorageService;
 
-  SellerHomeCubit() : super(SellerHomeState.initial());
+  SellerHomeCubit({
+    AuthService? authService,
+    SellerOrderService? orderService,
+    RevenueService? revenueService,
+    GianHangService? shopService,
+    LocalStorageService? localStorageService,
+  })  : _authService = authService ?? getIt<AuthService>(),
+        _orderService = orderService ?? getIt<SellerOrderService>(),
+        _revenueService = revenueService ?? getIt<RevenueService>(),
+        _shopService = shopService ?? getIt<GianHangService>(),
+        _localStorageService =
+            localStorageService ?? getIt<LocalStorageService>(),
+        super(SellerHomeState.initial());
 
   Future<void> initializeHome() async {
     emit(state.copyWith(isLoading: true));
@@ -45,20 +58,20 @@ class SellerHomeCubit extends Cubit<SellerHomeState> {
           maGianHang = productsResponse.data[0]['ma_gian_hang'];
           if (maGianHang != null) {
             // Kiểm tra trạng thái lưu local theo maGianHang
-            final savedStatus = _localStorageService.getShopStatus(maGianHang!);
+            final savedStatus = _localStorageService.getShopStatus(maGianHang);
             if (savedStatus != null) {
               isStoreOpen = (savedStatus == 'mo_cua' || savedStatus == 'dang_mo_cua');
               debugPrint('🏪 [HOME_CUBIT] Found saved status in local (Init): $savedStatus (isStoreOpen: $isStoreOpen)');
             }
 
             try {
-              final shopDetail = await _shopService.getShopDetail(maGianHang!);
+              final shopDetail = await _shopService.getShopDetail(maGianHang);
               if (shopDetail.success) {
                 final apiStatus = shopDetail.detail.tinhTrang;
                 final apiIsStoreOpen = (apiStatus == 'mo_cua' || apiStatus == 'dang_mo_cua');
                 
                 // Đồng bộ lại local storage
-                await _localStorageService.saveShopStatus(maGianHang!, apiIsStoreOpen ? 'mo_cua' : 'dong_cua');
+                await _localStorageService.saveShopStatus(maGianHang, apiIsStoreOpen ? 'mo_cua' : 'dong_cua');
                 await _localStorageService.saveShopStatus(user.maNguoiDung, apiIsStoreOpen ? 'mo_cua' : 'dong_cua');
                 
                 isStoreOpen = apiIsStoreOpen;
@@ -143,21 +156,21 @@ class SellerHomeCubit extends Cubit<SellerHomeState> {
           
           if (maGianHang != null) {
             // 1. Kiểm tra trạng thái lưu local trước (để đảm bảo tính nhất quán trên thiết bị)
-            final savedStatus = _localStorageService.getShopStatus(maGianHang!);
+            final savedStatus = _localStorageService.getShopStatus(maGianHang);
             if (savedStatus != null) {
               isStoreOpen = (savedStatus == 'mo_cua' || savedStatus == 'dang_mo_cua');
               debugPrint('🏪 [HOME_CUBIT] Found saved status in local: $savedStatus (isStoreOpen: $isStoreOpen)');
             }
 
             // 2. Vẫn fetch lại từ API để sync nếu server có hỗ trợ trả về status (fallback)
-            final shopDetail = await _shopService.getShopDetail(maGianHang!);
+            final shopDetail = await _shopService.getShopDetail(maGianHang);
             if (shopDetail.success) {
               // Chỉ ghi đè nếu API thực sự trả về một giá trị hợp lệ (không phải null)
               final apiStatus = shopDetail.detail.tinhTrang;
               final apiIsStoreOpen = (apiStatus == 'mo_cua' || apiStatus == 'dang_mo_cua');
               
               // Đồng bộ lại local storage với server
-              await _localStorageService.saveShopStatus(maGianHang!, apiIsStoreOpen ? 'mo_cua' : 'dong_cua');
+              await _localStorageService.saveShopStatus(maGianHang, apiIsStoreOpen ? 'mo_cua' : 'dong_cua');
               
               isStoreOpen = apiIsStoreOpen;
               debugPrint('🏪 [HOME_CUBIT] Synced from API (Revenue Flow): $apiStatus (isStoreOpen: $isStoreOpen)');

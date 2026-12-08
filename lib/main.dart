@@ -2,14 +2,17 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'core/config/app_config.dart';
+import 'core/config/firebase_bootstrap.dart';
 import 'core/config/route_name.dart';
 import 'core/dependency/injection.dart';
+import 'core/offline/sync_manager.dart';
 import 'core/router/app_router.dart';
 import 'core/router/navigation_observer.dart';
 import 'core/services/auth/auth_service.dart';
 import 'core/theme/app_theme.dart';
 import 'core/utils/app_logger.dart';
 import 'core/services/navigation_state_service.dart';
+import 'core/widgets/offline_status_banner.dart';
 
 void main() async {
   // Ensure Flutter bindings are initialized
@@ -20,6 +23,9 @@ void main() async {
     DeviceOrientation.portraitUp,
     DeviceOrientation.portraitDown,
   ]);
+
+  // Initialize Firebase & Firestore Offline Persistence
+  await FirebaseBootstrap.initialize();
 
   // Initialize dependencies
   await initDependencies();
@@ -98,9 +104,18 @@ class _MyAppState extends State<MyApp> {
       onGenerateRoute: AppRouter.onGenerateRoute,
       navigatorObservers: [AppNavigationObserver()],
       
-      // Builder for error handling
+      // Builder for global offline banner & error handling
       builder: (context, child) {
-        return child ?? const SizedBox.shrink();
+        final content = child ?? const SizedBox.shrink();
+        if (!isDependencyRegistered<SyncManager>()) {
+          return content;
+        }
+        return Column(
+          children: [
+            OfflineStatusBanner(syncManager: getIt<SyncManager>()),
+            Expanded(child: content),
+          ],
+        );
       },
     );
   }

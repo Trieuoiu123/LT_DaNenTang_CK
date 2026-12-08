@@ -99,7 +99,12 @@ class _ReviewViewState extends State<ReviewView> {
                       // Shop info
                       _buildShopInfo(),
                       
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 16),
+
+                      // Interactive star rating selector
+                      _buildRatingSelector(context),
+
+                      const SizedBox(height: 16),
                       
                       // Review input
                       _buildReviewInput(context),
@@ -264,6 +269,45 @@ class _ReviewViewState extends State<ReviewView> {
           color: Color(0xFF202020),
         ),
       ),
+    );
+  }
+
+  /// Bộ chọn số sao đánh giá (1 - 5 sao)
+  Widget _buildRatingSelector(BuildContext context) {
+    return BlocBuilder<ReviewCubit, ReviewState>(
+      builder: (context, state) {
+        final cubit = context.read<ReviewCubit>();
+        final rating = cubit.currentRating;
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 31),
+          child: Row(
+            children: [
+              const Text(
+                'Đánh giá sao:',
+                style: TextStyle(
+                  fontFamily: 'Roboto',
+                  fontWeight: FontWeight.w600,
+                  fontSize: 15,
+                  color: Color(0xFF202020),
+                ),
+              ),
+              const SizedBox(width: 8),
+              for (int star = 1; star <= 5; star++)
+                IconButton(
+                  key: ValueKey('review_star_$star'),
+                  onPressed: () => cubit.updateRating(star.toDouble()),
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  constraints: const BoxConstraints(),
+                  icon: Icon(
+                    star <= rating.round() ? Icons.star : Icons.star_border,
+                    color: const Color(0xFFFFB800),
+                    size: 28,
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -440,10 +484,11 @@ class _ReviewViewState extends State<ReviewView> {
             onTap: isLoading
                 ? null
                 : () {
-                    context.read<ReviewCubit>().submitReview(
-                          reviewText: _reviewController.text,
-                          rating: 5.0, // TODO: Add rating selector
-                        );
+                    final cubit = context.read<ReviewCubit>();
+                    cubit.submitReview(
+                      reviewText: _reviewController.text,
+                      rating: cubit.currentRating,
+                    );
                   },
             child: Container(
               height: 42,

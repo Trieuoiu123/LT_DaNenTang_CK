@@ -1,22 +1,28 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:equatable/equatable.dart';
+import '../../../../core/dependency/injection.dart';
 import '../../../../core/services/auth/auth_service.dart';
 import '../../../../core/error/app_exception.dart';
+import '../../../auth/domain/usecases/register_usecase.dart';
 
 part 'signup_state.dart';
 
 /// SignUp Cubit quản lý logic nghiệp vụ của màn hình đăng ký
-/// 
-/// Chức năng chính:
-/// - Xử lý đăng ký với email (username), mật khẩu và tên người dùng
-/// - Validate input
-/// - Quản lý trạng thái hiển thị mật khẩu
-/// - Xử lý lỗi và hiển thị thông báo
 class SignUpCubit extends Cubit<SignUpState> {
-  final AuthService _authService;
+  final RegisterUseCase? _registerUseCase;
+  final AuthService? _authService;
 
-  SignUpCubit({AuthService? authService})
-      : _authService = authService ?? AuthService(),
+  SignUpCubit({
+    RegisterUseCase? registerUseCase,
+    AuthService? authService,
+  })  : _registerUseCase = registerUseCase ??
+            (authService == null && isDependencyRegistered<RegisterUseCase>()
+                ? getIt<RegisterUseCase>()
+                : null),
+        _authService = authService ??
+            (registerUseCase == null && isDependencyRegistered<AuthService>()
+                ? getIt<AuthService>()
+                : null),
         super(SignUpInitial());
 
   bool _isPasswordVisible = false;
@@ -163,19 +169,29 @@ class SignUpCubit extends Cubit<SignUpState> {
     try {
       emit(SignUpLoading());
 
-      // Gọi API đăng ký
-      final response = await _authService.register(
-        username: username,
-        password: password,
-        fullName: fullName,
-        role: finalRole,
-      );
+      // Gọi UseCase / AuthService đăng ký
+      final String registeredUsername;
+      if (_registerUseCase != null) {
+        final user = await _registerUseCase(RegisterParams(
+          username: username,
+          password: password,
+          fullName: fullName,
+          role: finalRole,
+        ));
+        registeredUsername = user.username;
+      } else {
+        final response = await _authService!.register(
+          username: username,
+          password: password,
+          fullName: fullName,
+          role: finalRole,
+        );
+        registeredUsername = response.data.tenDangNhap;
+      }
 
-      // Check if cubit is still open before emitting success
       if (!isClosed) {
-        // Đăng ký thành công
         emit(SignUpSuccess(
-          message: 'Đăng ký thành công! Chào mừng ${response.data.tenDangNhap}',
+          message: 'Đăng ký thành công! Chào mừng $registeredUsername',
         ));
       }
       

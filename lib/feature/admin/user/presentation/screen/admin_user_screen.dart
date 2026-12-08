@@ -241,9 +241,13 @@ class AdminUserView extends StatelessWidget {
               icon: Icons.email_outlined,
               label: 'Email',
               value: state.email,
-              onTap: () {
-                // TODO: Edit email
-              },
+              onTap: () => _showEditFieldDialog(
+                context,
+                title: 'Cập nhật Email',
+                initialValue: state.email,
+                onSave: (val) =>
+                    context.read<AdminUserCubit>().updateProfile(email: val),
+              ),
             ),
             const Divider(height: 32),
             _buildInfoRow(
@@ -251,9 +255,13 @@ class AdminUserView extends StatelessWidget {
               icon: Icons.phone_outlined,
               label: 'Số điện thoại',
               value: state.phone,
-              onTap: () {
-                // TODO: Edit phone
-              },
+              onTap: () => _showEditFieldDialog(
+                context,
+                title: 'Cập nhật Số điện thoại',
+                initialValue: state.phone,
+                onSave: (val) =>
+                    context.read<AdminUserCubit>().updateProfile(phone: val),
+              ),
             ),
             const Divider(height: 32),
             _buildInfoRow(
@@ -381,36 +389,41 @@ class AdminUserView extends StatelessWidget {
               context,
               icon: Icons.notifications_outlined,
               label: 'Thông báo',
-              onTap: () {
-                // TODO: Navigate to notifications
-              },
+              onTap: () => _showInfoMessage(
+                context,
+                'Thông báo hệ thống đang bật cho vai trò Quản lý chợ.',
+              ),
             ),
             const Divider(height: 32),
             _buildSettingItem(
               context,
               icon: Icons.language_outlined,
               label: 'Ngôn ngữ',
-              onTap: () {
-                // TODO: Navigate to language settings
-              },
+              onTap: () => _showInfoMessage(
+                context,
+                'Ngôn ngữ hiện tại: Tiếng Việt (vi).',
+              ),
             ),
             const Divider(height: 32),
             _buildSettingItem(
               context,
               icon: Icons.help_outline,
               label: 'Trung tâm Hỗ trợ',
-              onTap: () {
-                // TODO: Navigate to support
-              },
+              onTap: () => _showInfoMessage(
+                context,
+                'Liên hệ BQL kỹ thuật DNGO: support@dngo.vn',
+              ),
             ),
             const Divider(height: 32),
             _buildSettingItem(
               context,
               icon: Icons.info_outline,
               label: 'Về ứng dụng',
-              onTap: () {
-                // TODO: Show about dialog
-              },
+              onTap: () => showAboutDialog(
+                context: context,
+                applicationName: 'DNGO - Đi Chợ Online',
+                applicationVersion: '1.0.0',
+              ),
             ),
           ],
         ),
@@ -497,17 +510,79 @@ class AdminUserView extends StatelessWidget {
     );
   }
 
+  void _showInfoMessage(BuildContext context, String text) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  void _showEditFieldDialog(
+    BuildContext context, {
+    required String title,
+    required String initialValue,
+    required Future<void> Function(String value) onSave,
+  }) {
+    final controller = TextEditingController(text: initialValue);
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text(title),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(border: OutlineInputBorder()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Hủy'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              final value = controller.text.trim();
+              Navigator.pop(dialogContext);
+              if (value.isNotEmpty) {
+                await onSave(value);
+              }
+            },
+            child: const Text('Lưu'),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _showChangePasswordDialog(BuildContext context) {
+    final newPassController = TextEditingController();
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text('Đổi mật khẩu'),
-        content: const Text('Tính năng này sẽ được triển khai sau.'),
+        content: TextField(
+          controller: newPassController,
+          obscureText: true,
+          decoration: const InputDecoration(
+            labelText: 'Mật khẩu mới (>= 6 ký tự)',
+            border: OutlineInputBorder(),
+          ),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Đóng'),
+            child: const Text('Hủy'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              final ok = await context
+                  .read<AdminUserCubit>()
+                  .changePassword('', newPassController.text.trim());
+              if (dialogContext.mounted) {
+                Navigator.pop(dialogContext);
+              }
+              if (context.mounted && ok) {
+                _showInfoMessage(context, 'Đã cập nhật mật khẩu thành công');
+              }
+            },
+            child: const Text('Cập nhật'),
           ),
         ],
       ),
@@ -515,6 +590,7 @@ class AdminUserView extends StatelessWidget {
   }
 
   void _showLogoutDialog(BuildContext context) {
+    final adminCubit = context.read<AdminUserCubit>();
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -527,13 +603,15 @@ class AdminUserView extends StatelessWidget {
             child: const Text('Hủy'),
           ),
           ElevatedButton(
-            onPressed: () {
+            onPressed: () async {
               Navigator.pop(dialogContext);
-              // TODO: Implement logout
-              Navigator.of(context).pushNamedAndRemoveUntil(
-                '/login',
-                (route) => false,
-              );
+              await adminCubit.logout();
+              if (context.mounted) {
+                Navigator.of(context).pushNamedAndRemoveUntil(
+                  '/login',
+                  (route) => false,
+                );
+              }
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.red,

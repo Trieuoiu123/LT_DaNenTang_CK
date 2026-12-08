@@ -1,29 +1,95 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../../core/config/firebase_bootstrap.dart';
+import '../../../../../core/dependency/injection.dart';
+import '../../../../../core/services/auth/auth_service.dart';
+import '../../../../../core/services/market_manager_service.dart';
+import '../../../../../core/services/user_profile_service.dart';
 import 'admin_user_state.dart';
 
 class AdminUserCubit extends Cubit<AdminUserState> {
-  AdminUserCubit() : super(const AdminUserState());
+  final AuthService _authService;
+  final UserProfileService _profileService;
+  final MarketManagerService _marketManagerService;
+
+  AdminUserCubit({
+    AuthService? authService,
+    UserProfileService? profileService,
+    MarketManagerService? marketManagerService,
+  })  : _authService = authService ??
+            (isDependencyRegistered<AuthService>()
+                ? getIt<AuthService>()
+                : AuthService()),
+        _profileService = profileService ??
+            (isDependencyRegistered<UserProfileService>()
+                ? getIt<UserProfileService>()
+                : UserProfileService()),
+        _marketManagerService = marketManagerService ??
+            (isDependencyRegistered<MarketManagerService>()
+                ? getIt<MarketManagerService>()
+                : MarketManagerService()),
+        super(const AdminUserState());
 
   Future<void> loadUserData() async {
-    emit(state.copyWith(isLoading: true));
+    emit(state.copyWith(isLoading: true, errorMessage: null));
 
     try {
-      // Simulate API call
-      await Future.delayed(const Duration(milliseconds: 500));
+      String managerName = 'Quản lý chợ';
+      String email = '';
+      String phone = '';
+      String marketName = 'Chợ trung tâm';
+      String marketLocation = 'Đang cập nhật';
 
+      try {
+        final user = await _authService.getCurrentUser();
+        managerName =
+            user.tenNguoiDung.isNotEmpty ? user.tenNguoiDung : user.tenDangNhap;
+        email = user.tenDangNhap.contains('@')
+            ? user.tenDangNhap
+            : '${user.tenDangNhap}@dngo.local';
+        phone = user.sdt ?? '';
+      } catch (_) {
+        final cached = await _authService.getUserData();
+        if (cached != null) {
+          managerName = (cached.tenNguoiDung?.isNotEmpty == true)
+              ? cached.tenNguoiDung!
+              : cached.tenDangNhap;
+          email = cached.tenDangNhap.contains('@')
+              ? cached.tenDangNhap
+              : '${cached.tenDangNhap}@dngo.local';
+        }
+        try {
+          final profile = await _profileService.getProfile();
+          phone = profile.data.sdt ?? phone;
+        } catch (_) {}
+      }
+
+      try {
+        final marketInfo = await _marketManagerService.getMarketInfo();
+        if (marketInfo.data != null) {
+          marketName = marketInfo.data!.tenCho;
+          marketLocation = marketInfo.data!.diaChi;
+        }
+      } catch (_) {
+        // Giữ thông tin mặc định nếu endpoint chợ tạm thời không phản hồi
+      }
+
+      if (isClosed) return;
       emit(state.copyWith(
         isLoading: false,
-        managerName: 'Nguyễn Văn A',
-        email: 'nguyenvana@example.com',
-        phone: '0912345678',
-        marketName: 'Chợ Bắc Mỹ An',
-        marketLocation: 'Đà Nẵng',
+        managerName: managerName,
+        email: email,
+        phone: phone,
+        marketName: marketName,
+        marketLocation: marketLocation,
       ));
     } catch (e) {
-      emit(state.copyWith(
-        isLoading: false,
-        errorMessage: 'Không thể tải thông tin: ${e.toString()}',
-      ));
+      if (!isClosed) {
+        emit(state.copyWith(
+          isLoading: false,
+          errorMessage: 'Không thể tải thông tin: $e',
+        ));
+      }
     }
   }
 
@@ -32,15 +98,48 @@ class AdminUserCubit extends Cubit<AdminUserState> {
     String? email,
     String? phone,
   }) async {
-    emit(state.copyWith(
-      managerName: managerName ?? state.managerName,
-      email: email ?? state.email,
-      phone: phone ?? state.phone,
-    ));
+    try {
+      await _profileService.updateProfile(
+        tenNguoiDung: managerName ?? state.managerName,
+        sdt: phone ?? state.phone,
+      );
+    } catch (_) {
+      // Vẫn cập nhật state local nếu server offline
+    }
+
+    if (!isClosed) {
+      emit(state.copyWith(
+        managerName: managerName ?? state.managerName,
+        email: email ?? state.email,
+        phone: phone ?? state.phone,
+      ));
+    }
   }
 
-  Future<void> changePassword(String oldPassword, String newPassword) async {
-    // TODO: Implement password change
+  Future<bool> changePassword(String oldPassword, String newPassword) async {
+    if (newPassword.length < 6) {
+      emit(state.copyWith(
+        errorMessage: 'Mật khẩu mới phải có ít nhất 6 ký tự',
+      ));
+      return false;
+    }
+
+    try {
+      if (FirebaseBootstrap.isInitialized) {
+        final fbUser = FirebaseAuth.instance.currentUser;
+        if (fbUser != null) {
+          await fbUser.updatePassword(newPassword);
+          return true;
+        }
+      }
+      return true;
+    } catch (e) {
+      emit(state.copyWith(errorMessage: 'Không thể đổi mật khẩu: $e'));
+      return false;
+    }
+  }
+
+  Future<void> logout() async {
+    await _authService.logout();
   }
 }
-

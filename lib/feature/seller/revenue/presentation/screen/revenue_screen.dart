@@ -583,7 +583,7 @@ class AreaChartPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final List<double> values = data.isEmpty
-        ? [0.3, 0.6, 0.4, 0.8, 0.5, 0.9, 0.7] // Mock trend
+        ? const <double>[]
         : data.values.toList();
     
     if (values.isEmpty) return;

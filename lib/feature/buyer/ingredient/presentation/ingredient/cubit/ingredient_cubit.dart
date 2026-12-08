@@ -85,18 +85,8 @@ class IngredientCubit extends Cubit<IngredientState> {
       }
     } catch (e) {
       print('❌ [IngredientCubit] Error loading data: $e');
-      // Fallback: emit với data rỗng
-      emit(IngredientLoaded(
-        categories: _getMockCategories(),
-        additionalCategories: _getMockAdditionalCategories(),
-        shops: const [],
-        products: const [],
-        shopNames: const [],
-        selectedBottomNavIndex: 3,
-        cartItemCount: 0,
-        currentPage: 1,
-        hasMoreProducts: false,
-        isLoadingMore: false,
+      emit(const IngredientFailure(
+        errorMessage: 'Không thể tải dữ liệu nguyên liệu. Vui lòng thử lại.',
       ));
     }
   }
@@ -122,7 +112,7 @@ class IngredientCubit extends Cubit<IngredientState> {
     } catch (e) {
       print('⚠️ Lỗi khi fetch danh mục: $e');
     }
-    return _getMockCategories() + _getMockAdditionalCategories();
+    return const [];
   }
 
   /// Fetch ingredients từ API
@@ -226,22 +216,6 @@ class IngredientCubit extends Cubit<IngredientState> {
     }
   }
 
-  /// Mock categories fallback
-  List<Category> _getMockCategories() => [
-    const Category(name: 'Rau củ', imagePath: 'assets/img/ingredient_category_rau_cu.png'),
-    const Category(name: 'Trái cây', imagePath: 'assets/img/ingredient_category_trai_cay-2bc751.png'),
-    const Category(name: 'Thịt', imagePath: 'assets/img/ingredient_category_thit.png'),
-    const Category(name: 'Thuỷ sản', imagePath: 'assets/img/ingredient_category_thuy_san-42d575.png'),
-    const Category(name: 'Bánh kẹo', imagePath: 'assets/img/ingredient_category_banh_keo-512c43.png'),
-  ];
-
-  List<Category> _getMockAdditionalCategories() => [
-    const Category(name: 'Dưỡng thể', imagePath: 'assets/img/ingredient_category_duong_the.png'),
-    const Category(name: 'Gia vị', imagePath: 'assets/img/ingredient_category_gia_vi-122bd9.png'),
-    const Category(name: 'Sữa các loại', imagePath: 'assets/img/ingredient_category_sua-b32339.png'),
-    const Category(name: 'Đồ uống', imagePath: 'assets/img/ingredient_category_do_uong.png'),
-  ];
-
   /// Chọn khu vực (chưa load nguyên liệu, chờ chọn chợ)
   void selectRegion(String maKhuVuc, String tenKhuVuc) {
     if (state is IngredientLoaded) {
@@ -252,72 +226,6 @@ class IngredientCubit extends Cubit<IngredientState> {
         selectedMarket: null, // Reset chợ
         selectedMarketMa: null,
       ));
-      print('🔍 [IngredientCubit] Selected region: $tenKhuVuc (Ma: $maKhuVuc)');
-      
-      // Có thể load shops theo khu vực nếu cần
-      // _loadShopsByRegion(maKhuVuc);
-    }
-  }
-
-  /// Load shops theo khu vực (optional - nếu API hỗ trợ filter theo khu vực)
-  Future<void> _loadShopsByRegion(String maKhuVuc) async {
-    if (state is! IngredientLoaded) return;
-    
-    final currentState = state as IngredientLoaded;
-    
-    try {
-      if (_gianHangService != null) {
-        List<Shop> shops = [];
-        
-        // Fetch tất cả shops
-        final firstResponse = await _gianHangService!.getGianHangList(
-          page: 1,
-          limit: 50,
-          sort: 'ten_gian_hang',
-          order: 'asc',
-        );
-        
-        shops = firstResponse.data.map((gianHang) {
-          return Shop(
-            id: gianHang.maGianHang,
-            name: gianHang.tenGianHang,
-            imagePath: _getValidImagePath(gianHang.hinhAnh),
-            rating: gianHang.danhGiaTb > 0 ? gianHang.danhGiaTb.toStringAsFixed(1) : null,
-            distance: gianHang.viTri,
-          );
-        }).toList();
-        
-        // Fetch thêm nếu còn
-        if (firstResponse.meta.hasNext) {
-          int currentPage = 2;
-          while (true) {
-            final nextResponse = await _gianHangService!.getGianHangList(
-              page: currentPage,
-              limit: 50,
-              sort: 'ten_gian_hang',
-              order: 'asc',
-            );
-            
-            shops.addAll(nextResponse.data.map((gianHang) {
-              return Shop(
-                id: gianHang.maGianHang,
-                name: gianHang.tenGianHang,
-                imagePath: _getValidImagePath(gianHang.hinhAnh),
-                rating: gianHang.danhGiaTb > 0 ? gianHang.danhGiaTb.toStringAsFixed(1) : null,
-                distance: gianHang.viTri,
-              );
-            }));
-            
-            if (!nextResponse.meta.hasNext) break;
-            currentPage++;
-          }
-        }
-        
-        emit(currentState.copyWith(shops: shops));
-        print('✅ Loaded ${shops.length} shops for region: $maKhuVuc');
-      }
-    } catch (e) {
-      print('⚠️ Lỗi khi fetch gian hàng theo khu vực: $e');
     }
   }
 

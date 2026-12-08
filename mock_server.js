@@ -1,7 +1,28 @@
 const http = require('http');
 const url = require('url');
+const fs = require('fs');
+const path = require('path');
 
-const PORT = 8000;
+function loadEnvFile() {
+  const envPath = path.join(__dirname, '.env');
+  if (!fs.existsSync(envPath)) return;
+  const lines = fs.readFileSync(envPath, 'utf8').split(/\r?\n/);
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) continue;
+    const eqIndex = line.indexOf('=');
+    if (eqIndex <= 0) continue;
+    const key = line.slice(0, eqIndex).trim();
+    const val = line.slice(eqIndex + 1).trim().replace(/^["']|["']$/g, '');
+    if (!(key in process.env)) {
+      process.env[key] = val;
+    }
+  }
+}
+
+loadEnvFile();
+
+const PORT = Number(process.env.PORT || 8000);
 
 // ============================================================
 // DATA MẪU
@@ -329,7 +350,7 @@ const server = http.createServer((req, res) => {
 
   let body = '';
   req.on('data', chunk => { body += chunk; });
-  req.on('end', () => {
+  req.on('end', async () => {
     let j = {};
     try { if (body) j = JSON.parse(body); } catch (_) {}
 
@@ -1082,6 +1103,139 @@ const server = http.createServer((req, res) => {
         return sendJson(res, 200, { success: true, message: 'Cập nhật hồ sơ thành công' });
       }
       return sendJson(res, 200, { success: true, data: users.nguoimua });
+    }
+
+    // ─── AI CHATBOT (Gemini 2.5 Flash Proxy + Local Fallback) ──────
+    if ((pathname === '/api/chat/chat' || pathname === '/aiChat') && req.method === 'POST') {
+      const rawMessage = (j.message || '').toString().trim();
+      if (!rawMessage) {
+        return sendJson(res, 400, { success: false, message: 'Thiếu nội dung tin nhắn' });
+      }
+      const conversationId = (j.conversation_id || `conv_local_${Date.now()}`).toString();
+      const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+
+      if (apiKey) {
+        try {
+          const catalogContext = ingredients.slice(0, 12).map((i) => ({
+            ma_nguyen_lieu: i.ma_nguyen_lieu,
+            ten_nguyen_lieu: i.ten_nguyen_lieu,
+            don_vi: i.don_vi,
+            gia_cuoi: i.gia_cuoi,
+          }));
+          const historyItems = Array.isArray(j.history)
+            ? j.history
+                .filter((h) => h && typeof h.content === 'string' && h.content.trim())
+                .map((h) => ({
+                  role: h.role === 'assistant' ? 'model' : 'user',
+                  parts: [{ text: h.content }],
+                }))
+            : [];
+
+          const geminiPayload = {
+            systemInstruction: {
+              parts: [
+                {
+                  text: `Bạn là trợ lý đi chợ thông minh DNGO.
+Hãy trả lời bằng tiếng Việt ngắn gọn, hữu ích và LUÔN trả về JSON hợp lệ theo schema:
+{
+  "response_type": "text" | "suggestions",
+  "message": "câu trả lời cho người dùng",
+  "suggestions": {
+    "mon_an": [{"ma_mon_an": "", "ten_mon_an": "", "hinh_anh": ""}],
+    "nguyen_lieu": [{"ma_nguyen_lieu": "", "ten_nguyen_lieu": "", "don_vi": "", "dinh_luong": ""}]
+  }
+}
+Danh sách nguyên liệu tham khảo trong chợ: ${JSON.stringify(catalogContext)}`,
+                },
+              ],
+            },
+            contents: [
+              ...historyItems,
+              { role: 'user', parts: [{ text: rawMessage }] },
+            ],
+            generationConfig: {
+              responseMimeType: 'application/json',
+            },
+          };
+
+          const geminiRes = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(geminiPayload),
+            }
+          );
+
+          if (geminiRes.status === 429) {
+            return sendJson(res, 429, {
+              success: false,
+              message: 'Hệ thống AI đang quá tải (429). Vui lòng thử lại sau.',
+            });
+          }
+
+          if (!geminiRes.ok) {
+            const errText = await geminiRes.text();
+            console.error(`  ❌ [GEMINI ${geminiRes.status}] ${errText}`);
+            return sendJson(res, 502, {
+              success: false,
+              message: `Lỗi kết nối Gemini API (${geminiRes.status})`,
+            });
+          }
+
+          const geminiData = await geminiRes.json();
+          const firstText =
+            geminiData?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          let parsed;
+          try {
+            parsed = JSON.parse(firstText);
+          } catch (_) {
+            parsed = {
+              response_type: 'text',
+              message: firstText,
+              suggestions: { mon_an: [], nguyen_lieu: [] },
+            };
+          }
+
+          return sendJson(res, 200, {
+            success: true,
+            response_type: parsed.response_type || 'text',
+            message: parsed.message || '',
+            conversation_id: conversationId,
+            suggestions: parsed.suggestions || { mon_an: [], nguyen_lieu: [] },
+          });
+        } catch (err) {
+          console.error('  ❌ [GEMINI PROXY ERROR]', err);
+          return sendJson(res, 502, {
+            success: false,
+            message: 'Không thể kết nối tới Gemini API.',
+          });
+        }
+      }
+
+      const userMsg = rawMessage.toLowerCase();
+      const matchedIngredients = ingredients
+        .filter((i) => i.ten_nguyen_lieu.toLowerCase().includes(userMsg) || userMsg.includes('phở') || userMsg.includes('nấu'))
+        .slice(0, 3);
+      return sendJson(res, 200, {
+        success: true,
+        response_type: matchedIngredients.length > 0 ? 'suggestions' : 'text',
+        message: matchedIngredients.length > 0
+          ? 'DNGO gợi ý một số nguyên liệu tươi ngon phù hợp cho bữa ăn hôm nay:'
+          : `Mình đã ghi nhận yêu cầu "${rawMessage}". Bạn muốn tìm nguyên liệu hay món ăn cụ thể nào?`,
+        conversation_id: conversationId,
+        suggestions: {
+          mon_an: userMsg.includes('phở')
+            ? [{ ma_mon_an: 'MA01', ten_mon_an: 'Phở bò tái chín', hinh_anh: '' }]
+            : [],
+          nguyen_lieu: matchedIngredients.map((i) => ({
+            ma_nguyen_lieu: i.ma_nguyen_lieu,
+            ten_nguyen_lieu: i.ten_nguyen_lieu,
+            don_vi: i.don_vi,
+            hinh_anh: i.hinh_anh,
+          })),
+        },
+      });
     }
 
     // ─── CATCH-ALL ───────────────────────────────────────────────

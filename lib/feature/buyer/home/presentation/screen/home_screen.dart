@@ -94,6 +94,7 @@ class _HomeViewState extends State<_HomeView> with AutomaticKeepAliveClientMixin
                       return ChatMessageWidget(
                         message: state.chatMessages[index],
                         onOptionTap: (option) => context.read<HomeCubit>().selectOption(option),
+                        onRetryTap: (failedText) => context.read<HomeCubit>().retryLastMessage(failedText),
                         onMenuSelected: (menuText) {
                           context.read<HomeCubit>().sendMessage(menuText);
                           // Scroll to bottom after sending

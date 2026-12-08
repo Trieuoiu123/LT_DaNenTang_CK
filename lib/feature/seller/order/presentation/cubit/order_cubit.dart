@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'order_state.dart';
+import '../../../../../core/dependency/injection.dart';
 import '../../../../../core/services/seller_order_service.dart';
 
 import '../../../../../core/models/seller_order_model.dart';
@@ -34,9 +35,11 @@ class RejectOrderResult {
 }
 
 class SellerOrderCubit extends Cubit<SellerOrderState> {
-  final SellerOrderService _orderService = SellerOrderService();
+  final SellerOrderService _orderService;
 
-  SellerOrderCubit() : super(SellerOrderState.initial());
+  SellerOrderCubit({SellerOrderService? orderService})
+      : _orderService = orderService ?? getIt<SellerOrderService>(),
+        super(SellerOrderState.initial());
 
   Future<void> loadOrders() async {
     emit(state.copyWith(isLoading: true, errorMessage: null));

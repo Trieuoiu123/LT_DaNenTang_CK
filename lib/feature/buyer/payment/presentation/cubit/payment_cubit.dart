@@ -14,14 +14,33 @@ part 'payment_state.dart';
 
 class PaymentCubit extends Cubit<PaymentState> {
   final GeocodingService _geocodingService;
+  final VNPayService _vnpayService;
+  final CartApiService _cartApiService;
+  final UserProfileService _userProfileService;
   Timer? _debounce;
   PaymentMethod _selectedPaymentMethod = PaymentMethod.cashOnDelivery;
   OrderSummary? _orderSummary;
   String? _maDonHang; // Mã đơn hàng từ API cart hoặc tạo mới
   bool _isBuyNow = false;
 
-  PaymentCubit({GeocodingService? geocodingService})
-      : _geocodingService = geocodingService ?? getIt<GeocodingService>(),
+  PaymentCubit({
+    GeocodingService? geocodingService,
+    VNPayService? vnpayService,
+    CartApiService? cartApiService,
+    UserProfileService? userProfileService,
+  })  : _geocodingService = geocodingService ?? getIt<GeocodingService>(),
+        _vnpayService = vnpayService ??
+            (isDependencyRegistered<VNPayService>()
+                ? getIt<VNPayService>()
+                : VNPayService()),
+        _cartApiService = cartApiService ??
+            (isDependencyRegistered<CartApiService>()
+                ? getIt<CartApiService>()
+                : CartApiService()),
+        _userProfileService = userProfileService ??
+            (isDependencyRegistered<UserProfileService>()
+                ? getIt<UserProfileService>()
+                : UserProfileService()),
         super(PaymentInitial());
 
   /// Tải thông tin đơn hàng
@@ -49,13 +68,7 @@ class PaymentCubit extends Cubit<PaymentState> {
         print('💳 [PAYMENT CUBIT] Creating order from cart data');
         _orderSummary = _createOrderFromCartData(orderData);
       } else {
-        // Fallback - Mock data
-        await Future.delayed(const Duration(seconds: 1));
-        
-        // Check if cubit is still open before continuing
-        if (isClosed) return;
-        
-        _orderSummary = _generateMockOrderSummary();
+        throw Exception('Không có dữ liệu đơn hàng hợp lệ để thanh toán.');
       }
 
       // Gắn thông tin user từ /auth/me nếu có
@@ -68,7 +81,7 @@ class PaymentCubit extends Cubit<PaymentState> {
       }
 
       // Lưu mã đơn hàng nếu có (từ tham số truyền vào)
-      final newMaDonHang = orderData?['orderCode'] as String?;
+      final newMaDonHang = orderData['orderCode'] as String?;
       if (newMaDonHang != null) {
         _maDonHang = newMaDonHang;
       }
@@ -331,8 +344,7 @@ class PaymentCubit extends Cubit<PaymentState> {
       emit(PaymentProcessing());
       
       // Gọi API để kiểm tra trạng thái đơn hàng
-      final vnpayService = VNPayService();
-      final orderStatus = await vnpayService.getOrderStatus(maDonHang);
+      final orderStatus = await _vnpayService.getOrderStatus(maDonHang);
       
       if (AppConfig.enableApiLogging) {
         AppLogger.info('💳 [PAYMENT] Order status: ${orderStatus.trangThai}');
@@ -390,8 +402,7 @@ class PaymentCubit extends Cubit<PaymentState> {
     try {
       emit(PaymentProcessing());
 
-      final vnpayService = VNPayService();
-      final result = await vnpayService.verifyPaymentReturn(
+      final result = await _vnpayService.verifyPaymentReturn(
         queryParams: queryParams,
       );
 
@@ -475,7 +486,6 @@ class PaymentCubit extends Cubit<PaymentState> {
         }
 
         // Chuẩn bị thông tin người nhận (re-use logic với COD)
-        final userProfileService = UserProfileService();
         String userName = _orderSummary!.customerName;
         String phoneNumber =
             _normalizePhoneNumber(_orderSummary?.phoneNumber ?? '');
@@ -486,7 +496,7 @@ class PaymentCubit extends Cubit<PaymentState> {
         String address = _orderSummary!.deliveryAddress;
 
         try {
-          final profileResponse = await userProfileService.getProfile();
+          final profileResponse = await _userProfileService.getProfile();
           final profile = profileResponse.data;
 
           if (profile.tenNguoiDung.isNotEmpty) {
@@ -525,12 +535,10 @@ class PaymentCubit extends Cubit<PaymentState> {
           AppLogger.info('💳 [PAYMENT] Recipient: $recipient');
         }
         
-        final cartApiService = CartApiService();
-
         // Nếu là Mua ngay, đảm bảo item đã vào giỏ trước khi checkout
         if (_isBuyNow) {
           for (final item in _orderSummary!.items) {
-            await cartApiService.addToCart(
+            await _cartApiService.addToCart(
               maNguyenLieu: item.id,
               maGianHang: item.shopId,
               soLuong: item.quantity.toDouble(),
@@ -540,7 +548,7 @@ class PaymentCubit extends Cubit<PaymentState> {
 
         // Gọi API checkout
         final currentState = state;
-        final checkoutResponse = await cartApiService.checkout(
+        final checkoutResponse = await _cartApiService.checkout(
           selectedItems: selectedItems,
           // Backend chỉ chấp nhận 'chuyen_khoan' hoặc 'tien_mat'.
           // Dùng 'chuyen_khoan' để tạo đơn cho VNPay.
@@ -581,8 +589,7 @@ class PaymentCubit extends Cubit<PaymentState> {
         
         // Bước 2: Gọi API /api/payment/vnpay/checkout với ma_thanh_toan từ bước 1
         // Input: { "ma_thanh_toan": "TTE4X3PXWT", "bankCode": "NCB" }
-        final vnpayService = VNPayService();
-        final vnpayResponse = await vnpayService.createVNPayCheckout(
+        final vnpayResponse = await _vnpayService.createVNPayCheckout(
           maThanhToan: maThanhToan,
           bankCode: 'NCB',
         );
@@ -650,9 +657,8 @@ class PaymentCubit extends Cubit<PaymentState> {
 
         // Với Mua ngay, đảm bảo item đã có trong giỏ trước khi checkout
         if (_isBuyNow) {
-          final cartApiService = CartApiService();
           for (final item in _orderSummary!.items) {
-            await cartApiService.addToCart(
+            await _cartApiService.addToCart(
               maNguyenLieu: item.id,
               maGianHang: item.shopId,
               soLuong: item.quantity.toDouble(),
@@ -661,7 +667,6 @@ class PaymentCubit extends Cubit<PaymentState> {
         }
 
         // Lấy thông tin người nhận từ user profile
-        final userProfileService = UserProfileService();
         String userName = _orderSummary!.customerName;
         // Ưu tiên số điện thoại từ order summary, fallback sau khi chuẩn hóa
         String phoneNumber =
@@ -673,7 +678,7 @@ class PaymentCubit extends Cubit<PaymentState> {
         String address = _orderSummary!.deliveryAddress;
 
         try {
-          final profileResponse = await userProfileService.getProfile();
+          final profileResponse = await _userProfileService.getProfile();
           final profile = profileResponse.data;
 
           // Lấy tên từ profile
@@ -731,8 +736,7 @@ class PaymentCubit extends Cubit<PaymentState> {
 
         // Gọi API checkout với payment_method = 'tien_mat'
         final currentState = state;
-        final cartApiService = CartApiService();
-        final checkoutResponse = await cartApiService.checkout(
+        final checkoutResponse = await _cartApiService.checkout(
           selectedItems: selectedItems,
           paymentMethod: 'tien_mat',
           recipient: recipient,
@@ -793,30 +797,6 @@ class PaymentCubit extends Cubit<PaymentState> {
     }
   }
 
-  /// Generate mock order summary
-  OrderSummary _generateMockOrderSummary() {
-    return const OrderSummary(
-      customerName: 'Phạm Thị Quỳnh Như',
-      phoneNumber: '(+84) 03******12',
-      deliveryAddress: '123 Đa Mặn, Mỹ An, Ngũ Hành Sơn, Đà Nẵng, Việt Nam',
-      estimatedDelivery: 'Nhận vào 2 giờ tới',
-      items: [
-        OrderItem(
-          id: '1',
-          shopName: 'Cô Nhi',
-          productName: 'Thịt đùi',
-          productImage: 'assets/img/payment_product.png',
-          price: 89000,
-          weight: 0.7,
-          unit: 'KG',
-          quantity: 1,
-        ),
-      ],
-      subtotal: 89000,
-      total: 104000,
-    );
-  }
-
   /// Reset state về initial
   void resetState() {
     _selectedPaymentMethod = PaymentMethod.cashOnDelivery;
@@ -827,7 +807,7 @@ class PaymentCubit extends Cubit<PaymentState> {
   /// Lấy thông tin user từ /auth/me và gắn vào order summary
   Future<OrderSummary> _attachUserInfo(OrderSummary order) async {
     try {
-      final profileResponse = await UserProfileService().getProfile();
+      final profileResponse = await _userProfileService.getProfile();
       final profile = profileResponse.data;
 
       final name = profile.tenNguoiDung.isNotEmpty

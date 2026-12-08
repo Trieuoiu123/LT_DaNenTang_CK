@@ -17,22 +17,25 @@ class AddIngredientCubit extends Cubit<AddIngredientState> {
     try {
       // Load nhóm nguyên liệu từ API
       final nhomNguyenLieuResponse = await NhomNguyenLieuService.getNhomNguyenLieu();
-      
-      debugPrint('AddIngredientCubit: Loaded ${nhomNguyenLieuResponse.data.length} nhom nguyen lieu');
 
-      // Mock ingredients (có thể thay bằng API sau)
-      const mockIngredients = [
-        Ingredient(maNguyenLieu: 'NL001', tenNguyenLieu: 'Cá hồi'),
-        Ingredient(maNguyenLieu: 'NL002', tenNguyenLieu: 'Thịt bò'),
-        Ingredient(maNguyenLieu: 'NL003', tenNguyenLieu: 'Rau muống'),
-        Ingredient(maNguyenLieu: 'NL004', tenNguyenLieu: 'Cà chua'),
-        Ingredient(maNguyenLieu: 'NL005', tenNguyenLieu: 'Hành tây'),
-        Ingredient(maNguyenLieu: 'NL006', tenNguyenLieu: 'Tôm sú'),
-      ];
+      // Tải danh sách nguyên liệu thật theo từng nhóm từ API
+      final List<Ingredient> loadedIngredients = [];
+      for (final nhom in nhomNguyenLieuResponse.data.take(3)) {
+        final byGroup =
+            await NhomNguyenLieuService.getNguyenLieuTheoNhom(nhom.maNhomNguyenLieu);
+        for (final nl in byGroup.data) {
+          loadedIngredients.add(
+            Ingredient(
+              maNguyenLieu: nl.maNguyenLieu,
+              tenNguyenLieu: nl.tenNguyenLieu,
+            ),
+          );
+        }
+      }
 
       emit(state.copyWith(
         isLoading: false,
-        ingredients: mockIngredients,
+        ingredients: loadedIngredients,
         nhomNguyenLieuList: nhomNguyenLieuResponse.data,
       ));
     } catch (e) {

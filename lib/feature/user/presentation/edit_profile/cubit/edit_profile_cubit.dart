@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../../core/dependency/injection.dart';
 import '../../../../../core/services/user_profile_service.dart';
 import '../../../../../core/services/geocoding_service.dart';
 import 'dart:async';
@@ -8,11 +9,16 @@ part 'edit_profile_state.dart';
 
 /// Cubit quản lý logic cho Edit Profile
 class EditProfileCubit extends Cubit<EditProfileState> {
-  final UserProfileService _profileService = UserProfileService();
-  final GeocodingService _geocodingService = GeocodingService();
+  final UserProfileService _profileService;
+  final GeocodingService _geocodingService;
   Timer? _debounce;
-  
-  EditProfileCubit() : super(EditProfileInitial());
+
+  EditProfileCubit({
+    UserProfileService? profileService,
+    GeocodingService? geocodingService,
+  })  : _profileService = profileService ?? getIt<UserProfileService>(),
+        _geocodingService = geocodingService ?? getIt<GeocodingService>(),
+        super(EditProfileInitial());
 
   /// Load thông tin user hiện tại từ API
   Future<void> loadProfile() async {

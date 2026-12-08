@@ -6,7 +6,32 @@ import '../models/nhom_nguyen_lieu_model.dart';
 import 'api_service.dart';
 
 class NhomNguyenLieuService {
+  final ApiService _apiService;
+
+  NhomNguyenLieuService({ApiService? apiService})
+      : _apiService = apiService ?? getIt<ApiService>();
+
   static Dio get _dio => getIt<ApiService>().dio;
+
+  /// Instance methods cho Dependency Injection & Unit Testing
+  Future<NhomNguyenLieuResponse> fetchNhomNguyenLieu() => getNhomNguyenLieu();
+
+  Future<NguyenLieuTheoNhomResponse> fetchNguyenLieuTheoNhom(
+          String maNhomNguyenLieu) =>
+      getNguyenLieuTheoNhom(maNhomNguyenLieu);
+
+  Future<SellerProductsResponse> fetchSellerProducts({
+    int page = 1,
+    int limit = 12,
+    String sort = 'ngay_cap_nhat',
+    String order = 'desc',
+  }) =>
+      getSellerProducts(page: page, limit: limit, sort: sort, order: order);
+
+  Future<DeleteProductResponse> removeProduct(String maNguyenLieu) =>
+      deleteProduct(maNguyenLieu);
+
+  Dio get client => _apiService.dio;
 
   /// Lấy danh sách nhóm nguyên liệu
   static Future<NhomNguyenLieuResponse> getNhomNguyenLieu() async {

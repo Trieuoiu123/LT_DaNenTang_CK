@@ -35,6 +35,7 @@ import '../../feature/buyer/search/presentation/screen/search_screen.dart';
 import '../../feature/buyer/product/presentation/screen/category_product_screen.dart';
 import '../../feature/chat/presentation/screen/chat_hub_screen.dart';
 import '../../feature/user/presentation/edit_profile/screen/edit_profile_page.dart';
+import '../../feature/user/presentation/screen/user_screen.dart';
 
 /// Quản lý navigation và routing của ứng dụng
 /// Sử dụng onGenerateRoute để tạo route động
@@ -141,7 +142,7 @@ class AppRouter {
         return _buildRoute(settings, const AllShopsScreen());
 
       case RouteName.profile:
-        return _buildRoute(settings, const _PlaceholderScreen(title: 'Profile Screen'));
+        return _buildRoute(settings, const UserScreen());
 
       case RouteName.editProfile:
         return _buildRoute(settings, const EditProfilePage());
@@ -223,34 +224,6 @@ class AppRouter {
     if (Navigator.canPop(context)) {
       Navigator.pop(context, result);
     }
-  }
-}
-
-class _PlaceholderScreen extends StatelessWidget {
-  final String title;
-  const _PlaceholderScreen({required this.title});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.construction, size: 64, color: Theme.of(context).primaryColor),
-            const SizedBox(height: 16),
-            Text(title, style: Theme.of(context).textTheme.headlineSmall),
-            const SizedBox(height: 24),
-            ElevatedButton.icon(
-              onPressed: () => AppRouter.goBack(context),
-              icon: const Icon(Icons.arrow_back),
-              label: const Text('Quay lại'),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 }
 

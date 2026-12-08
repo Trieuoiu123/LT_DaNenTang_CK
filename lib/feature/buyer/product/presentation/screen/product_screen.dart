@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../../core/config/app_config.dart';
 import '../../../../../core/widgets/product_list_item.dart';
-import '../../../../../core/widgets/cart_badge_icon.dart';
 import '../../../../../core/widgets/buyer_loading.dart';
 import '../../../../../core/config/route_name.dart';
 import '../../../../../core/router/app_router.dart';

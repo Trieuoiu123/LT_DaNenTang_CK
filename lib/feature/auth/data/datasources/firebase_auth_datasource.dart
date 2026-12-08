@@ -1,0 +1,176 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import '../../../../core/error/app_exception.dart';
+import '../../../../core/services/local_storage_service.dart';
+import '../models/auth_user_model.dart';
+
+/// DataSource làm việc trực tiếp với Firebase Authentication & Firestore `users`.
+class FirebaseAuthDataSource {
+  final FirebaseAuth _firebaseAuth;
+  final FirebaseFirestore _firestore;
+  final LocalStorageService _localStorage;
+
+  FirebaseAuthDataSource({
+    FirebaseAuth? firebaseAuth,
+    FirebaseFirestore? firestore,
+    required LocalStorageService localStorage,
+  })  : _firebaseAuth = firebaseAuth ?? FirebaseAuth.instance,
+        _firestore = firestore ?? FirebaseFirestore.instance,
+        _localStorage = localStorage;
+
+  String _toFirebaseEmail(String usernameOrEmail) {
+    final trimmed = usernameOrEmail.trim();
+    if (trimmed.contains('@')) return trimmed;
+    return '$trimmed@dngo.local';
+  }
+
+  Future<AuthUserModel> login({
+    required String username,
+    required String password,
+  }) async {
+    try {
+      final email = _toFirebaseEmail(username);
+      final credential = await _firebaseAuth.signInWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+      final fbUser = credential.user;
+      if (fbUser == null) {
+        throw UnauthorizedException(message: 'Không tìm thấy phiên Firebase Auth');
+      }
+
+      final token = await fbUser.getIdToken();
+      final doc = await _firestore.collection('users').doc(fbUser.uid).get();
+      final model = doc.exists && doc.data() != null
+          ? AuthUserModel.fromFirestore(fbUser.uid, doc.data()!, token: token)
+          : AuthUserModel(
+              uid: fbUser.uid,
+              username: username,
+              fullName: fbUser.displayName ?? username,
+              role: 'nguoi_mua',
+              token: token,
+            );
+
+      await _persistSession(model);
+      return model;
+    } on FirebaseAuthException catch (e) {
+      throw _mapFirebaseAuthException(e);
+    }
+  }
+
+  Future<AuthUserModel> register({
+    required String username,
+    required String password,
+    required String fullName,
+    String role = 'nguoi_mua',
+    String gender = 'M',
+    String phone = '0123456789',
+    String address = 'Chưa cập nhật',
+  }) async {
+    try {
+      final email = _toFirebaseEmail(username);
+      final credential = await _firebaseAuth.createUserWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+      final fbUser = credential.user;
+      if (fbUser == null) {
+        throw ServerException(message: 'Không thể tạo tài khoản Firebase');
+      }
+
+      await fbUser.updateDisplayName(fullName);
+      final token = await fbUser.getIdToken();
+      final normalizedRole = role == 'quan_ly_cho' ? 'nguoi_mua' : role;
+
+      final profileData = <String, dynamic>{
+        'uid': fbUser.uid,
+        'username': username,
+        'email': email,
+        'fullName': fullName,
+        'role': normalizedRole,
+        'gender': gender,
+        'phone': phone,
+        'address': address,
+        'createdAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      };
+
+      await _firestore.collection('users').doc(fbUser.uid).set(profileData);
+
+      final model = AuthUserModel(
+        uid: fbUser.uid,
+        username: username,
+        fullName: fullName,
+        role: normalizedRole,
+        phone: phone,
+        address: address,
+        gender: gender,
+        token: token,
+      );
+      await _persistSession(model);
+      return model;
+    } on FirebaseAuthException catch (e) {
+      throw _mapFirebaseAuthException(e);
+    }
+  }
+
+  Future<void> logout() async {
+    await _firebaseAuth.signOut();
+    await _localStorage.removeToken();
+    await _localStorage.removeRefreshToken();
+    await _localStorage.removeUserData();
+    await _localStorage.remove('is_logged_in');
+    await _localStorage.remove('login_time');
+    await _localStorage.remove('buyer_id');
+  }
+
+  Future<AuthUserModel?> getCurrentUser() async {
+    final fbUser = _firebaseAuth.currentUser;
+    if (fbUser == null) return null;
+
+    final token = await fbUser.getIdToken();
+    final doc = await _firestore.collection('users').doc(fbUser.uid).get();
+    if (doc.exists && doc.data() != null) {
+      final model = AuthUserModel.fromFirestore(fbUser.uid, doc.data()!, token: token);
+      await _persistSession(model);
+      return model;
+    }
+    return AuthUserModel(
+      uid: fbUser.uid,
+      username: fbUser.email ?? fbUser.uid,
+      fullName: fbUser.displayName ?? fbUser.email ?? 'Người dùng',
+      role: 'nguoi_mua',
+      token: token,
+    );
+  }
+
+  Future<void> _persistSession(AuthUserModel model) async {
+    if (model.token != null && model.token!.isNotEmpty) {
+      await _localStorage.saveToken(model.token!);
+    }
+    await _localStorage.saveUserData(model.toUserJson());
+    await _localStorage.setBool('is_logged_in', true);
+    await _localStorage.setString('login_time', DateTime.now().toIso8601String());
+    await _localStorage.setString('buyer_id', model.uid);
+  }
+
+  AppException _mapFirebaseAuthException(FirebaseAuthException e) {
+    switch (e.code) {
+      case 'user-not-found':
+      case 'wrong-password':
+      case 'invalid-credential':
+        return UnauthorizedException(message: 'Sai tên đăng nhập hoặc mật khẩu!');
+      case 'email-already-in-use':
+        return ConflictException(message: 'Tên đăng nhập hoặc email đã tồn tại!');
+      case 'weak-password':
+      case 'invalid-email':
+        return ValidationException(message: 'Thông tin tài khoản không hợp lệ!');
+      case 'network-request-failed':
+        return NetworkException(message: 'Không có kết nối mạng');
+      default:
+        return ServerException(
+          message: e.message ?? 'Lỗi xác thực Firebase (${e.code})',
+        );
+    }
+  }
+}

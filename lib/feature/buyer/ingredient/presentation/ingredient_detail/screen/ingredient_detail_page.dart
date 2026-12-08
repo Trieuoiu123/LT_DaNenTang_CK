@@ -51,8 +51,12 @@ class _IngredientDetailView extends StatelessWidget {
     return Scaffold(
       backgroundColor: Colors.white,
       body: BlocListener<IngredientDetailCubit, IngredientDetailState>(
-        listenWhen: (previous, current) => current.lastCartActionMessage != null,
+        listenWhen: (previous, current) =>
+            current.lastCartActionMessage != null || current.cartBadgeDirty,
         listener: (context, state) {
+          if (state.cartBadgeDirty) {
+            refreshCartBadge();
+          }
           if (state.lastCartActionMessage != null) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
@@ -900,12 +904,29 @@ class _IngredientDetailView extends StatelessWidget {
           }
         },
         onAddToCart: () {
-          // Add to cart - TODO: implement
-          debugPrint('Thêm vào giỏ hàng: ${product.name}');
+          if (product.maNguyenLieu != null && product.maNguyenLieu!.isNotEmpty) {
+            context.read<IngredientDetailCubit>().addToCart(
+                  overrideIngredientId: product.maNguyenLieu,
+                  overrideIngredientName: product.name,
+                  overrideImage: product.imagePath,
+                  overrideQuantity: 1,
+                );
+          }
         },
         onBuyNow: () {
-          // Buy now - TODO: implement
-          debugPrint('Mua ngay: ${product.name}');
+          if (product.maNguyenLieu != null && product.maNguyenLieu!.isNotEmpty) {
+            Navigator.pushNamed(
+              context,
+              '/ingredient-detail',
+              arguments: {
+                'maNguyenLieu': product.maNguyenLieu,
+                'name': product.name,
+                'image': product.imagePath,
+                'price': product.price,
+                'shopName': product.shopName,
+              },
+            );
+          }
         },
       ),
     );
@@ -940,7 +961,7 @@ class _IngredientDetailView extends StatelessWidget {
             children: [
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTap: () => context.read<IngredientDetailCubit>().chatWithShop(),
+                onTap: () => Navigator.pushNamed(context, '/chat'),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -1101,7 +1122,16 @@ class _IngredientDetailView extends StatelessWidget {
                   color: isDisabled ? Colors.grey : const Color(0xFF2F8000),
                   borderRadius: BorderRadius.circular(4),
                   child: InkWell(
-                    onTap: isDisabled ? null : () => context.read<IngredientDetailCubit>().buyNow(context),
+                    onTap: isDisabled
+                        ? null
+                        : () {
+                            final args = context
+                                .read<IngredientDetailCubit>()
+                                .buildBuyNowArguments();
+                            if (args != null) {
+                              Navigator.pushNamed(context, '/payment', arguments: args);
+                            }
+                          },
                     borderRadius: BorderRadius.circular(4),
                     child: Container(
                       height: 40,

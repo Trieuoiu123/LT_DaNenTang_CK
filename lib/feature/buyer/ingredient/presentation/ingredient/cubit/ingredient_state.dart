@@ -18,6 +18,16 @@ class IngredientLoading extends IngredientState {
   const IngredientLoading();
 }
 
+/// Failure state
+class IngredientFailure extends IngredientState {
+  final String errorMessage;
+
+  const IngredientFailure({required this.errorMessage});
+
+  @override
+  List<Object?> get props => [errorMessage];
+}
+
 /// Loaded state
 class IngredientLoaded extends IngredientState {
   final String? selectedRegion; // Tên khu vực

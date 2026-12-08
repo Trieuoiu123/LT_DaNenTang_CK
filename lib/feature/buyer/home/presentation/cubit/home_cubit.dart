@@ -1,30 +1,47 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'home_state.dart';
-import '../../../../../core/services/llm_chatbot_service.dart';
+import '../../../../../core/dependency/injection.dart';
+import '../../../../../core/error/app_exception.dart';
 import '../../../../../core/models/llm_chat_models.dart';
 import '../../../../../core/services/auth/auth_service.dart';
-import '../../../../../core/dependency/injection.dart';
+import '../../../../../core/services/llm_chatbot_service.dart';
+import '../../domain/entities/ai_chat_entity.dart';
+import '../../domain/usecases/send_ai_message_usecase.dart';
 
-/// Cubit quản lý state cho Home Screen
+/// Cubit quản lý state cho Home Screen & Trợ lý AI
 class HomeCubit extends Cubit<HomeState> {
-  final LlmChatbotService _llmService = getIt<LlmChatbotService>();
-  final AuthService _authService = getIt<AuthService>();
+  final SendAiMessageUseCase? _sendAiMessageUseCase;
+  final LlmChatbotService? _llmService;
+  final AuthService? _authService;
+  String? _lastFailedMessage;
 
-  HomeCubit() : super(const HomeState());
+  HomeCubit({
+    SendAiMessageUseCase? sendAiMessageUseCase,
+    LlmChatbotService? llmService,
+    AuthService? authService,
+  })  : _sendAiMessageUseCase = sendAiMessageUseCase ??
+            (isDependencyRegistered<SendAiMessageUseCase>()
+                ? getIt<SendAiMessageUseCase>()
+                : null),
+        _llmService = llmService ??
+            (sendAiMessageUseCase == null &&
+                    isDependencyRegistered<LlmChatbotService>()
+                ? getIt<LlmChatbotService>()
+                : null),
+        _authService = authService ??
+            (isDependencyRegistered<AuthService>() ? getIt<AuthService>() : null),
+        super(const HomeState());
 
   /// Khởi tạo màn hình home với tin nhắn chào mừng
   Future<void> initializeHome() async {
-    // Lấy tên user từ local storage
     String userName = 'bạn';
     try {
-      final userData = await _authService.getUserData();
+      final userData = await _authService?.getUserData();
       if (userData != null && userData.tenDangNhap.isNotEmpty) {
         userName = userData.tenDangNhap;
       }
-    } catch (e) {
-      // Nếu lỗi, dùng tên mặc định
-    }
+    } catch (_) {}
 
     final welcomeMessage = ChatMessage(
       message: 'Chào buổi sáng $userName, bạn muốn nấu món gì hôm nay?',
@@ -49,110 +66,180 @@ class HomeCubit extends Cubit<HomeState> {
     );
 
     final updatedMessages = [...state.chatMessages, userMessage];
-    emit(state.copyWith(chatMessages: updatedMessages, isTyping: true));
+    emit(state.copyWith(
+      chatMessages: updatedMessages,
+      isTyping: true,
+      errorMessage: null,
+    ));
 
-    // Gọi API chat AI
     await _sendToAI(message);
   }
 
-  /// Gửi tin nhắn đến LLM API và nhận phản hồi
+  /// Thử gửi lại tin nhắn AI vừa bị lỗi
+  Future<void> retryLastMessage([String? explicitMessage]) async {
+    final target = explicitMessage ?? _lastFailedMessage;
+    if (target == null || target.trim().isEmpty) return;
+
+    final filtered = state.chatMessages.where((m) => !m.isError).toList();
+    emit(state.copyWith(
+      chatMessages: filtered,
+      isTyping: true,
+      errorMessage: null,
+    ));
+    await _sendToAI(target);
+  }
+
   Future<void> _sendToAI(String message) async {
     try {
-      // Build history from current state
       final historyItems = state.history;
+      late final String replyText;
+      late final String sessionId;
+      late final List<MonAnSuggestion>? monAnSuggestions;
+      String? hintText;
 
-      final response = await _llmService.sendMessage(
-        message: message,
-        sessionId: state.conversationId,
-        history: historyItems,
-      );
-
-      if (isClosed) return;
-
-      // Map LLM dishes to MonAnSuggestion
-      List<MonAnSuggestion>? monAnSuggestions;
-      if (response.dishes.isNotEmpty) {
-        monAnSuggestions = response.dishes.map((dish) {
-          return MonAnSuggestion(
-            maMonAn: (dish.raw['dish_id'] ?? dish.raw['ma_mon_an'] ?? '').toString(),
-            tenMonAn: dish.title,
-            hinhAnh: (dish.raw['image'] ?? dish.raw['hinh_anh'] ?? '').toString(),
-          );
-        }).toList();
+      if (_sendAiMessageUseCase != null) {
+        final aiReply = await _sendAiMessageUseCase(SendAiMessageParams(
+          message: message,
+          sessionId: state.conversationId,
+          history: historyItems
+              .map((h) => AiChatHistoryEntity(role: h.role, content: h.content))
+              .toList(),
+        ));
+        replyText = aiReply.reply;
+        sessionId = aiReply.sessionId;
+        monAnSuggestions = aiReply.dishes.isNotEmpty
+            ? aiReply.dishes
+                .map((dish) => MonAnSuggestion(
+                      maMonAn: (dish.raw['dish_id'] ??
+                              dish.raw['ma_mon_an'] ??
+                              dish.id)
+                          .toString(),
+                      tenMonAn: dish.title,
+                      hinhAnh: (dish.raw['image'] ??
+                              dish.raw['hinh_anh'] ??
+                              dish.image)
+                          .toString(),
+                    ))
+                .toList()
+            : null;
+        hintText = aiReply.shops.isNotEmpty
+            ? 'Tìm thấy ${aiReply.shops.length} gian hàng'
+            : null;
+      } else if (_llmService != null) {
+        final response = await _llmService.sendMessage(
+          message: message,
+          sessionId: state.conversationId,
+          history: historyItems,
+        );
+        replyText = response.reply;
+        sessionId = response.sessionId;
+        monAnSuggestions = response.dishes.isNotEmpty
+            ? response.dishes
+                .map((dish) => MonAnSuggestion(
+                      maMonAn: (dish.raw['dish_id'] ??
+                              dish.raw['ma_mon_an'] ??
+                              dish.id)
+                          .toString(),
+                      tenMonAn: dish.title,
+                      hinhAnh: (dish.raw['image'] ??
+                              dish.raw['hinh_anh'] ??
+                              dish.image)
+                          .toString(),
+                    ))
+                .toList()
+            : null;
+        hintText = response.shops.isNotEmpty
+            ? 'Tìm thấy ${response.shops.length} gian hàng'
+            : null;
+      } else {
+        throw ServerException(message: 'Chưa khởi tạo dịch vụ AI.');
       }
 
-      // Create bot message
+      if (isClosed) return;
+      _lastFailedMessage = null;
+
       final botMessage = ChatMessage(
-        message: response.reply.isNotEmpty
-            ? response.reply
+        message: replyText.isNotEmpty
+            ? replyText
             : 'Mình chưa có dữ liệu phù hợp, bạn thử nói rõ hơn nhé.',
         isBot: true,
         timestamp: DateTime.now(),
-        responseType: response.dishes.isNotEmpty ? 'suggestions' : 'text',
+        responseType:
+            (monAnSuggestions != null && monAnSuggestions.isNotEmpty)
+                ? 'suggestions'
+                : 'text',
         monAnSuggestions: monAnSuggestions,
-        hint: response.shops.isNotEmpty
-            ? 'Tìm thấy ${response.shops.length} gian hàng'
-            : null,
+        hint: hintText,
       );
 
-      // Update history
       final updatedHistory = [
         ...historyItems,
         LlmChatHistoryItem(role: 'user', content: message),
-        LlmChatHistoryItem(role: 'assistant', content: response.reply),
+        LlmChatHistoryItem(role: 'assistant', content: replyText),
       ];
 
-      final updatedMessages = [...state.chatMessages, botMessage];
       emit(state.copyWith(
-        chatMessages: updatedMessages,
+        chatMessages: [...state.chatMessages, botMessage],
         isTyping: false,
-        conversationId: response.sessionId.isNotEmpty ? response.sessionId : state.conversationId,
+        conversationId:
+            sessionId.isNotEmpty ? sessionId : state.conversationId,
         history: updatedHistory,
       ));
     } catch (e) {
       debugPrint('❌ Error sending message to LLM: $e');
-
       if (isClosed) return;
 
+      _lastFailedMessage = message;
+      final readableError = _classifyAiError(e);
+
       final errorMessage = ChatMessage(
-        message: 'Xin lỗi, đã có lỗi xảy ra. Vui lòng thử lại sau.',
+        message: readableError,
         isBot: true,
         timestamp: DateTime.now(),
+        isError: true,
+        retryMessage: message,
       );
 
-      final updatedMessages = [...state.chatMessages, errorMessage];
       emit(state.copyWith(
-        chatMessages: updatedMessages,
+        chatMessages: [...state.chatMessages, errorMessage],
         isTyping: false,
+        errorMessage: readableError,
       ));
     }
   }
 
-  /// Chọn option từ chat
+  String _classifyAiError(Object error) {
+    if (error is NetworkException) {
+      return error.message;
+    }
+    if (error is TimeoutException) {
+      return 'Trợ lý AI phản hồi quá lâu. Vui lòng thử lại.';
+    }
+    if (error is ServerException && error.statusCode == 429) {
+      return 'Hệ thống AI đang quá tải (429). Vui lòng đợi giây lát rồi thử lại.';
+    }
+    return 'Không thể kết nối trợ lý AI. Vui lòng thử lại.';
+  }
+
   void selectOption(ChatOption option) {
     sendMessage(option.label);
   }
 
-  /// Cập nhật search query
   void updateSearchQuery(String query) {
     emit(state.copyWith(searchQuery: query));
   }
 
-  /// Thực hiện tìm kiếm
   void performSearch() {
     if (state.searchQuery.trim().isNotEmpty) {
-      // Navigate to search results
       sendMessage(state.searchQuery);
       emit(state.copyWith(searchQuery: ''));
     }
   }
 
-  /// Thay đổi bottom navigation index
   void changeBottomNavIndex(int index) {
     emit(state.copyWith(selectedBottomNavIndex: index));
   }
 
-  /// Thêm vào giỏ hàng
   void addToCart() {
     emit(state.copyWith(cartItemCount: state.cartItemCount + 1));
   }

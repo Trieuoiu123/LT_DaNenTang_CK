@@ -11,12 +11,17 @@ part 'shop_state.dart';
 
 /// Shop Cubit quản lý logic nghiệp vụ của trang gian hàng
 class ShopCubit extends Cubit<ShopState> {
-  final GianHangService _gianHangService = getIt<GianHangService>();
-  final CartApiService _cartApiService = CartApiService();
+  final GianHangService _gianHangService;
+  final CartApiService _cartApiService;
 
   String? _currentShopId;
 
-  ShopCubit() : super(ShopInitial());
+  ShopCubit({
+    GianHangService? gianHangService,
+    CartApiService? cartApiService,
+  })  : _gianHangService = gianHangService ?? getIt<GianHangService>(),
+        _cartApiService = cartApiService ?? getIt<CartApiService>(),
+        super(ShopInitial());
 
   /// Tải thông tin cửa hàng và sản phẩm theo shopId
   Future<void> loadShop(String shopId) async {

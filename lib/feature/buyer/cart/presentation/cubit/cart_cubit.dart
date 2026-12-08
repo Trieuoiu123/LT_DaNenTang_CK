@@ -5,6 +5,8 @@ import '../../../../../core/config/app_config.dart';
 import '../../../../../core/services/cart_api_service.dart';
 import '../../../../../core/services/nguyen_lieu_service.dart';
 import '../../../../../core/dependency/injection.dart';
+import '../../../../../core/usecase/usecase.dart';
+import '../../domain/usecases/cart_usecases.dart';
 
 part 'cart_state.dart';
 
@@ -12,6 +14,10 @@ part 'cart_state.dart';
 class CartCubit extends Cubit<CartState> {
   final CartApiService _cartApiService;
   final NguyenLieuService _nguyenLieuService;
+  final GetCartUseCase? _getCartUseCase;
+  final UpdateCartItemUseCase? _updateCartItemUseCase;
+  final RemoveCartItemUseCase? _removeCartItemUseCase;
+  final CheckoutCartUseCase? _checkoutCartUseCase;
 
   List<CartItem> _cartItems = [];
   Set<String> _selectedItemIds = {};
@@ -20,8 +26,31 @@ class CartCubit extends Cubit<CartState> {
   CartCubit({
     CartApiService? cartApiService,
     NguyenLieuService? nguyenLieuService,
+    GetCartUseCase? getCartUseCase,
+    UpdateCartItemUseCase? updateCartItemUseCase,
+    RemoveCartItemUseCase? removeCartItemUseCase,
+    CheckoutCartUseCase? checkoutCartUseCase,
   })  : _cartApiService = cartApiService ?? getIt<CartApiService>(),
         _nguyenLieuService = nguyenLieuService ?? getIt<NguyenLieuService>(),
+        _getCartUseCase = getCartUseCase ??
+            (cartApiService == null && isDependencyRegistered<GetCartUseCase>()
+                ? getIt<GetCartUseCase>()
+                : null),
+        _updateCartItemUseCase = updateCartItemUseCase ??
+            (cartApiService == null &&
+                    isDependencyRegistered<UpdateCartItemUseCase>()
+                ? getIt<UpdateCartItemUseCase>()
+                : null),
+        _removeCartItemUseCase = removeCartItemUseCase ??
+            (cartApiService == null &&
+                    isDependencyRegistered<RemoveCartItemUseCase>()
+                ? getIt<RemoveCartItemUseCase>()
+                : null),
+        _checkoutCartUseCase = checkoutCartUseCase ??
+            (cartApiService == null &&
+                    isDependencyRegistered<CheckoutCartUseCase>()
+                ? getIt<CheckoutCartUseCase>()
+                : null),
         super(CartInitial());
 
   Future<void> loadCart() async {
@@ -29,27 +58,47 @@ class CartCubit extends Cubit<CartState> {
 
     try {
       emit(CartLoading());
-      final cartResponse = await _cartApiService.getCart();
-      _cartId = cartResponse.cart.maDonHang;
-      
-      if (isClosed) return;
-      
-      _cartItems = cartResponse.items.map((item) {
-        if (AppConfig.enableApiLogging) {
-          AppLogger.info('🛒 [CART] Item: maNguyenLieu=${item.maNguyenLieu}, maGianHang=${item.maGianHang}');
-        }
-        return CartItem(
-          id: '${item.maNguyenLieu}_${item.maGianHang}',
-          productId: item.maNguyenLieu,
-          shopId: item.maGianHang,
-          shopName: item.tenGianHang,
-          productName: item.tenNguyenLieu,
-          productImage: item.hinhAnh ?? '',
-          price: item.giaCuoi,
-          quantity: item.soLuong,
-          isSelected: false,
-        );
-      }).toList();
+      if (_getCartUseCase != null) {
+        final snapshot = await _getCartUseCase(const NoParams());
+        _cartId = snapshot.cartId;
+        if (isClosed) return;
+        _cartItems = snapshot.items
+            .map((item) => CartItem(
+                  id: item.id,
+                  productId: item.ingredientId,
+                  shopId: item.stallId,
+                  shopName: item.stallName,
+                  productName: item.ingredientName,
+                  productImage: item.imageUrl,
+                  price: item.price,
+                  quantity: item.quantity,
+                  isSelected: false,
+                ))
+            .toList();
+      } else {
+        final cartResponse = await _cartApiService.getCart();
+        _cartId = cartResponse.cart.maDonHang;
+
+        if (isClosed) return;
+
+        _cartItems = cartResponse.items.map((item) {
+          if (AppConfig.enableApiLogging) {
+            AppLogger.info(
+                '🛒 [CART] Item: maNguyenLieu=${item.maNguyenLieu}, maGianHang=${item.maGianHang}');
+          }
+          return CartItem(
+            id: '${item.maNguyenLieu}_${item.maGianHang}',
+            productId: item.maNguyenLieu,
+            shopId: item.maGianHang,
+            shopName: item.tenGianHang,
+            productName: item.tenNguyenLieu,
+            productImage: item.hinhAnh ?? '',
+            price: item.giaCuoi,
+            quantity: item.soLuong,
+            isSelected: false,
+          );
+        }).toList();
+      }
 
       // Enrich missing images with deduplicated productIds (avoids duplicate N+1 requests)
       final missingIds = _cartItems
@@ -87,18 +136,22 @@ class CartCubit extends Cubit<CartState> {
       }
       
       final totalAmount = _calculateTotalAmount();
+      final computedTotal = _cartItems.fold<double>(
+        0,
+        (sum, item) => sum + (item.price * item.quantity),
+      );
 
       if (AppConfig.enableApiLogging) {
         AppLogger.info('✅ [CART] Tải thành công ${_cartItems.length} sản phẩm');
-        AppLogger.info('💰 [CART] Tổng tiền từ API: ${cartResponse.cart.tongTien}đ');
+        AppLogger.info('💰 [CART] Tổng tiền: ${computedTotal}đ');
       }
 
       emit(CartLoaded(
         items: _cartItems,
         totalAmount: totalAmount,
         selectedItemIds: _selectedItemIds,
-        apiTotalAmount: cartResponse.cart.tongTien,
-        orderCode: cartResponse.cart.maDonHang,
+        apiTotalAmount: computedTotal,
+        orderCode: _cartId,
       ));
     } catch (e) {
       if (AppConfig.enableApiLogging) AppLogger.error('❌ [CART] Lỗi khi tải giỏ hàng: ${e.toString()}');
@@ -145,16 +198,24 @@ class CartCubit extends Cubit<CartState> {
 
     try {
       emit(CartUpdating());
-      
+
       final item = _cartItems.firstWhere((i) => i.id == itemId);
-      final cartApiService = CartApiService();
-      
-      await cartApiService.updateCartItem(
-        ingredientId: item.productId,
-        stallId: item.shopId ?? '',
-        cartId: _cartId ?? '',
-        quantity: newQuantity,
-      );
+
+      if (_updateCartItemUseCase != null) {
+        await _updateCartItemUseCase(UpdateCartItemParams(
+          ingredientId: item.productId,
+          stallId: item.shopId ?? '',
+          cartId: _cartId ?? '',
+          quantity: newQuantity,
+        ));
+      } else {
+        await _cartApiService.updateCartItem(
+          ingredientId: item.productId,
+          stallId: item.shopId ?? '',
+          cartId: _cartId ?? '',
+          quantity: newQuantity,
+        );
+      }
 
       _cartItems = _cartItems.map((item) {
         if (item.id == itemId) return item.copyWith(quantity: newQuantity);
@@ -172,21 +233,25 @@ class CartCubit extends Cubit<CartState> {
     if (AppConfig.enableApiLogging) AppLogger.info('🗑️ [CART] Xóa item: $itemId');
 
     try {
-      // Tìm item để lấy maNguyenLieu và maGianHang
       final item = _cartItems.firstWhere(
         (item) => item.id == itemId,
         orElse: () => throw Exception('Không tìm thấy sản phẩm'),
       );
 
-      // Gọi API xóa
-      final cartApiService = CartApiService();
-      await cartApiService.deleteCartItem(
-        maNguyenLieu: item.productId,
-        maGianHang: item.shopId ?? '',
-        cartId: _cartId, // Pass cartId here
-      );
+      if (_removeCartItemUseCase != null) {
+        await _removeCartItemUseCase(RemoveCartItemParams(
+          ingredientId: item.productId,
+          stallId: item.shopId ?? '',
+          cartId: _cartId,
+        ));
+      } else {
+        await _cartApiService.deleteCartItem(
+          maNguyenLieu: item.productId,
+          maGianHang: item.shopId ?? '',
+          cartId: _cartId,
+        );
+      }
 
-      // Xóa khỏi local state
       _cartItems = _cartItems.where((item) => item.id != itemId).toList();
       _selectedItemIds.remove(itemId);
 
@@ -217,15 +282,21 @@ class CartCubit extends Cubit<CartState> {
 
       if (AppConfig.enableApiLogging) AppLogger.info('💳 [CART] Selected items: $selectedItems');
 
-      final cartApiService = CartApiService();
-      final checkoutResponse = await cartApiService.checkout(selectedItems: selectedItems);
+      final String orderId;
+      if (_checkoutCartUseCase != null) {
+        orderId = await _checkoutCartUseCase(selectedItems);
+      } else {
+        final checkoutResponse =
+            await _cartApiService.checkout(selectedItems: selectedItems);
+        orderId = checkoutResponse.maDonHang;
+      }
 
       if (AppConfig.enableApiLogging) {
-        AppLogger.info('🎉 [CART] Checkout thành công! Mã đơn hàng: ${checkoutResponse.maDonHang}');
+        AppLogger.info('🎉 [CART] Checkout thành công! Mã đơn hàng: $orderId');
       }
 
       emit(const CartCheckoutSuccess(message: '✅ Đặt hàng thành công!'));
-      return checkoutResponse.maDonHang;
+      return orderId;
     } catch (e) {
       if (AppConfig.enableApiLogging) AppLogger.error('❌ [CART] Lỗi khi thanh toán: ${e.toString()}');
       emit(CartFailure(errorMessage: 'Không thể thanh toán: ${e.toString()}'));

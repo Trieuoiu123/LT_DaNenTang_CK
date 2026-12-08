@@ -89,6 +89,16 @@ class ReviewImagesSelected extends ReviewState {
   List<Object?> get props => [imagePaths];
 }
 
+/// State thay đổi số sao đánh giá
+class ReviewRatingChanged extends ReviewState {
+  final double rating;
+
+  const ReviewRatingChanged({required this.rating});
+
+  @override
+  List<Object?> get props => [rating];
+}
+
 /// Model cho Review
 class Review {
   final String id;
