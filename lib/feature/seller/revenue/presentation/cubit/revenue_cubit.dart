@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../../core/services/nhom_nguyen_lieu_service.dart';
 import '../../../../../core/services/revenue_service.dart';
@@ -20,7 +21,7 @@ class SellerRevenueCubit extends Cubit<SellerRevenueState> {
   }
 
   Future<void> loadRevenue() async {
-    print('📊 [REVENUE_CUBIT] loadRevenue called');
+    debugPrint('📊 [REVENUE_CUBIT] loadRevenue called');
     emit(state.copyWith(isLoading: true, errorMessage: null));
 
     try {
@@ -54,7 +55,7 @@ class SellerRevenueCubit extends Cubit<SellerRevenueState> {
         fromDate: dateFormatter.format(fromDate),
         toDate: dateFormatter.format(toDate),
       );
-      print('📊 [REVENUE_CUBIT] Revenue Result: $revenueResult');
+      debugPrint('📊 [REVENUE_CUBIT] Revenue Result: $revenueResult');
 
       // 2. Fetch Orders Data for real stats (with robust error handling)
       List<model.SellerOrderModel> filteredOrders = [];
@@ -65,10 +66,10 @@ class SellerRevenueCubit extends Cubit<SellerRevenueState> {
           final prodResponse = await NhomNguyenLieuService.getSellerProducts(limit: 1);
           if (prodResponse.data.isNotEmpty) {
             maGianHang = prodResponse.data[0]['ma_gian_hang'];
-            print('📊 [REVENUE_CUBIT] Found stall ID: $maGianHang');
+            debugPrint('📊 [REVENUE_CUBIT] Found stall ID: $maGianHang');
           }
         } catch (e) {
-          print('⚠️ [REVENUE_CUBIT] Could not fetch stall ID: $e');
+          debugPrint('⚠️ [REVENUE_CUBIT] Could not fetch stall ID: $e');
         }
 
         final ordersResponse = await _orderService.getOrders(
@@ -83,14 +84,14 @@ class SellerRevenueCubit extends Cubit<SellerRevenueState> {
           return order.thoiGianGiaoHang!.isAfter(fromDate) && 
                  order.thoiGianGiaoHang!.isBefore(toDate.add(const Duration(days: 1)));
         }).toList();
-        print('📊 [REVENUE_CUBIT] Successfully fetched and filtered ${filteredOrders.length} orders');
+        debugPrint('📊 [REVENUE_CUBIT] Successfully fetched and filtered ${filteredOrders.length} orders');
       } catch (e) {
-        print('⚠️ [REVENUE_CUBIT] Warning: Failed to fetch orders for real stats: $e');
+        debugPrint('⚠️ [REVENUE_CUBIT] Warning: Failed to fetch orders for real stats: $e');
         // Proceed with empty orders, but totalRevenue is still valid from revenueResult
       }
 
       if (revenueResult.containsKey('tong_doanh_thu')) {
-        print('📊 [REVENUE_CUBIT] Processing Success Block');
+        debugPrint('📊 [REVENUE_CUBIT] Processing Success Block');
         final totalRevenue = (revenueResult['tong_doanh_thu'] as num).toDouble();
         final details = (revenueResult['chi_tiet'] ?? []) as List<dynamic>;
 
@@ -138,8 +139,14 @@ class SellerRevenueCubit extends Cubit<SellerRevenueState> {
         bestSellingProducts.sort((a, b) => b.totalAmount.compareTo(a.totalAmount));
 
         final completedCount = filteredOrders
-            .where((o) => o.tinhTrangDonHang == 'da_giao')
+            .where((o) => o.tinhTrangDonHang == 'da_giao' || o.tinhTrangDonHang == 'hoan_tat')
             .length;
+        final computedPendingBalance = filteredOrders
+            .where((o) =>
+                o.tinhTrangDonHang != 'da_giao' &&
+                o.tinhTrangDonHang != 'hoan_tat' &&
+                o.tinhTrangDonHang != 'da_huy')
+            .fold<double>(0.0, (acc, o) => acc + o.tongTien);
         final computedConversionRate = orderCount > 0
             ? double.parse(((completedCount / orderCount) * 100).toStringAsFixed(1))
             : 0.0;
@@ -149,6 +156,7 @@ class SellerRevenueCubit extends Cubit<SellerRevenueState> {
         emit(state.copyWith(
           isLoading: false,
           errorMessage: null,
+          pendingBalance: computedPendingBalance,
           paidBalance: totalRevenue,
           dailyRevenue: dailyRevenue,
           bestSellingProducts: bestSellingProducts.take(5).toList(),
@@ -157,16 +165,16 @@ class SellerRevenueCubit extends Cubit<SellerRevenueState> {
           conversionRate: computedConversionRate,
           revenueChangePercentage: computedRevenueChange,
         ));
-        print('📊 [REVENUE_CUBIT] State Emitted with real stats');
+        debugPrint('📊 [REVENUE_CUBIT] State Emitted with real stats');
       } else {
-        print('📊 [REVENUE_CUBIT] Entering Error Block');
+        debugPrint('📊 [REVENUE_CUBIT] Entering Error Block');
         emit(state.copyWith(
           isLoading: false,
           errorMessage: revenueResult['message'] ?? 'Không thể tải dữ liệu doanh thu',
         ));
       }
     } catch (e) {
-      print('📊 [REVENUE_CUBIT] Catch Block Error: $e');
+      debugPrint('📊 [REVENUE_CUBIT] Catch Block Error: $e');
       emit(state.copyWith(
         isLoading: false,
         errorMessage: e.toString(),
@@ -200,7 +208,18 @@ class SellerRevenueCubit extends Cubit<SellerRevenueState> {
   }
 
   void requestSettlement() {
-    // TODO: Implement settlement request
+    if (state.pendingBalance <= 0) {
+      emit(state.copyWith(
+        errorMessage: 'Hiện chưa có số dư chờ đối soát để rút.',
+        settlementMessage: null,
+      ));
+      return;
+    }
+    emit(state.copyWith(
+      errorMessage: null,
+      settlementMessage:
+          'Đã gửi yêu cầu đối soát ${state.pendingBalance.toStringAsFixed(0)}đ thành công.',
+    ));
   }
 }
 

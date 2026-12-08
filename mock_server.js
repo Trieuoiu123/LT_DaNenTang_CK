@@ -1,5 +1,4 @@
 const http = require('http');
-const url = require('url');
 const fs = require('fs');
 const path = require('path');
 
@@ -64,30 +63,84 @@ const users = {
 };
 
 const categories = [
-  { ma_nhom_nguyen_lieu: 'CAT01', category_id: 'CAT01', ten_nhom_nguyen_lieu: 'Thịt tươi sống', category_name: 'Thịt tươi sống', hinh_anh: 'https://images.unsplash.com/photo-1607623814075-e51df1bdc82f?w=300', so_nguyen_lieu: 12 },
-  { ma_nhom_nguyen_lieu: 'CAT02', category_id: 'CAT02', ten_nhom_nguyen_lieu: 'Rau củ quả', category_name: 'Rau củ quả', hinh_anh: 'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=300', so_nguyen_lieu: 24 },
-  { ma_nhom_nguyen_lieu: 'CAT03', category_id: 'CAT03', ten_nhom_nguyen_lieu: 'Hải sản tươi sống', category_name: 'Hải sản tươi sống', hinh_anh: 'https://images.unsplash.com/photo-1534422298391-e4f8c172dddb?w=300', so_nguyen_lieu: 18 },
-  { ma_nhom_nguyen_lieu: 'CAT04', category_id: 'CAT04', ten_nhom_nguyen_lieu: 'Trái cây tươi', category_name: 'Trái cây tươi', hinh_anh: 'https://images.unsplash.com/photo-1619566636858-adf3ef46400b?w=300', so_nguyen_lieu: 15 },
-  { ma_nhom_nguyen_lieu: 'CAT05', category_id: 'CAT05', ten_nhom_nguyen_lieu: 'Gia vị & Đồ khô', category_name: 'Gia vị & Đồ khô', hinh_anh: 'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?w=300', so_nguyen_lieu: 30 },
+  { ma_nhom_nguyen_lieu: 'CAT01', category_id: 'CAT01', ten_nhom_nguyen_lieu: 'Thịt & Trứng tươi', category_name: 'Thịt & Trứng tươi', hinh_anh: 'https://www.themealdb.com/images/ingredients/Beef.png', so_nguyen_lieu: 6 },
+  { ma_nhom_nguyen_lieu: 'CAT02', category_id: 'CAT02', ten_nhom_nguyen_lieu: 'Rau củ quả', category_name: 'Rau củ quả', hinh_anh: 'https://www.themealdb.com/images/ingredients/Spinach.png', so_nguyen_lieu: 10 },
+  { ma_nhom_nguyen_lieu: 'CAT03', category_id: 'CAT03', ten_nhom_nguyen_lieu: 'Hải sản tươi sống', category_name: 'Hải sản tươi sống', hinh_anh: 'https://www.themealdb.com/images/ingredients/Prawns.png', so_nguyen_lieu: 6 },
+  { ma_nhom_nguyen_lieu: 'CAT04', category_id: 'CAT04', ten_nhom_nguyen_lieu: 'Trái cây tươi', category_name: 'Trái cây tươi', hinh_anh: 'https://www.themealdb.com/images/ingredients/Mango.png', so_nguyen_lieu: 5 },
+  { ma_nhom_nguyen_lieu: 'CAT05', category_id: 'CAT05', ten_nhom_nguyen_lieu: 'Gia vị & Đồ khô', category_name: 'Gia vị & Đồ khô', hinh_anh: 'https://www.themealdb.com/images/ingredients/Fish%20Sauce.png', so_nguyen_lieu: 8 },
 ];
 
-const ingredients = [
-  { ma_nguyen_lieu: 'NL01', id: 'NL01', ten_nguyen_lieu: 'Thịt ba chỉ bò Úc', don_vi: 'Kg', ma_gian_hang: 'GH01', stall_id: 'GH01', ma_nhom_nguyen_lieu: 'CAT01', ten_nhom_nguyen_lieu: 'Thịt tươi sống', category_id: 'CAT01', so_gian_hang: 4, gia_goc: 220000, gia_cuoi: '220000', ngay_cap_nhat: '2026-10-24', hinh_anh: 'https://images.unsplash.com/photo-1603048588665-791ca8aea617?w=400' },
-  { ma_nguyen_lieu: 'NL02', id: 'NL02', ten_nguyen_lieu: 'Thịt heo ba rọi rút sườn', don_vi: 'Kg', ma_gian_hang: 'GH01', stall_id: 'GH01', ma_nhom_nguyen_lieu: 'CAT01', ten_nhom_nguyen_lieu: 'Thịt tươi sống', category_id: 'CAT01', so_gian_hang: 6, gia_goc: 140000, gia_cuoi: '140000', ngay_cap_nhat: '2026-10-24', hinh_anh: 'https://images.unsplash.com/photo-1607623814075-e51df1bdc82f?w=400' },
-  { ma_nguyen_lieu: 'NL03', id: 'NL03', ten_nguyen_lieu: 'Rau muống hạt sạch', don_vi: 'Bó', ma_gian_hang: 'GH02', stall_id: 'GH02', ma_nhom_nguyen_lieu: 'CAT02', ten_nhom_nguyen_lieu: 'Rau củ quả', category_id: 'CAT02', so_gian_hang: 8, gia_goc: 15000, gia_cuoi: '15000', ngay_cap_nhat: '2026-10-24', hinh_anh: 'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=400' },
-  { ma_nguyen_lieu: 'NL04', id: 'NL04', ten_nguyen_lieu: 'Cà chua bi Đà Lạt', don_vi: 'Kg', ma_gian_hang: 'GH02', stall_id: 'GH02', ma_nhom_nguyen_lieu: 'CAT02', ten_nhom_nguyen_lieu: 'Rau củ quả', category_id: 'CAT02', so_gian_hang: 5, gia_goc: 35000, gia_cuoi: '35000', ngay_cap_nhat: '2026-10-24', hinh_anh: 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=400' },
-  { ma_nguyen_lieu: 'NL05', id: 'NL05', ten_nguyen_lieu: 'Tôm sú sống tự nhiên', don_vi: 'Kg', ma_gian_hang: 'GH03', stall_id: 'GH03', ma_nhom_nguyen_lieu: 'CAT03', ten_nhom_nguyen_lieu: 'Hải sản tươi sống', category_id: 'CAT03', so_gian_hang: 3, gia_goc: 250000, gia_cuoi: '250000', ngay_cap_nhat: '2026-10-24', hinh_anh: 'https://images.unsplash.com/photo-1565680018434-b513d5e5fd47?w=400' },
-  { ma_nguyen_lieu: 'NL06', id: 'NL06', ten_nguyen_lieu: 'Cá hồi Na Uy phi lê', don_vi: 'Kg', ma_gian_hang: 'GH03', stall_id: 'GH03', ma_nhom_nguyen_lieu: 'CAT03', ten_nhom_nguyen_lieu: 'Hải sản tươi sống', category_id: 'CAT03', so_gian_hang: 2, gia_goc: 380000, gia_cuoi: '380000', ngay_cap_nhat: '2026-10-24', hinh_anh: 'https://images.unsplash.com/photo-1519708227418-c8fd9a32b7a2?w=400' },
-  { ma_nguyen_lieu: 'NL07', id: 'NL07', ten_nguyen_lieu: 'Xoài cát Hòa Lộc', don_vi: 'Kg', ma_gian_hang: 'GH02', stall_id: 'GH02', ma_nhom_nguyen_lieu: 'CAT04', ten_nhom_nguyen_lieu: 'Trái cây tươi', category_id: 'CAT04', so_gian_hang: 4, gia_goc: 80000, gia_cuoi: '80000', ngay_cap_nhat: '2026-10-24', hinh_anh: 'https://images.unsplash.com/photo-1501746877-14782df58970?w=400' },
-  { ma_nguyen_lieu: 'NL08', id: 'NL08', ten_nguyen_lieu: 'Nước mắm Phú Quốc 35 độ', don_vi: 'Chai', ma_gian_hang: 'GH01', stall_id: 'GH01', ma_nhom_nguyen_lieu: 'CAT05', ten_nhom_nguyen_lieu: 'Gia vị & Đồ khô', category_id: 'CAT05', so_gian_hang: 7, gia_goc: 45000, gia_cuoi: '45000', ngay_cap_nhat: '2026-10-24', hinh_anh: 'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?w=400' },
+const ingredientCatalogSeed = [
+  // CAT01 - Thịt & Trứng tươi (GH01)
+  { ma: 'NL01', ten: 'Thịt ba chỉ bò Úc', donVi: 'Kg', maGianHang: 'GH01', maNhom: 'CAT01', tenNhom: 'Thịt & Trứng tươi', giaGoc: 220000, giaCuoi: 220000, soLuong: 50, img: 'https://www.themealdb.com/images/ingredients/Beef.png' },
+  { ma: 'NL02', ten: 'Thịt heo ba rọi rút sườn', donVi: 'Kg', maGianHang: 'GH01', maNhom: 'CAT01', tenNhom: 'Thịt & Trứng tươi', giaGoc: 140000, giaCuoi: 133000, soLuong: 30, img: 'https://www.themealdb.com/images/ingredients/Pork.png' },
+  { ma: 'NL09', ten: 'Ức gà phi lê tươi', donVi: 'Kg', maGianHang: 'GH01', maNhom: 'CAT01', tenNhom: 'Thịt & Trứng tươi', giaGoc: 85000, giaCuoi: 85000, soLuong: 40, img: 'https://www.themealdb.com/images/ingredients/Chicken%20Breast.png' },
+  { ma: 'NL10', ten: 'Đùi gà góc tư tươi', donVi: 'Kg', maGianHang: 'GH01', maNhom: 'CAT01', tenNhom: 'Thịt & Trứng tươi', giaGoc: 75000, giaCuoi: 75000, soLuong: 35, img: 'https://www.themealdb.com/images/ingredients/Chicken%20Legs.png' },
+  { ma: 'NL11', ten: 'Trứng gà ta sạch vỉ 10 quả', donVi: 'Vỉ', maGianHang: 'GH01', maNhom: 'CAT01', tenNhom: 'Thịt & Trứng tươi', giaGoc: 38000, giaCuoi: 38000, soLuong: 80, img: 'https://www.themealdb.com/images/ingredients/Eggs.png' },
+  { ma: 'NL12', ten: 'Thịt vịt xiêm làm sẵn', donVi: 'Kg', maGianHang: 'GH01', maNhom: 'CAT01', tenNhom: 'Thịt & Trứng tươi', giaGoc: 115000, giaCuoi: 115000, soLuong: 20, img: 'https://www.themealdb.com/images/ingredients/Duck.png' },
+
+  // CAT02 - Rau củ quả (GH02)
+  { ma: 'NL03', ten: 'Rau xanh sạch theo mùa', donVi: 'Bó', maGianHang: 'GH02', maNhom: 'CAT02', tenNhom: 'Rau củ quả', giaGoc: 18000, giaCuoi: 18000, soLuong: 100, img: 'https://www.themealdb.com/images/ingredients/Spinach.png' },
+  { ma: 'NL04', ten: 'Cà chua bi Đà Lạt', donVi: 'Kg', maGianHang: 'GH02', maNhom: 'CAT02', tenNhom: 'Rau củ quả', giaGoc: 35000, giaCuoi: 35000, soLuong: 60, img: 'https://www.themealdb.com/images/ingredients/Tomatoes.png' },
+  { ma: 'NL13', ten: 'Cà rốt Đà Lạt tươi', donVi: 'Kg', maGianHang: 'GH02', maNhom: 'CAT02', tenNhom: 'Rau củ quả', giaGoc: 28000, giaCuoi: 28000, soLuong: 70, img: 'https://www.themealdb.com/images/ingredients/Carrots.png' },
+  { ma: 'NL14', ten: 'Khoai tây vàng Đà Lạt', donVi: 'Kg', maGianHang: 'GH02', maNhom: 'CAT02', tenNhom: 'Rau củ quả', giaGoc: 32000, giaCuoi: 32000, soLuong: 65, img: 'https://www.themealdb.com/images/ingredients/Potatoes.png' },
+  { ma: 'NL15', ten: 'Bông cải xanh Súp lơ', donVi: 'Kg', maGianHang: 'GH02', maNhom: 'CAT02', tenNhom: 'Rau củ quả', giaGoc: 45000, giaCuoi: 45000, soLuong: 45, img: 'https://www.themealdb.com/images/ingredients/Broccoli.png' },
+  { ma: 'NL16', ten: 'Hành tây củ tươi', donVi: 'Kg', maGianHang: 'GH02', maNhom: 'CAT02', tenNhom: 'Rau củ quả', giaGoc: 26000, giaCuoi: 26000, soLuong: 80, img: 'https://www.themealdb.com/images/ingredients/Onion.png' },
+  { ma: 'NL17', ten: 'Nấm rơm & nấm hương tươi', donVi: 'Hộp', maGianHang: 'GH02', maNhom: 'CAT02', tenNhom: 'Rau củ quả', giaGoc: 65000, giaCuoi: 65000, soLuong: 40, img: 'https://www.themealdb.com/images/ingredients/Mushrooms.png' },
+  { ma: 'NL18', ten: 'Dưa leo baby sạch', donVi: 'Kg', maGianHang: 'GH02', maNhom: 'CAT02', tenNhom: 'Rau củ quả', giaGoc: 24000, giaCuoi: 24000, soLuong: 75, img: 'https://www.themealdb.com/images/ingredients/Cucumber.png' },
+  { ma: 'NL19', ten: 'Bắp cải trắng Đà Lạt', donVi: 'Kg', maGianHang: 'GH02', maNhom: 'CAT02', tenNhom: 'Rau củ quả', giaGoc: 22000, giaCuoi: 22000, soLuong: 90, img: 'https://www.themealdb.com/images/ingredients/Cabbage.png' },
+  { ma: 'NL20', ten: 'Bí đỏ hồ lô tươi', donVi: 'Kg', maGianHang: 'GH02', maNhom: 'CAT02', tenNhom: 'Rau củ quả', giaGoc: 25000, giaCuoi: 25000, soLuong: 55, img: 'https://www.themealdb.com/images/ingredients/Pumpkin.png' },
+
+  // CAT03 - Hải sản tươi sống (GH03)
+  { ma: 'NL05', ten: 'Tôm sú sống tự nhiên', donVi: 'Kg', maGianHang: 'GH03', maNhom: 'CAT03', tenNhom: 'Hải sản tươi sống', giaGoc: 250000, giaCuoi: 237500, soLuong: 25, img: 'https://www.themealdb.com/images/ingredients/Prawns.png' },
+  { ma: 'NL06', ten: 'Cá hồi Na Uy phi lê', donVi: 'Kg', maGianHang: 'GH03', maNhom: 'CAT03', tenNhom: 'Hải sản tươi sống', giaGoc: 380000, giaCuoi: 380000, soLuong: 15, img: 'https://www.themealdb.com/images/ingredients/Salmon.png' },
+  { ma: 'NL21', ten: 'Mực ống tươi Phan Thiết', donVi: 'Kg', maGianHang: 'GH03', maNhom: 'CAT03', tenNhom: 'Hải sản tươi sống', giaGoc: 240000, giaCuoi: 240000, soLuong: 22, img: 'https://www.themealdb.com/images/ingredients/Squid.png' },
+  { ma: 'NL22', ten: 'Cá thu tươi cắt khúc', donVi: 'Kg', maGianHang: 'GH03', maNhom: 'CAT03', tenNhom: 'Hải sản tươi sống', giaGoc: 210000, giaCuoi: 210000, soLuong: 30, img: 'https://www.themealdb.com/images/ingredients/Mackerel.png' },
+  { ma: 'NL23', ten: 'Nghêu lụa sống sạch cát', donVi: 'Kg', maGianHang: 'GH03', maNhom: 'CAT03', tenNhom: 'Hải sản tươi sống', giaGoc: 65000, giaCuoi: 65000, soLuong: 45, img: 'https://www.themealdb.com/images/ingredients/Clams.png' },
+  { ma: 'NL24', ten: 'Cá ngừ đại dương phi lê', donVi: 'Kg', maGianHang: 'GH03', maNhom: 'CAT03', tenNhom: 'Hải sản tươi sống', giaGoc: 195000, giaCuoi: 195000, soLuong: 20, img: 'https://www.themealdb.com/images/ingredients/Tuna.png' },
+
+  // CAT04 - Trái cây tươi (GH02)
+  { ma: 'NL07', ten: 'Xoài cát Hòa Lộc', donVi: 'Kg', maGianHang: 'GH02', maNhom: 'CAT04', tenNhom: 'Trái cây tươi', giaGoc: 80000, giaCuoi: 80000, soLuong: 40, img: 'https://www.themealdb.com/images/ingredients/Mango.png' },
+  { ma: 'NL25', ten: 'Bơ sáp Đắk Lắk', donVi: 'Kg', maGianHang: 'GH02', maNhom: 'CAT04', tenNhom: 'Trái cây tươi', giaGoc: 65000, giaCuoi: 65000, soLuong: 35, img: 'https://www.themealdb.com/images/ingredients/Avocado.png' },
+  { ma: 'NL26', ten: 'Cam sành Vĩnh Long', donVi: 'Kg', maGianHang: 'GH02', maNhom: 'CAT04', tenNhom: 'Trái cây tươi', giaGoc: 35000, giaCuoi: 35000, soLuong: 60, img: 'https://www.themealdb.com/images/ingredients/Orange.png' },
+  { ma: 'NL27', ten: 'Chuối sứ chín cây', donVi: 'Nải', maGianHang: 'GH02', maNhom: 'CAT04', tenNhom: 'Trái cây tươi', giaGoc: 22000, giaCuoi: 22000, soLuong: 50, img: 'https://www.themealdb.com/images/ingredients/Banana.png' },
+  { ma: 'NL28', ten: 'Táo giòn nhập khẩu', donVi: 'Kg', maGianHang: 'GH02', maNhom: 'CAT04', tenNhom: 'Trái cây tươi', giaGoc: 78000, giaCuoi: 78000, soLuong: 40, img: 'https://www.themealdb.com/images/ingredients/Apple.png' },
+
+  // CAT05 - Gia vị & Đồ khô (GH01)
+  { ma: 'NL08', ten: 'Nước mắm Phú Quốc 35 độ', donVi: 'Chai', maGianHang: 'GH01', maNhom: 'CAT05', tenNhom: 'Gia vị & Đồ khô', giaGoc: 45000, giaCuoi: 45000, soLuong: 60, img: 'https://www.themealdb.com/images/ingredients/Fish%20Sauce.png' },
+  { ma: 'NL29', ten: 'Tỏi Lý Sơn nguyên củ', donVi: 'Gói', maGianHang: 'GH01', maNhom: 'CAT05', tenNhom: 'Gia vị & Đồ khô', giaGoc: 55000, giaCuoi: 55000, soLuong: 70, img: 'https://www.themealdb.com/images/ingredients/Garlic.png' },
+  { ma: 'NL30', ten: 'Ớt hiểm đỏ tươi', donVi: 'Gói', maGianHang: 'GH01', maNhom: 'CAT05', tenNhom: 'Gia vị & Đồ khô', giaGoc: 15000, giaCuoi: 15000, soLuong: 90, img: 'https://www.themealdb.com/images/ingredients/Red%20Chilli.png' },
+  { ma: 'NL31', ten: 'Gừng tươi nguyên củ', donVi: 'Gói', maGianHang: 'GH01', maNhom: 'CAT05', tenNhom: 'Gia vị & Đồ khô', giaGoc: 20000, giaCuoi: 20000, soLuong: 80, img: 'https://www.themealdb.com/images/ingredients/Ginger.png' },
+  { ma: 'NL32', ten: 'Đậu hũ non tươi sạch', donVi: 'Hộp', maGianHang: 'GH01', maNhom: 'CAT05', tenNhom: 'Gia vị & Đồ khô', giaGoc: 12000, giaCuoi: 12000, soLuong: 100, img: 'https://www.themealdb.com/images/ingredients/Tofu.png' },
+  { ma: 'NL33', ten: 'Sả cây tươi sạch', donVi: 'Bó', maGianHang: 'GH01', maNhom: 'CAT05', tenNhom: 'Gia vị & Đồ khô', giaGoc: 14000, giaCuoi: 14000, soLuong: 85, img: 'https://www.themealdb.com/images/ingredients/Lemongrass.png' },
+  { ma: 'NL34', ten: 'Dầu hào đậm đặc', donVi: 'Chai', maGianHang: 'GH01', maNhom: 'CAT05', tenNhom: 'Gia vị & Đồ khô', giaGoc: 32000, giaCuoi: 32000, soLuong: 55, img: 'https://www.themealdb.com/images/ingredients/Oyster%20Sauce.png' },
+  { ma: 'NL35', ten: 'Tiêu đen Phú Quốc nguyên hạt', donVi: 'Lọ', maGianHang: 'GH01', maNhom: 'CAT05', tenNhom: 'Gia vị & Đồ khô', giaGoc: 48000, giaCuoi: 48000, soLuong: 50, img: 'https://www.themealdb.com/images/ingredients/Black%20Pepper.png' },
 ];
+
+const ingredients = ingredientCatalogSeed.map((item) => ({
+  ma_nguyen_lieu: item.ma,
+  id: item.ma,
+  ten_nguyen_lieu: item.ten,
+  don_vi: item.donVi,
+  ma_gian_hang: item.maGianHang,
+  stall_id: item.maGianHang,
+  ma_nhom_nguyen_lieu: item.maNhom,
+  ten_nhom_nguyen_lieu: item.tenNhom,
+  category_id: item.maNhom,
+  so_gian_hang: 1,
+  gia_goc: item.giaGoc,
+  gia_cuoi: String(item.giaCuoi),
+  so_luong_ban: item.soLuong,
+  ngay_cap_nhat: '2026-12-08',
+  hinh_anh: item.img,
+}));
 
 const stalls = [
   {
     ma_gian_hang: 'GH01', id: 'GH01', ten_gian_hang: 'Sạp Thịt Cô Ba', vi_tri: 'Khu A - Số 12',
     so_dien_thoai: '0901234567', dia_chi: 'Kiot A12 - Chợ Bến Thành',
     danh_gia: 4.9, rating: 4.9, tinh_trang: 'dang_mo_cua',
-    so_san_pham: 15, so_danh_gia: 128, ma_cho: 'C01',
+    so_san_pham: 14, so_danh_gia: 128, ma_cho: 'C01',
     hinh_anh: 'https://images.unsplash.com/photo-1544025162-d76694265947?w=400',
     ngay_dang_ky: '2022-01-15',
     cho: { ma_cho: 'C01', ten_cho: 'Chợ Bến Thành', dia_chi: 'Phường Bến Thành, Quận 1, TP.HCM' }
@@ -96,7 +149,7 @@ const stalls = [
     ma_gian_hang: 'GH02', id: 'GH02', ten_gian_hang: 'Vựa Rau Sạch Chú Bảy', vi_tri: 'Khu B - Số 05',
     so_dien_thoai: '0902345678', dia_chi: 'Kiot B05 - Chợ Bến Thành',
     danh_gia: 4.8, rating: 4.8, tinh_trang: 'dang_mo_cua',
-    so_san_pham: 28, so_danh_gia: 203, ma_cho: 'C01',
+    so_san_pham: 15, so_danh_gia: 203, ma_cho: 'C01',
     hinh_anh: 'https://images.unsplash.com/photo-1488459716781-31db52582fe9?w=400',
     ngay_dang_ky: '2021-06-20',
     cho: { ma_cho: 'C01', ten_cho: 'Chợ Bến Thành', dia_chi: 'Phường Bến Thành, Quận 1, TP.HCM' }
@@ -105,51 +158,56 @@ const stalls = [
     ma_gian_hang: 'GH03', id: 'GH03', ten_gian_hang: 'Hải Sản Tươi Sống Đại Dương', vi_tri: 'Khu C - Số 01',
     so_dien_thoai: '0903456789', dia_chi: 'Kiot C01 - Chợ Bến Thành',
     danh_gia: 5.0, rating: 5.0, tinh_trang: 'dang_mo_cua',
-    so_san_pham: 20, so_danh_gia: 89, ma_cho: 'C01',
+    so_san_pham: 6, so_danh_gia: 89, ma_cho: 'C01',
     hinh_anh: 'https://images.unsplash.com/photo-1534422298391-e4f8c172dddb?w=400',
     ngay_dang_ky: '2023-03-01',
     cho: { ma_cho: 'C01', ten_cho: 'Chợ Bến Thành', dia_chi: 'Phường Bến Thành, Quận 1, TP.HCM' }
   }
 ];
 
-// Ingredients per stall for stall detail
-const stallIngredients = {
-  GH01: [
-    { ma_nguyen_lieu: 'NL01', ten_nguyen_lieu: 'Thịt ba chỉ bò Úc', don_vi: 'Kg', don_vi_ban: 'Kg', ma_nhom_nguyen_lieu: 'CAT01', ten_nhom_nguyen_lieu: 'Thịt tươi sống', gia_goc: 220000, gia_cuoi: 220000, so_luong_ban: 50, phan_tram_giam_gia: 0, ngay_cap_nhat: '2026-10-24', hinh_anh: 'https://images.unsplash.com/photo-1603048588665-791ca8aea617?w=400' },
-    { ma_nguyen_lieu: 'NL02', ten_nguyen_lieu: 'Thịt heo ba rọi rút sườn', don_vi: 'Kg', don_vi_ban: 'Kg', ma_nhom_nguyen_lieu: 'CAT01', ten_nhom_nguyen_lieu: 'Thịt tươi sống', gia_goc: 140000, gia_cuoi: 133000, so_luong_ban: 30, phan_tram_giam_gia: 5, ngay_cap_nhat: '2026-10-24', hinh_anh: 'https://images.unsplash.com/photo-1607623814075-e51df1bdc82f?w=400' },
-    { ma_nguyen_lieu: 'NL08', ten_nguyen_lieu: 'Nước mắm Phú Quốc 35 độ', don_vi: 'Chai', don_vi_ban: 'Chai', ma_nhom_nguyen_lieu: 'CAT05', ten_nhom_nguyen_lieu: 'Gia vị & Đồ khô', gia_goc: 45000, gia_cuoi: 45000, so_luong_ban: 60, phan_tram_giam_gia: 0, ngay_cap_nhat: '2026-10-24', hinh_anh: 'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?w=400' },
-  ],
-  GH02: [
-    { ma_nguyen_lieu: 'NL03', ten_nguyen_lieu: 'Rau muống hạt sạch', don_vi: 'Bó', ma_nhom_nguyen_lieu: 'CAT02', ten_nhom_nguyen_lieu: 'Rau củ quả', gia_goc: 15000, gia_cuoi: 15000, so_luong_ban: 100, phan_tram_giam_gia: 0, ngay_cap_nhat: '2026-10-24', hinh_anh: 'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=400' },
-    { ma_nguyen_lieu: 'NL04', ten_nguyen_lieu: 'Cà chua bi Đà Lạt', don_vi: 'Kg', ma_nhom_nguyen_lieu: 'CAT02', ten_nhom_nguyen_lieu: 'Rau củ quả', gia_goc: 35000, gia_cuoi: 35000, so_luong_ban: 60, phan_tram_giam_gia: 0, ngay_cap_nhat: '2026-10-24', hinh_anh: 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=400' },
-  ],
-  GH03: [
-    { ma_nguyen_lieu: 'NL05', ten_nguyen_lieu: 'Tôm sú sống tự nhiên', don_vi: 'Kg', ma_nhom_nguyen_lieu: 'CAT03', ten_nhom_nguyen_lieu: 'Hải sản tươi sống', gia_goc: 250000, gia_cuoi: 237500, so_luong_ban: 20, phan_tram_giam_gia: 5, ngay_cap_nhat: '2026-10-24', hinh_anh: 'https://images.unsplash.com/photo-1565680018434-b513d5e5fd47?w=400' },
-    { ma_nguyen_lieu: 'NL06', ten_nguyen_lieu: 'Cá hồi Na Uy phi lê', don_vi: 'Kg', ma_nhom_nguyen_lieu: 'CAT03', ten_nhom_nguyen_lieu: 'Hải sản tươi sống', gia_goc: 380000, gia_cuoi: 380000, so_luong_ban: 10, phan_tram_giam_gia: 0, ngay_cap_nhat: '2026-10-24', hinh_anh: 'https://images.unsplash.com/photo-1519708227418-c8fd9a32b7a2?w=400' },
-  ]
-};
+const stallMap = Object.fromEntries(stalls.map((s) => [s.ma_gian_hang, s]));
 
-// Sellers per ingredient for ingredient detail
-const ingredientSellers = {
-  NL01: [
-    { ma_gian_hang: 'GH01', ten_gian_hang: 'Sạp Thịt Cô Ba', vi_tri: 'Khu A - Số 12', ma_cho: 'C01', gia_goc: 220000, gia_cuoi: '220000', hinh_anh: 'https://images.unsplash.com/photo-1544025162-d76694265947?w=400', ngay_cap_nhat: '2026-10-24', so_luong_ban: 50, don_vi_ban: 'Kg', tinh_trang: 'dang_mo_cua' }
-  ],
-  NL02: [
-    { ma_gian_hang: 'GH01', ten_gian_hang: 'Sạp Thịt Cô Ba', vi_tri: 'Khu A - Số 12', ma_cho: 'C01', gia_goc: 140000, gia_cuoi: '133000', hinh_anh: 'https://images.unsplash.com/photo-1544025162-d76694265947?w=400', ngay_cap_nhat: '2026-10-24', so_luong_ban: 30, don_vi_ban: 'Kg', tinh_trang: 'dang_mo_cua' }
-  ],
-  NL03: [
-    { ma_gian_hang: 'GH02', ten_gian_hang: 'Vựa Rau Sạch Chú Bảy', vi_tri: 'Khu B - Số 05', ma_cho: 'C01', gia_goc: 15000, gia_cuoi: '15000', hinh_anh: 'https://images.unsplash.com/photo-1488459716781-31db52582fe9?w=400', ngay_cap_nhat: '2026-10-24', so_luong_ban: 100, don_vi_ban: 'Bó', tinh_trang: 'dang_mo_cua' }
-  ],
-  NL04: [
-    { ma_gian_hang: 'GH02', ten_gian_hang: 'Vựa Rau Sạch Chú Bảy', vi_tri: 'Khu B - Số 05', ma_cho: 'C01', gia_goc: 35000, gia_cuoi: '35000', hinh_anh: 'https://images.unsplash.com/photo-1488459716781-31db52582fe9?w=400', ngay_cap_nhat: '2026-10-24', so_luong_ban: 60, don_vi_ban: 'Kg', tinh_trang: 'dang_mo_cua' }
-  ],
-  NL05: [
-    { ma_gian_hang: 'GH03', ten_gian_hang: 'Hải Sản Tươi Sống Đại Dương', vi_tri: 'Khu C - Số 01', ma_cho: 'C01', gia_goc: 250000, gia_cuoi: '237500', hinh_anh: 'https://images.unsplash.com/photo-1534422298391-e4f8c172dddb?w=400', ngay_cap_nhat: '2026-10-24', so_luong_ban: 20, don_vi_ban: 'Kg', tinh_trang: 'dang_mo_cua' }
-  ],
-  NL06: [
-    { ma_gian_hang: 'GH03', ten_gian_hang: 'Hải Sản Tươi Sống Đại Dương', vi_tri: 'Khu C - Số 01', ma_cho: 'C01', gia_goc: 380000, gia_cuoi: '380000', hinh_anh: 'https://images.unsplash.com/photo-1534422298391-e4f8c172dddb?w=400', ngay_cap_nhat: '2026-10-24', so_luong_ban: 10, don_vi_ban: 'Kg', tinh_trang: 'dang_mo_cua' }
-  ],
-};
+// Tự động sinh danh sách nguyên liệu theo từng gian hàng từ 35 nguyên liệu
+const stallIngredients = {};
+for (const ing of ingredients) {
+  if (!stallIngredients[ing.ma_gian_hang]) stallIngredients[ing.ma_gian_hang] = [];
+  const pct = ing.gia_goc > 0 ? Math.round(((ing.gia_goc - Number(ing.gia_cuoi)) / ing.gia_goc) * 100) : 0;
+  stallIngredients[ing.ma_gian_hang].push({
+    ma_nguyen_lieu: ing.ma_nguyen_lieu,
+    ten_nguyen_lieu: ing.ten_nguyen_lieu,
+    don_vi: ing.don_vi,
+    don_vi_ban: ing.don_vi,
+    ma_nhom_nguyen_lieu: ing.ma_nhom_nguyen_lieu,
+    ten_nhom_nguyen_lieu: ing.ten_nhom_nguyen_lieu,
+    gia_goc: ing.gia_goc,
+    gia_cuoi: Number(ing.gia_cuoi),
+    so_luong_ban: ing.so_luong_ban,
+    phan_tram_giam_gia: pct,
+    ngay_cap_nhat: ing.ngay_cap_nhat,
+    hinh_anh: ing.hinh_anh,
+  });
+}
+
+// Tự động sinh gian hàng bán cho từng nguyên liệu (đầy đủ 35 nguyên liệu)
+const ingredientSellers = {};
+for (const ing of ingredients) {
+  const st = stallMap[ing.ma_gian_hang] || stalls[0];
+  ingredientSellers[ing.ma_nguyen_lieu] = [
+    {
+      ma_gian_hang: st.ma_gian_hang,
+      ten_gian_hang: st.ten_gian_hang,
+      vi_tri: st.vi_tri,
+      ma_cho: st.ma_cho,
+      gia_goc: ing.gia_goc,
+      gia_cuoi: String(ing.gia_cuoi),
+      hinh_anh: st.hinh_anh,
+      ngay_cap_nhat: ing.ngay_cap_nhat,
+      so_luong_ban: ing.so_luong_ban,
+      don_vi_ban: ing.don_vi,
+      tinh_trang: st.tinh_trang,
+    },
+  ];
+}
 
 const timeSlots = [
   { id: 'KG01', time_slot_id: 'KG01', name: '07:00 - 09:00 (Sáng sớm)' },
@@ -315,6 +373,109 @@ const sellersList = [
 // SERVER
 // ============================================================
 
+function buildSmartLocalSuggestions(rawMessage) {
+  const lower = (rawMessage || '').toString().toLowerCase();
+  const tokens = lower
+    .split(/[\s,.;!?]+/)
+    .map((t) => t.trim())
+    .filter((t) => t.length >= 2 && !['nấu', 'món', 'mua', 'cần', 'cho', 'với', 'làm', 'hôm', 'nay'].includes(t));
+
+  const matchedDishes = monAnList
+    .filter((m) => tokens.some((t) => m.ten_mon_an.toLowerCase().includes(t)))
+    .slice(0, 2)
+    .map((m) => ({
+      ma_mon_an: m.ma_mon_an,
+      ten_mon_an: m.ten_mon_an,
+      hinh_anh: m.hinh_anh,
+    }));
+
+  const matchedIngredients = ingredients
+    .filter((i) => {
+      const name = i.ten_nguyen_lieu.toLowerCase();
+      return tokens.some((t) => name.includes(t));
+    })
+    .slice(0, 4);
+
+  if (matchedIngredients.length === 0 && (lower.includes('kho') || lower.includes('thịt'))) {
+    matchedIngredients.push(
+      ingredients.find((i) => i.ma_nguyen_lieu === 'NL02'),
+      ingredients.find((i) => i.ma_nguyen_lieu === 'NL08'),
+      ingredients.find((i) => i.ma_nguyen_lieu === 'NL29')
+    );
+  } else if (matchedIngredients.length === 0 && (lower.includes('nấu') || lower.includes('gợi ý') || lower.includes('canh'))) {
+    matchedIngredients.push(...ingredients.slice(0, 3));
+  }
+
+  return {
+    mon_an: matchedDishes,
+    nguyen_lieu: matchedIngredients.filter(Boolean).map((i) => ({
+      ma_nguyen_lieu: i.ma_nguyen_lieu,
+      ten_nguyen_lieu: i.ten_nguyen_lieu,
+      don_vi: i.don_vi,
+      dinh_luong: '1',
+      hinh_anh: i.hinh_anh,
+    })),
+  };
+}
+
+function enrichAiSuggestions(rawSuggestions) {
+  const src = rawSuggestions && typeof rawSuggestions === 'object' ? rawSuggestions : {};
+  const rawDishes = Array.isArray(src.mon_an) ? src.mon_an : [];
+  const rawIngredients = Array.isArray(src.nguyen_lieu) ? src.nguyen_lieu : [];
+
+  const mon_an = rawDishes.map((d) => {
+    const id = (d && d.ma_mon_an ? d.ma_mon_an : '').toString();
+    const title = (d && d.ten_mon_an ? d.ten_mon_an : '').toString();
+    const matchedDish =
+      monAnList.find((m) => m.ma_mon_an === id) ||
+      monAnList.find((m) => title && m.ten_mon_an.toLowerCase().includes(title.toLowerCase()));
+    const img = (d && d.hinh_anh ? d.hinh_anh : '').toString() || (matchedDish ? matchedDish.hinh_anh : '');
+    return {
+      ma_mon_an: id || (matchedDish ? matchedDish.ma_mon_an : 'MA01'),
+      ten_mon_an: title || (matchedDish ? matchedDish.ten_mon_an : 'Món gợi ý'),
+      hinh_anh: img,
+    };
+  });
+
+  const nguyen_lieu = rawIngredients.map((item) => {
+    const id = (item && item.ma_nguyen_lieu ? item.ma_nguyen_lieu : '').toString();
+    const name = (item && item.ten_nguyen_lieu ? item.ten_nguyen_lieu : '').toString();
+    const matched =
+      ingredients.find((i) => i.ma_nguyen_lieu === id) ||
+      ingredients.find((i) => name && i.ten_nguyen_lieu.toLowerCase().includes(name.toLowerCase())) ||
+      ingredients.find((i) => name && name.toLowerCase().includes(i.ten_nguyen_lieu.toLowerCase()));
+
+    const resolvedId = matched ? matched.ma_nguyen_lieu : id;
+    const stall = matched ? (stallMap[matched.ma_gian_hang] || stalls[0]) : null;
+
+    return {
+      ma_nguyen_lieu: resolvedId,
+      ten_nguyen_lieu: matched ? matched.ten_nguyen_lieu : name,
+      don_vi: (item && item.don_vi ? item.don_vi : matched ? matched.don_vi : '').toString(),
+      dinh_luong: item && item.dinh_luong !== undefined ? String(item.dinh_luong) : '1',
+      hinh_anh: (item && item.hinh_anh ? item.hinh_anh : matched ? matched.hinh_anh : '').toString(),
+      gian_hang_suggest: stall
+        ? {
+            ma_gian_hang: stall.ma_gian_hang,
+            ten_gian_hang: stall.ten_gian_hang,
+            vi_tri: stall.vi_tri,
+            gia: String(matched.gia_cuoi || matched.gia_goc || 0),
+            don_vi_ban: matched.don_vi || 'Kg',
+            so_luong: Number(matched.so_luong_ban || 10),
+          }
+        : null,
+      actions: {
+        can_view_detail: Boolean(resolvedId),
+        can_add_to_cart: Boolean(resolvedId && stall),
+        detail_endpoint: `/api/buyer/nguyen-lieu/${resolvedId}`,
+        add_to_cart_endpoint: stall ? '/api/buyer/cart/items' : null,
+      },
+    };
+  });
+
+  return { mon_an, nguyen_lieu };
+}
+
 function sendJson(res, statusCode, data) {
   const json = JSON.stringify(data);
   res.writeHead(statusCode, {
@@ -341,10 +502,10 @@ const server = http.createServer((req, res) => {
     return res.end();
   }
 
-  const parsedUrl = url.parse(req.url, true);
+  const parsedUrl = new URL(req.url || '/', 'http://localhost');
   let pathname = parsedUrl.pathname || '/';
   if (pathname.length > 1 && pathname.endsWith('/')) pathname = pathname.slice(0, -1);
-  const q = parsedUrl.query;
+  const q = Object.fromEntries(parsedUrl.searchParams.entries());
 
   console.log(`[${new Date().toLocaleTimeString()}] ${req.method} ${pathname}`);
 
@@ -1116,7 +1277,7 @@ const server = http.createServer((req, res) => {
 
       if (apiKey) {
         try {
-          const catalogContext = ingredients.slice(0, 12).map((i) => ({
+          const catalogContext = ingredients.map((i) => ({
             ma_nguyen_lieu: i.ma_nguyen_lieu,
             ten_nguyen_lieu: i.ten_nguyen_lieu,
             don_vi: i.don_vi,
@@ -1158,83 +1319,75 @@ Danh sách nguyên liệu tham khảo trong chợ: ${JSON.stringify(catalogConte
             },
           };
 
-          const geminiRes = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-            {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(geminiPayload),
+          let geminiRes = null;
+          for (let attempt = 0; attempt < 2; attempt++) {
+            geminiRes = await fetch(
+              `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+              {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(geminiPayload),
+              }
+            );
+            if (geminiRes.status === 429) {
+              return sendJson(res, 429, {
+                success: false,
+                message: 'Hệ thống AI đang quá tải (429). Vui lòng thử lại sau.',
+              });
             }
-          );
+            if (geminiRes.ok) break;
+            if ((geminiRes.status === 503 || geminiRes.status >= 500) && attempt === 0) {
+              console.warn(`  ⚠️ [GEMINI ${geminiRes.status}] Retrying in 700ms...`);
+              await new Promise((resolve) => setTimeout(resolve, 700));
+              continue;
+            }
+            break;
+          }
 
-          if (geminiRes.status === 429) {
-            return sendJson(res, 429, {
-              success: false,
-              message: 'Hệ thống AI đang quá tải (429). Vui lòng thử lại sau.',
+          if (geminiRes && geminiRes.ok) {
+            const geminiData = await geminiRes.json();
+            const firstText =
+              geminiData?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+            let parsed;
+            try {
+              parsed = JSON.parse(firstText);
+            } catch (_) {
+              parsed = {
+                response_type: 'text',
+                message: firstText,
+                suggestions: { mon_an: [], nguyen_lieu: [] },
+              };
+            }
+
+            return sendJson(res, 200, {
+              success: true,
+              response_type: parsed.response_type || 'text',
+              message: parsed.message || '',
+              conversation_id: conversationId,
+              suggestions: enrichAiSuggestions(parsed.suggestions),
             });
           }
 
-          if (!geminiRes.ok) {
+          if (geminiRes) {
             const errText = await geminiRes.text();
-            console.error(`  ❌ [GEMINI ${geminiRes.status}] ${errText}`);
-            return sendJson(res, 502, {
-              success: false,
-              message: `Lỗi kết nối Gemini API (${geminiRes.status})`,
-            });
+            console.warn(`  ⚠️ [GEMINI ${geminiRes.status}] Fallback sang gợi ý cục bộ: ${errText}`);
           }
-
-          const geminiData = await geminiRes.json();
-          const firstText =
-            geminiData?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-          let parsed;
-          try {
-            parsed = JSON.parse(firstText);
-          } catch (_) {
-            parsed = {
-              response_type: 'text',
-              message: firstText,
-              suggestions: { mon_an: [], nguyen_lieu: [] },
-            };
-          }
-
-          return sendJson(res, 200, {
-            success: true,
-            response_type: parsed.response_type || 'text',
-            message: parsed.message || '',
-            conversation_id: conversationId,
-            suggestions: parsed.suggestions || { mon_an: [], nguyen_lieu: [] },
-          });
         } catch (err) {
-          console.error('  ❌ [GEMINI PROXY ERROR]', err);
-          return sendJson(res, 502, {
-            success: false,
-            message: 'Không thể kết nối tới Gemini API.',
-          });
+          console.warn('  ⚠️ [GEMINI PROXY ERROR] Fallback sang gợi ý cục bộ:', err.message || err);
         }
       }
 
-      const userMsg = rawMessage.toLowerCase();
-      const matchedIngredients = ingredients
-        .filter((i) => i.ten_nguyen_lieu.toLowerCase().includes(userMsg) || userMsg.includes('phở') || userMsg.includes('nấu'))
-        .slice(0, 3);
+      const smartFallback = buildSmartLocalSuggestions(rawMessage);
+      const hasAny =
+        smartFallback.mon_an.length > 0 || smartFallback.nguyen_lieu.length > 0;
       return sendJson(res, 200, {
         success: true,
-        response_type: matchedIngredients.length > 0 ? 'suggestions' : 'text',
-        message: matchedIngredients.length > 0
-          ? 'DNGO gợi ý một số nguyên liệu tươi ngon phù hợp cho bữa ăn hôm nay:'
+        response_type: hasAny ? 'suggestions' : 'text',
+        message: hasAny
+          ? `DNGO gợi ý các nguyên liệu phù hợp nhất cho "${rawMessage}":`
           : `Mình đã ghi nhận yêu cầu "${rawMessage}". Bạn muốn tìm nguyên liệu hay món ăn cụ thể nào?`,
         conversation_id: conversationId,
-        suggestions: {
-          mon_an: userMsg.includes('phở')
-            ? [{ ma_mon_an: 'MA01', ten_mon_an: 'Phở bò tái chín', hinh_anh: '' }]
-            : [],
-          nguyen_lieu: matchedIngredients.map((i) => ({
-            ma_nguyen_lieu: i.ma_nguyen_lieu,
-            ten_nguyen_lieu: i.ten_nguyen_lieu,
-            don_vi: i.don_vi,
-            hinh_anh: i.hinh_anh,
-          })),
-        },
+        suggestions: enrichAiSuggestions(smartFallback),
       });
     }
 

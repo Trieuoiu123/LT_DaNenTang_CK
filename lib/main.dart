@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'core/config/app_config.dart';
@@ -104,17 +105,47 @@ class _MyAppState extends State<MyApp> {
       onGenerateRoute: AppRouter.onGenerateRoute,
       navigatorObservers: [AppNavigationObserver()],
       
-      // Builder for global offline banner & error handling
+      // Builder for global offline banner, Web responsive frame & error handling
       builder: (context, child) {
         final content = child ?? const SizedBox.shrink();
-        if (!isDependencyRegistered<SyncManager>()) {
-          return content;
+        final appBody = isDependencyRegistered<SyncManager>()
+            ? Column(
+                children: [
+                  OfflineStatusBanner(syncManager: getIt<SyncManager>()),
+                  Expanded(child: content),
+                ],
+              )
+            : content;
+
+        if (!kIsWeb) {
+          return appBody;
         }
-        return Column(
-          children: [
-            OfflineStatusBanner(syncManager: getIt<SyncManager>()),
-            Expanded(child: content),
-          ],
+
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth <= 640) {
+              return appBody;
+            }
+            return ColoredBox(
+              color: const Color(0xFFF3F4F6),
+              child: Center(
+                child: Container(
+                  constraints: const BoxConstraints(maxWidth: 520),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.08),
+                        blurRadius: 24,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
+                  ),
+                  child: ClipRect(child: appBody),
+                ),
+              ),
+            );
+          },
         );
       },
     );

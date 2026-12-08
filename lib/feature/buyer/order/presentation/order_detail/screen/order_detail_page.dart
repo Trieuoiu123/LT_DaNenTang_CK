@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../cubit/order_detail_cubit.dart';
 import '../../../../../../core/theme/app_colors.dart';
+import '../../../../../../core/dependency/injection.dart';
 import '../../../../../../core/services/order_service.dart';
 import '../../../../../../core/services/review_api_service.dart';
 
@@ -63,7 +64,10 @@ class _OrderDetailViewState extends State<OrderDetailView> {
   final Map<String, bool> _isSubmittingItemReview = {};
   
   // Review API Service
-  final ReviewApiService _reviewApiService = ReviewApiService();
+  late final ReviewApiService _reviewApiService =
+      isDependencyRegistered<ReviewApiService>()
+          ? getIt<ReviewApiService>()
+          : ReviewApiService();
 
   @override
   void dispose() {

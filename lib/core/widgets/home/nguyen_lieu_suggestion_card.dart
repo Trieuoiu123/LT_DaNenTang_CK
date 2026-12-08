@@ -144,7 +144,7 @@ class NguyenLieuSuggestionCard extends StatelessWidget {
                     const SizedBox(height: 4),
                     // Giá
                     Text(
-                      '${PriceFormatter.formatPrice(int.parse(nguyenLieu.gianHangSuggest!.gia))}/${nguyenLieu.gianHangSuggest!.donViBan}',
+                      '${PriceFormatter.formatPrice(double.tryParse(nguyenLieu.gianHangSuggest!.gia)?.round() ?? 0)}/${nguyenLieu.gianHangSuggest!.donViBan}',
                       style: const TextStyle(
                         fontFamily: 'Roboto',
                         fontSize: 14,

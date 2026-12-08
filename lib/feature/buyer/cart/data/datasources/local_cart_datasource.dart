@@ -74,4 +74,48 @@ class LocalCartDataSource {
       },
     );
   }
+
+  /// Cập nhật hoặc chèn bản ghi đã đồng bộ vào cache cục bộ khi đang online.
+  Future<void> upsertSyncedItem(String userId, CartItemModel item) async {
+    await _localDb.upsertLocalCartItem(
+      LocalCartRecord(
+        id: item.id,
+        userId: userId,
+        ingredientId: item.ingredientId,
+        stallId: item.stallId,
+        payload: item.toJson(),
+        updatedAt: DateTime.now(),
+        syncStatus: 'synced',
+      ),
+    );
+  }
+
+  /// Cập nhật số lượng trên cache cục bộ mà không làm mất metadata sản phẩm.
+  Future<void> updateSyncedQuantity(
+    String userId,
+    String itemId,
+    int quantity,
+  ) async {
+    final existing = (await getLocalCart(userId))
+        .where((e) => e.id == itemId)
+        .firstOrNull;
+    if (existing == null) return;
+    final updated = CartItemModel(
+      id: existing.id,
+      ingredientId: existing.ingredientId,
+      stallId: existing.stallId,
+      stallName: existing.stallName,
+      ingredientName: existing.ingredientName,
+      imageUrl: existing.imageUrl,
+      price: existing.price,
+      quantity: quantity,
+      cartId: existing.cartId,
+    );
+    await upsertSyncedItem(userId, updated);
+  }
+
+  /// Xóa một bản ghi khỏi cache cục bộ (không đưa vào hàng đợi offline).
+  Future<void> removeLocalItem(String itemId) async {
+    await _localDb.deleteLocalCartItem(itemId);
+  }
 }

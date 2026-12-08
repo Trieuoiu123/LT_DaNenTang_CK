@@ -33,10 +33,35 @@ class FirebaseCartDataSource {
         .toList();
   }
 
+  /// Lấy snapshot hiện tại của một item trên Firestore phục vụ ConflictResolver.
+  Future<({Map<String, dynamic> payload, DateTime updatedAt})?> getItemSnapshot(
+    String itemId,
+  ) async {
+    final uid = _uid;
+    final doc = await _itemsCollection(uid).doc(itemId).get();
+    if (!doc.exists || doc.data() == null) return null;
+    final data = Map<String, dynamic>.from(doc.data()!);
+    final ts = data['updatedAt'];
+    final updatedAt = ts is Timestamp
+        ? ts.toDate()
+        : DateTime.tryParse(ts?.toString() ?? '') ??
+            DateTime.fromMillisecondsSinceEpoch(0);
+    return (payload: data, updatedAt: updatedAt);
+  }
+
   Future<void> upsertItem(CartItemModel item) async {
     final uid = _uid;
     await _itemsCollection(uid).doc(item.id).set({
       ...item.toJson(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+  }
+
+  /// Chỉ cập nhật số lượng để không ghi đè mất tên, giá và hình ảnh trên Firestore.
+  Future<void> updateQuantityOnly(String itemId, int quantity) async {
+    final uid = _uid;
+    await _itemsCollection(uid).doc(itemId).set({
+      'quantity': quantity,
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
   }
@@ -46,25 +71,60 @@ class FirebaseCartDataSource {
     await _itemsCollection(uid).doc(itemId).delete();
   }
 
-  Future<String> checkout(List<CartItemModel> selectedItems) async {
+  Future<String> checkout(
+    List<CartItemModel> selectedItems, {
+    String paymentMethod = 'tien_mat',
+    String? deliveryAddress,
+    Map<String, dynamic>? recipient,
+    String? timeSlotId,
+  }) async {
     final uid = _uid;
     final orderRef = _firestore.collection('orders').doc();
     final totalAmount = selectedItems.fold<double>(
       0,
-      (sum, item) => sum + item.subtotal,
+      (acc, item) => acc + item.subtotal,
     );
-    final sellerIds = selectedItems
+
+    final stallIds = selectedItems
         .map((item) => item.stallId)
         .where((s) => s.isNotEmpty)
         .toSet()
         .toList();
 
+    // Ánh xạ stallId -> ownerId (UID người bán) để khớp firestore.rules
+    final sellerIds = <String>{};
+    for (final stallId in stallIds) {
+      try {
+        final stallDoc = await _firestore.collection('stalls').doc(stallId).get();
+        final ownerId = stallDoc.data()?['ownerId']?.toString();
+        if (ownerId != null && ownerId.isNotEmpty) {
+          sellerIds.add(ownerId);
+        } else {
+          sellerIds.add(stallId);
+        }
+      } catch (_) {
+        sellerIds.add(stallId);
+      }
+    }
+
+    final firstStallName = selectedItems
+        .map((e) => e.stallName)
+        .where((name) => name.isNotEmpty)
+        .firstOrNull;
+
     final batch = _firestore.batch();
     batch.set(orderRef, {
       'orderId': orderRef.id,
       'buyerId': uid,
-      'sellerIds': sellerIds,
+      'sellerIds': sellerIds.toList(),
+      'stallIds': stallIds,
+      'shopName': firstStallName ?? 'Đơn hàng DNGO',
       'status': 'cho_xac_nhan',
+      'paymentMethod': paymentMethod,
+      'paymentStatus': paymentMethod == 'chuyen_khoan' ? 'cho_thanh_toan' : 'chua_thanh_toan',
+      if (deliveryAddress != null) 'deliveryAddress': deliveryAddress,
+      if (recipient != null) 'recipient': recipient,
+      if (timeSlotId != null) 'timeSlotId': timeSlotId,
       'totalAmount': totalAmount,
       'items': selectedItems.map((e) => e.toJson()).toList(),
       'createdAt': FieldValue.serverTimestamp(),

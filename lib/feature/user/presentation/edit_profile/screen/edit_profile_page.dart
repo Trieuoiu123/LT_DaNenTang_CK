@@ -287,13 +287,14 @@ class _EditProfileViewState extends State<EditProfileView> {
             right: 0,
             child: GestureDetector(
               onTap: () async {
+                final messenger = ScaffoldMessenger.of(context);
                 final picker = ImagePicker();
                 final picked = await picker.pickImage(
                   source: ImageSource.gallery,
                   imageQuality: 80,
                 );
-                if (picked != null && context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
+                if (picked != null && mounted) {
+                  messenger.showSnackBar(
                     SnackBar(
                       content: Text('Đã chọn ảnh đại diện: ${picked.name}'),
                     ),

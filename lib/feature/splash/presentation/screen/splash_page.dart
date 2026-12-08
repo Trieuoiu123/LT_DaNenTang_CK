@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/config/route_name.dart';
@@ -137,7 +136,7 @@ class SplashView extends StatelessWidget {
               Text(
                 'Đang tải...',
                 style: TextStyle(
-                  color: const Color(0xFF00B40F).withOpacity(0.5),
+                  color: const Color(0xFF00B40F).withValues(alpha: 0.5),
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
                   letterSpacing: 0.5,

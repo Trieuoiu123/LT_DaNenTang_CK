@@ -92,11 +92,49 @@ class LlmChatShop extends Equatable {
   List<Object?> get props => [id, name, raw];
 }
 
+class LlmChatIngredient extends Equatable {
+  final String id;
+  final String name;
+  final String? unit;
+  final String? quantity;
+  final String? imageUrl;
+  final LlmChatShop? shop;
+  final bool canAddToCart;
+
+  const LlmChatIngredient({
+    required this.id,
+    required this.name,
+    this.unit,
+    this.quantity,
+    this.imageUrl,
+    this.shop,
+    this.canAddToCart = false,
+  });
+
+  factory LlmChatIngredient.fromChatAi(chat_ai.NguyenLieuSuggestion item) {
+    return LlmChatIngredient(
+      id: item.maNguyenLieu,
+      name: item.tenNguyenLieu,
+      unit: item.donVi,
+      quantity: item.dinhLuong,
+      imageUrl: item.hinhAnh,
+      shop: item.gianHangSuggest != null
+          ? LlmChatShop.fromChatAi(item.gianHangSuggest!)
+          : null,
+      canAddToCart: item.actions.canAddToCart && item.gianHangSuggest != null,
+    );
+  }
+
+  @override
+  List<Object?> get props => [id, name, unit, quantity, imageUrl, shop, canAddToCart];
+}
+
 class LlmChatResponse extends Equatable {
   final String reply;
   final String sessionId;
   final List<LlmChatDish> dishes;
   final List<LlmChatShop> shops;
+  final List<LlmChatIngredient> ingredients;
   final String responseType;
 
   const LlmChatResponse({
@@ -104,6 +142,7 @@ class LlmChatResponse extends Equatable {
     required this.sessionId,
     this.dishes = const [],
     this.shops = const [],
+    this.ingredients = const [],
     this.responseType = 'text',
   });
 
@@ -113,6 +152,7 @@ class LlmChatResponse extends Equatable {
 
     final shopsById = <String, LlmChatShop>{};
     final ingredientSuggestions = suggestions?.nguyenLieu ?? const <chat_ai.NguyenLieuSuggestion>[];
+    final ingredients = ingredientSuggestions.map(LlmChatIngredient.fromChatAi).toList();
     for (final ingredient in ingredientSuggestions) {
       final shop = ingredient.gianHangSuggest;
       if (shop == null || shop.maGianHang.isEmpty) {
@@ -126,10 +166,11 @@ class LlmChatResponse extends Equatable {
       sessionId: response.conversationId,
       dishes: dishes,
       shops: shopsById.values.toList(),
+      ingredients: ingredients,
       responseType: response.responseType,
     );
   }
 
   @override
-  List<Object?> get props => [reply, sessionId, dishes, shops, responseType];
+  List<Object?> get props => [reply, sessionId, dishes, shops, ingredients, responseType];
 }

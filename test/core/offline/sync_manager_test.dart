@@ -114,5 +114,61 @@ void main() {
       final ops = await dbService.getPendingSyncOperations();
       expect(ops.first.retryCount, greaterThanOrEqualTo(1));
     });
+
+    test('resolves conflicts with lastWriteWins for both server and client newer',
+        () async {
+      final onlineConnectivity = FakeConnectivityService(initialOnline: true);
+      final localSync = SyncManager(
+        connectivityService: onlineConnectivity,
+        localDatabase: dbService,
+        conflictResolver: const ConflictResolver(),
+      );
+      final serverTime = DateTime(2026, 12, 8, 12, 0);
+      final winners = <ConflictWinner>[];
+
+      localSync.registerHandler('cart', (item, resolver) async {
+        final resolved = resolver.resolve(
+          clientPayload: item.payload,
+          clientUpdatedAt: item.clientUpdatedAt,
+          serverPayload: const {'quantity': 99},
+          serverUpdatedAt: serverTime,
+          strategy: ConflictStrategy.lastWriteWins,
+        );
+        winners.add(resolved.winner);
+        return ConflictRecord(
+          entityType: item.entityType,
+          entityId: item.entityId,
+          winner: resolved.winner,
+          clientUpdatedAt: item.clientUpdatedAt,
+          serverUpdatedAt: serverTime,
+          reason: resolved.reason,
+        );
+      });
+
+      // Server mới hơn (client 10:00 vs server 12:00) -> server thắng
+      await dbService.enqueueSyncOperation(
+        entityType: 'cart',
+        entityId: 'NL01_GH01',
+        operation: 'upsert',
+        payload: {'quantity': 2},
+        clientUpdatedAt: DateTime(2026, 12, 8, 10, 0),
+      );
+      // Client mới hơn (client 13:00 vs server 12:00) -> client thắng
+      await dbService.enqueueSyncOperation(
+        entityType: 'cart',
+        entityId: 'NL02_GH01',
+        operation: 'upsert',
+        payload: {'quantity': 5},
+        clientUpdatedAt: DateTime(2026, 12, 8, 13, 0),
+      );
+
+      final result = await localSync.syncNow();
+      expect(result.status, SyncStateStatus.synced);
+      expect(winners, [ConflictWinner.server, ConflictWinner.client]);
+      expect(result.resolvedConflicts, hasLength(2));
+
+      await localSync.dispose();
+      await onlineConnectivity.dispose();
+    });
   });
 }

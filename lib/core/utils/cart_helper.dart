@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
+import '../dependency/injection.dart';
 import '../services/cart_api_service.dart';
 import '../widgets/cart_badge_icon.dart';
 
 /// Helper functions cho giỏ hàng
 class CartHelper {
-  static final CartApiService _cartService = CartApiService();
+  static CartApiService get _cartService =>
+      isDependencyRegistered<CartApiService>()
+          ? getIt<CartApiService>()
+          : CartApiService();
 
   /// Thêm sản phẩm vào giỏ hàng
   /// 

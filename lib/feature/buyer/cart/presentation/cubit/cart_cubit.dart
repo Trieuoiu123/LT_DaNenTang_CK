@@ -143,7 +143,7 @@ class CartCubit extends Cubit<CartState> {
 
       if (AppConfig.enableApiLogging) {
         AppLogger.info('✅ [CART] Tải thành công ${_cartItems.length} sản phẩm');
-        AppLogger.info('💰 [CART] Tổng tiền: ${computedTotal}đ');
+        AppLogger.info('💰 [CART] Tổng tiền: ${computedTotal.toStringAsFixed(0)}đ');
       }
 
       emit(CartLoaded(

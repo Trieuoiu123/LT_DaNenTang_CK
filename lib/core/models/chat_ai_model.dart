@@ -20,23 +20,28 @@ class ChatAIResponse {
   });
 
   factory ChatAIResponse.fromJson(Map<String, dynamic> json) {
+    final rawSuggestions = json['suggestions'];
+    final rawMenus = json['menus'];
+    final rawSelectedMenu = json['selected_menu'];
+
     return ChatAIResponse(
-      success: json['success'] as bool,
-      responseType: json['response_type'] as String? ?? 'text',
-      message: json['message'] as String,
-      suggestions: json['suggestions'] != null
-          ? ChatSuggestions.fromJson(json['suggestions'] as Map<String, dynamic>)
+      success: json['success'] == true,
+      responseType: (json['response_type'] ?? 'text').toString(),
+      message: (json['message'] ?? '').toString(),
+      suggestions: rawSuggestions is Map
+          ? ChatSuggestions.fromJson(Map<String, dynamic>.from(rawSuggestions))
           : null,
-      menus: json['menus'] != null
-          ? (json['menus'] as List)
-              .map((item) => MenuSelection.fromJson(item as Map<String, dynamic>))
+      menus: rawMenus is List
+          ? rawMenus
+              .whereType<Map>()
+              .map((item) => MenuSelection.fromJson(Map<String, dynamic>.from(item)))
               .toList()
           : null,
-      selectedMenu: json['selected_menu'] != null
-          ? SelectedMenuDetail.fromJson(json['selected_menu'] as Map<String, dynamic>)
+      selectedMenu: rawSelectedMenu is Map
+          ? SelectedMenuDetail.fromJson(Map<String, dynamic>.from(rawSelectedMenu))
           : null,
-      hint: json['hint'] as String?,
-      conversationId: json['conversation_id'] as String,
+      hint: json['hint']?.toString(),
+      conversationId: (json['conversation_id'] ?? '').toString(),
     );
   }
 }
@@ -51,15 +56,21 @@ class ChatSuggestions {
   });
 
   factory ChatSuggestions.fromJson(Map<String, dynamic> json) {
+    final rawMonAn = json['mon_an'];
+    final rawNguyenLieu = json['nguyen_lieu'];
     return ChatSuggestions(
-      monAn: (json['mon_an'] as List?)
-              ?.map((item) => MonAnSuggestion.fromJson(item as Map<String, dynamic>))
-              .toList() ??
-          [],
-      nguyenLieu: (json['nguyen_lieu'] as List?)
-              ?.map((item) => NguyenLieuSuggestion.fromJson(item as Map<String, dynamic>))
-              .toList() ??
-          [],
+      monAn: rawMonAn is List
+          ? rawMonAn
+              .whereType<Map>()
+              .map((item) => MonAnSuggestion.fromJson(Map<String, dynamic>.from(item)))
+              .toList()
+          : [],
+      nguyenLieu: rawNguyenLieu is List
+          ? rawNguyenLieu
+              .whereType<Map>()
+              .map((item) => NguyenLieuSuggestion.fromJson(Map<String, dynamic>.from(item)))
+              .toList()
+          : [],
     );
   }
 }
@@ -77,9 +88,9 @@ class MonAnSuggestion {
 
   factory MonAnSuggestion.fromJson(Map<String, dynamic> json) {
     return MonAnSuggestion(
-      maMonAn: json['ma_mon_an'] as String,
-      tenMonAn: json['ten_mon_an'] as String,
-      hinhAnh: json['hinh_anh'] as String,
+      maMonAn: (json['ma_mon_an'] ?? '').toString(),
+      tenMonAn: (json['ten_mon_an'] ?? '').toString(),
+      hinhAnh: (json['hinh_anh'] ?? '').toString(),
     );
   }
 }
@@ -104,16 +115,29 @@ class NguyenLieuSuggestion {
   });
 
   factory NguyenLieuSuggestion.fromJson(Map<String, dynamic> json) {
+    final maNguyenLieu = (json['ma_nguyen_lieu'] ?? '').toString();
+    final rawShop = json['gian_hang_suggest'];
+    final shop = rawShop is Map
+        ? GianHangSuggest.fromJson(Map<String, dynamic>.from(rawShop))
+        : null;
+    final rawActions = json['actions'];
+    final actions = rawActions is Map
+        ? NguyenLieuActions.fromJson(Map<String, dynamic>.from(rawActions))
+        : NguyenLieuActions(
+            canViewDetail: true,
+            canAddToCart: shop != null,
+            detailEndpoint: '/api/buyer/nguyen-lieu/$maNguyenLieu',
+            addToCartEndpoint: shop != null ? '/api/buyer/cart/items' : null,
+          );
+
     return NguyenLieuSuggestion(
-      maNguyenLieu: json['ma_nguyen_lieu'] as String,
-      tenNguyenLieu: json['ten_nguyen_lieu'] as String,
-      donVi: json['don_vi'] as String?,
-      dinhLuong: json['dinh_luong'] as String?,
-      hinhAnh: json['hinh_anh'] as String?,
-      gianHangSuggest: json['gian_hang_suggest'] != null
-          ? GianHangSuggest.fromJson(json['gian_hang_suggest'] as Map<String, dynamic>)
-          : null,
-      actions: NguyenLieuActions.fromJson(json['actions'] as Map<String, dynamic>),
+      maNguyenLieu: maNguyenLieu,
+      tenNguyenLieu: (json['ten_nguyen_lieu'] ?? '').toString(),
+      donVi: json['don_vi']?.toString(),
+      dinhLuong: json['dinh_luong']?.toString(),
+      hinhAnh: json['hinh_anh']?.toString(),
+      gianHangSuggest: shop,
+      actions: actions,
     );
   }
 }
@@ -137,12 +161,12 @@ class GianHangSuggest {
 
   factory GianHangSuggest.fromJson(Map<String, dynamic> json) {
     return GianHangSuggest(
-      maGianHang: json['ma_gian_hang'] as String,
-      tenGianHang: json['ten_gian_hang'] as String,
-      viTri: json['vi_tri'] as String,
-      gia: json['gia'] as String,
-      donViBan: json['don_vi_ban'] as String,
-      soLuong: (json['so_luong'] as num).toDouble(),
+      maGianHang: (json['ma_gian_hang'] ?? '').toString(),
+      tenGianHang: (json['ten_gian_hang'] ?? '').toString(),
+      viTri: (json['vi_tri'] ?? '').toString(),
+      gia: (json['gia'] ?? '0').toString(),
+      donViBan: (json['don_vi_ban'] ?? '').toString(),
+      soLuong: _parseDouble(json['so_luong']),
     );
   }
 }
@@ -162,14 +186,13 @@ class NguyenLieuActions {
 
   factory NguyenLieuActions.fromJson(Map<String, dynamic> json) {
     return NguyenLieuActions(
-      canViewDetail: json['can_view_detail'] as bool,
-      canAddToCart: json['can_add_to_cart'] as bool,
-      detailEndpoint: json['detail_endpoint'] as String,
-      addToCartEndpoint: json['add_to_cart_endpoint'] as String?,
+      canViewDetail: json['can_view_detail'] != false,
+      canAddToCart: json['can_add_to_cart'] == true,
+      detailEndpoint: (json['detail_endpoint'] ?? '').toString(),
+      addToCartEndpoint: json['add_to_cart_endpoint']?.toString(),
     );
   }
 }
-
 
 /// Model cho menu selection
 class MenuSelection {
@@ -190,15 +213,19 @@ class MenuSelection {
   });
 
   factory MenuSelection.fromJson(Map<String, dynamic> json) {
+    final rawMonAn = json['mon_an'];
     return MenuSelection(
-      menuId: json['menu_id'] as String,
-      tenMenu: json['ten_menu'] as String,
-      moTa: json['mo_ta'] as String,
-      phuHopVoi: json['phu_hop_voi'] as String,
-      icon: json['icon'] as String,
-      monAn: (json['mon_an'] as List)
-          .map((item) => MenuDish.fromJson(item as Map<String, dynamic>))
-          .toList(),
+      menuId: (json['menu_id'] ?? '').toString(),
+      tenMenu: (json['ten_menu'] ?? '').toString(),
+      moTa: (json['mo_ta'] ?? '').toString(),
+      phuHopVoi: (json['phu_hop_voi'] ?? '').toString(),
+      icon: (json['icon'] ?? '').toString(),
+      monAn: rawMonAn is List
+          ? rawMonAn
+              .whereType<Map>()
+              .map((item) => MenuDish.fromJson(Map<String, dynamic>.from(item)))
+              .toList()
+          : const [],
     );
   }
 }
@@ -217,9 +244,9 @@ class MenuDish {
 
   factory MenuDish.fromJson(Map<String, dynamic> json) {
     return MenuDish(
-      maMonAn: json['ma_mon_an'] as String,
-      tenMonAn: json['ten_mon_an'] as String,
-      vaiTro: json['vai_tro'] as String,
+      maMonAn: (json['ma_mon_an'] ?? '').toString(),
+      tenMonAn: (json['ten_mon_an'] ?? '').toString(),
+      vaiTro: (json['vai_tro'] ?? '').toString(),
     );
   }
 }
@@ -243,15 +270,19 @@ class SelectedMenuDetail {
   });
 
   factory SelectedMenuDetail.fromJson(Map<String, dynamic> json) {
+    final rawMonAn = json['mon_an'];
     return SelectedMenuDetail(
-      menuId: json['menu_id'] as String,
-      tenMenu: json['ten_menu'] as String,
-      moTa: json['mo_ta'] as String,
-      phuHopVoi: json['phu_hop_voi'] as String,
-      icon: json['icon'] as String,
-      monAn: (json['mon_an'] as List)
-          .map((item) => MonAnDetail.fromJson(item as Map<String, dynamic>))
-          .toList(),
+      menuId: (json['menu_id'] ?? '').toString(),
+      tenMenu: (json['ten_menu'] ?? '').toString(),
+      moTa: (json['mo_ta'] ?? '').toString(),
+      phuHopVoi: (json['phu_hop_voi'] ?? '').toString(),
+      icon: (json['icon'] ?? '').toString(),
+      monAn: rawMonAn is List
+          ? rawMonAn
+              .whereType<Map>()
+              .map((item) => MonAnDetail.fromJson(Map<String, dynamic>.from(item)))
+              .toList()
+          : const [],
     );
   }
 }
@@ -279,17 +310,21 @@ class MonAnDetail {
   });
 
   factory MonAnDetail.fromJson(Map<String, dynamic> json) {
+    final rawNl = json['nguyen_lieu'];
     return MonAnDetail(
-      maMonAn: json['ma_mon_an'] as String,
-      tenMonAn: json['ten_mon_an'] as String,
-      hinhAnh: json['hinh_anh'] as String,
-      khoangThoiGian: json['khoang_thoi_gian'] as int,
-      doKho: json['do_kho'] as String,
-      khauPhanTieuChuan: json['khau_phan_tieu_chuan'] as int,
-      calories: json['calories'] as int,
-      nguyenLieu: (json['nguyen_lieu'] as List)
-          .map((item) => NguyenLieuDetail.fromJson(item as Map<String, dynamic>))
-          .toList(),
+      maMonAn: (json['ma_mon_an'] ?? '').toString(),
+      tenMonAn: (json['ten_mon_an'] ?? '').toString(),
+      hinhAnh: (json['hinh_anh'] ?? '').toString(),
+      khoangThoiGian: _parseInt(json['khoang_thoi_gian']),
+      doKho: (json['do_kho'] ?? '').toString(),
+      khauPhanTieuChuan: _parseInt(json['khau_phan_tieu_chuan'], fallback: 2),
+      calories: _parseInt(json['calories']),
+      nguyenLieu: rawNl is List
+          ? rawNl
+              .whereType<Map>()
+              .map((item) => NguyenLieuDetail.fromJson(Map<String, dynamic>.from(item)))
+              .toList()
+          : const [],
     );
   }
 }
@@ -311,14 +346,18 @@ class NguyenLieuDetail {
   });
 
   factory NguyenLieuDetail.fromJson(Map<String, dynamic> json) {
+    final rawGh = json['gian_hang'];
     return NguyenLieuDetail(
-      maNguyenLieu: json['ma_nguyen_lieu'] as String,
-      ten: json['ten'] as String,
-      dinhLuong: json['dinh_luong'] as String?,
-      donVi: json['don_vi'] as String?,
-      gianHang: (json['gian_hang'] as List)
-          .map((item) => GianHangDetail.fromJson(item as Map<String, dynamic>))
-          .toList(),
+      maNguyenLieu: (json['ma_nguyen_lieu'] ?? '').toString(),
+      ten: (json['ten'] ?? '').toString(),
+      dinhLuong: json['dinh_luong']?.toString(),
+      donVi: json['don_vi']?.toString(),
+      gianHang: rawGh is List
+          ? rawGh
+              .whereType<Map>()
+              .map((item) => GianHangDetail.fromJson(Map<String, dynamic>.from(item)))
+              .toList()
+          : const [],
     );
   }
 }
@@ -345,13 +384,25 @@ class GianHangDetail {
 
   factory GianHangDetail.fromJson(Map<String, dynamic> json) {
     return GianHangDetail(
-      maGianHang: json['ma_gian_hang'] as String,
-      tenGianHang: json['ten_gian_hang'] as String,
-      viTri: json['vi_tri'] as String,
-      maCho: json['ma_cho'] as String,
-      gia: json['gia'] as String,
-      donViBan: json['don_vi_ban'] as String,
-      soLuong: (json['so_luong'] as num).toDouble(),
+      maGianHang: (json['ma_gian_hang'] ?? '').toString(),
+      tenGianHang: (json['ten_gian_hang'] ?? '').toString(),
+      viTri: (json['vi_tri'] ?? '').toString(),
+      maCho: (json['ma_cho'] ?? '').toString(),
+      gia: (json['gia'] ?? '0').toString(),
+      donViBan: (json['don_vi_ban'] ?? '').toString(),
+      soLuong: _parseDouble(json['so_luong']),
     );
   }
+}
+
+double _parseDouble(dynamic value, {double fallback = 0.0}) {
+  if (value is num) return value.toDouble();
+  if (value is String) return double.tryParse(value) ?? fallback;
+  return fallback;
+}
+
+int _parseInt(dynamic value, {int fallback = 0}) {
+  if (value is num) return value.toInt();
+  if (value is String) return int.tryParse(value) ?? double.tryParse(value)?.toInt() ?? fallback;
+  return fallback;
 }

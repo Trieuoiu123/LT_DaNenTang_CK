@@ -71,6 +71,57 @@ class IngredientDetailCubit extends Cubit<IngredientDetailState> {
     }
 
     try {
+      if (_getDetailUseCase != null) {
+        try {
+          final entity = await _getDetailUseCase(maNguyenLieu);
+          final sellers = entity.sellers
+              .map((s) => Seller(
+                    maGianHang: s.stallId,
+                    tenGianHang: s.stallName,
+                    viTri: s.position,
+                    price: PriceFormatter.formatPrice(s.finalPrice),
+                    originalPrice: s.originalPrice > 0
+                        ? PriceFormatter.formatPrice(s.originalPrice)
+                        : null,
+                    hasDiscount: s.originalPrice > s.finalPrice,
+                    imagePath: s.imageUrl,
+                    soLuongBan: s.stockQuantity,
+                    unit: s.unit,
+                    tinhTrang: s.status,
+                  ))
+              .toList();
+
+          final totalStock = sellers
+              .where((s) => s.conHang)
+              .fold<int>(0, (acc, seller) => acc + seller.soLuongBan);
+          final firstSeller = sellers.isNotEmpty ? sellers.first : null;
+          emit(state.copyWith(
+            maNguyenLieu: entity.id,
+            ingredientName: entity.name,
+            ingredientImage: entity.imageUrl ?? '',
+            price: firstSeller?.price ??
+                PriceFormatter.formatPrice(
+                    entity.finalPrice ?? entity.originalPrice ?? 0),
+            unit: firstSeller?.unit ?? entity.unit ?? 'Ký',
+            shopName: entity.categoryName,
+            soldCount: totalStock,
+            sellers: sellers,
+            selectedSeller: firstSeller,
+            description: 'Có ${entity.stallCount} gian hàng đang bán sản phẩm này',
+            relatedProducts: const [],
+            recommendedProducts: const [],
+            isLoading: false,
+          ));
+          if (firstSeller != null) {
+            loadReviewsForSeller(firstSeller.maGianHang);
+          }
+          _loadRandomProducts(entity.id);
+          return;
+        } catch (e) {
+          AppLogger.warning('⚠️ UseCase getIngredientDetail fallback REST: $e');
+        }
+      }
+
       if (_nguyenLieuService != null) {
         final response = await _nguyenLieuService.getNguyenLieuDetail(maNguyenLieu);
         final detail = response.data;
@@ -92,7 +143,7 @@ class IngredientDetailCubit extends Cubit<IngredientDetailState> {
 
         final totalStock = sellers
             .where((s) => s.conHang)
-            .fold<int>(0, (sum, seller) => sum + seller.soLuongBan);
+            .fold<int>(0, (acc, seller) => acc + seller.soLuongBan);
 
         final displayPrice = sellers.isNotEmpty
             ? sellers.first.price
@@ -123,39 +174,6 @@ class IngredientDetailCubit extends Cubit<IngredientDetailState> {
           loadReviewsForSeller(firstSeller.maGianHang);
         }
         _loadRandomProducts(detail.maNguyenLieu);
-      } else if (_getDetailUseCase != null) {
-        final entity = await _getDetailUseCase(maNguyenLieu);
-        final sellers = entity.sellers
-            .map((s) => Seller(
-                  maGianHang: s.stallId,
-                  tenGianHang: s.stallName,
-                  viTri: s.position,
-                  price: PriceFormatter.formatPrice(s.finalPrice),
-                  originalPrice: s.originalPrice > 0
-                      ? PriceFormatter.formatPrice(s.originalPrice)
-                      : null,
-                  hasDiscount: s.originalPrice > s.finalPrice,
-                  imagePath: s.imageUrl,
-                  soLuongBan: s.stockQuantity,
-                  unit: s.unit,
-                  tinhTrang: s.status,
-                ))
-            .toList();
-
-        final firstSeller = sellers.isNotEmpty ? sellers.first : null;
-        emit(state.copyWith(
-          maNguyenLieu: entity.id,
-          ingredientName: entity.name,
-          ingredientImage: entity.imageUrl ?? '',
-          price: firstSeller?.price ??
-              PriceFormatter.formatPrice(entity.finalPrice ?? entity.originalPrice ?? 0),
-          unit: entity.unit ?? 'Ký',
-          shopName: entity.categoryName,
-          sellers: sellers,
-          selectedSeller: firstSeller,
-          description: 'Có ${entity.stallCount} gian hàng đang bán sản phẩm này',
-          isLoading: false,
-        ));
       } else {
         throw Exception('Chưa cấu hình NguyenLieuService hoặc UseCase');
       }

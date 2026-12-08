@@ -6,6 +6,8 @@ import '../../../../core/services/gian_hang_service.dart';
 import '../../../../core/services/cart_api_service.dart';
 import '../../../../core/models/shop_detail_model.dart';
 import '../../../../core/dependency/injection.dart';
+import '../../../../core/widgets/cart_badge_icon.dart';
+import '../../cart/domain/usecases/cart_usecases.dart';
 
 part 'shop_state.dart';
 
@@ -13,14 +15,21 @@ part 'shop_state.dart';
 class ShopCubit extends Cubit<ShopState> {
   final GianHangService _gianHangService;
   final CartApiService _cartApiService;
+  final AddToCartUseCase? _addToCartUseCase;
 
   String? _currentShopId;
 
   ShopCubit({
     GianHangService? gianHangService,
     CartApiService? cartApiService,
+    AddToCartUseCase? addToCartUseCase,
   })  : _gianHangService = gianHangService ?? getIt<GianHangService>(),
         _cartApiService = cartApiService ?? getIt<CartApiService>(),
+        _addToCartUseCase = addToCartUseCase ??
+            (cartApiService == null &&
+                    isDependencyRegistered<AddToCartUseCase>()
+                ? getIt<AddToCartUseCase>()
+                : null),
         super(ShopInitial());
 
   /// Tải thông tin cửa hàng và sản phẩm theo shopId
@@ -159,11 +168,24 @@ class ShopCubit extends Cubit<ShopState> {
       }
 
       try {
-        await _cartApiService.addToCart(
-          maNguyenLieu: productId,
-          maGianHang: _currentShopId!,
-          soLuong: quantity.toDouble(),
-        );
+        if (_addToCartUseCase != null) {
+          await _addToCartUseCase(AddToCartParams(
+            ingredientId: productId,
+            stallId: _currentShopId!,
+            quantity: quantity.toDouble(),
+            stallName: currentState.shopInfo.shopName,
+            ingredientName: product.productName,
+            imageUrl: product.productImage ?? '',
+            price: product.price,
+          ));
+        } else {
+          await _cartApiService.addToCart(
+            maNguyenLieu: productId,
+            maGianHang: _currentShopId!,
+            soLuong: quantity.toDouble(),
+          );
+        }
+        refreshCartBadge();
 
         if (AppConfig.enableApiLogging) {
           AppLogger.info('✅ [SHOP] Thêm giỏ hàng thành công');

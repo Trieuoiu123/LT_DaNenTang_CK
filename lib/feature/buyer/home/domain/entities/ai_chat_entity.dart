@@ -34,12 +34,43 @@ class AiShopEntity {
   });
 }
 
+class AiIngredientEntity {
+  final String id;
+  final String name;
+  final String? unit;
+  final String? quantity;
+  final String? imageUrl;
+  final String? stallId;
+  final String? stallName;
+  final String? stallPosition;
+  final String? price;
+  final String? sellUnit;
+  final double? stockQuantity;
+  final bool canAddToCart;
+
+  const AiIngredientEntity({
+    required this.id,
+    required this.name,
+    this.unit,
+    this.quantity,
+    this.imageUrl,
+    this.stallId,
+    this.stallName,
+    this.stallPosition,
+    this.price,
+    this.sellUnit,
+    this.stockQuantity,
+    this.canAddToCart = false,
+  });
+}
+
 class AiReplyEntity {
   final String reply;
   final String sessionId;
   final String responseType;
   final List<AiDishEntity> dishes;
   final List<AiShopEntity> shops;
+  final List<AiIngredientEntity> ingredients;
 
   const AiReplyEntity({
     required this.reply,
@@ -47,5 +78,6 @@ class AiReplyEntity {
     this.responseType = 'text',
     this.dishes = const [],
     this.shops = const [],
+    this.ingredients = const [],
   });
 }

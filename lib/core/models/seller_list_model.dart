@@ -1,4 +1,4 @@
-/// Model cho API /api/market-manager/sellers
+// Model cho API /api/market-manager/sellers
 
 /// Thông tin gian hàng của tiểu thương
 class SellerStallInfo {

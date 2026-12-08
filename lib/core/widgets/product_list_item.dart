@@ -28,7 +28,7 @@ class ProductListItem extends StatelessWidget {
         color: Colors.white,
         border: Border(
           bottom: BorderSide(
-            color: const Color(0xFF5E5C5C).withOpacity(0.18),
+            color: const Color(0xFF5E5C5C).withValues(alpha: 0.18),
             width: 0.7,
           ),
         ),
@@ -186,7 +186,7 @@ class ProductListItem extends StatelessWidget {
                       width: 76,
                       height: 21,
                       decoration: BoxDecoration(
-                        color: const Color(0xFF2F8000).withOpacity(0.92),
+                        color: const Color(0xFF2F8000).withValues(alpha: 0.92),
                         borderRadius: BorderRadius.circular(3),
                       ),
                       alignment: Alignment.center,

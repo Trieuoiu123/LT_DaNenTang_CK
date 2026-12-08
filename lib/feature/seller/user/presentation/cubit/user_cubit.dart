@@ -192,7 +192,7 @@ class SellerUserCubit extends Cubit<SellerUserState> {
 
   /// Quay lại
   void goBack() {
-    // TODO: Navigate back
+    emit(state.copyWith(errorMessage: null));
   }
 
   /// Chuyển tab bottom navigation

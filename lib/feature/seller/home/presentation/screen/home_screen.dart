@@ -47,11 +47,11 @@ class _SellerHomeView extends StatelessWidget {
                   const SizedBox(height: 16),
                   ElevatedButton(
                     onPressed: () => context.read<SellerHomeCubit>().refreshData(),
-                    child: const Text('Thử lại'),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF1B5E20),
                       foregroundColor: Colors.white,
                     ),
+                    child: const Text('Thử lại'),
                   ),
                 ],
               ),
@@ -84,7 +84,7 @@ class _SellerHomeView extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(16),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: Colors.black.withOpacity(0.05),
+                                    color: Colors.black.withValues(alpha: 0.05),
                                     blurRadius: 10,
                                     offset: const Offset(0, 4),
                                   ),
@@ -138,7 +138,7 @@ class _SellerHomeView extends StatelessWidget {
                                   Switch(
                                     value: state.isStoreOpen,
                                     onChanged: (value) => context.read<SellerHomeCubit>().toggleStoreStatus(),
-                                    activeColor: const Color(0xFF26CD3A),
+                                    activeThumbColor: const Color(0xFF26CD3A),
                                     activeTrackColor: const Color(0xFFE8F5E9),
                                     inactiveThumbColor: Colors.red,
                                     inactiveTrackColor: Colors.red[100],
@@ -173,7 +173,7 @@ class _SellerHomeView extends StatelessWidget {
               if (!state.isStoreOpen)
                 IgnorePointer(
                   child: Container(
-                    color: Colors.red.withOpacity(0.05),
+                    color: Colors.red.withValues(alpha: 0.05),
                   ),
                 ),
             ],

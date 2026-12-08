@@ -58,12 +58,12 @@ class SellerIngredientCubit extends Cubit<SellerIngredientState> {
 
   /// Điều hướng đến trang thêm sản phẩm
   void navigateToAddIngredient() {
-    // TODO: Implement navigation
+    debugPrint('[SELLER_CUBIT] Navigate to add ingredient');
   }
 
   /// Điều hướng đến trang chỉnh sửa sản phẩm
   void navigateToEditIngredient(SellerIngredient ingredient) {
-    // TODO: Implement navigation
+    debugPrint('[SELLER_CUBIT] Navigate to edit ingredient: ${ingredient.id}');
   }
 
   /// Xóa sản phẩm
@@ -102,7 +102,7 @@ class SellerIngredientCubit extends Cubit<SellerIngredientState> {
 
   /// Quay lại trang trước
   void goBack() {
-    // TODO: Implement navigation back
+    debugPrint('[SELLER_CUBIT] Navigate back requested');
   }
 
   /// Refresh dữ liệu

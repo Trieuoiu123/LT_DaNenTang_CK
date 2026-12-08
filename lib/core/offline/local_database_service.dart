@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 
 /// Một mục thao tác chờ đồng bộ trong bảng `sync_queue`.
@@ -92,11 +93,16 @@ class LocalDatabaseService {
   final String _dbPath;
   Database? _db;
 
-  // Bộ nhớ tạm cho Flutter Web (do sqflite chưa hỗ trợ nền tảng Web)
+  // Bộ nhớ tạm + SharedPreferences bền vững cho Flutter Web (do sqflite chưa hỗ trợ Web)
+  static const String _webCacheKey = 'dngo_web_cache';
+  static const String _webCartKey = 'dngo_web_cart';
+  static const String _webSyncQueueKey = 'dngo_web_sync_queue';
+
   final Map<String, _CacheEntry> _memCache = {};
   final Map<String, LocalCartRecord> _memCart = {};
   final List<SyncQueueItem> _memSyncQueue = [];
   int _nextSyncId = 1;
+  bool _webHydrated = false;
 
   bool get _useMemoryFallback => kIsWeb && _databaseFactory == null;
 
@@ -105,6 +111,140 @@ class LocalDatabaseService {
     String dbPath = defaultDbName,
   })  : _databaseFactory = databaseFactory,
         _dbPath = dbPath;
+
+  Future<void> _ensureWebHydrated() async {
+    if (_webHydrated) return;
+    _webHydrated = true;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+
+      final rawCache = prefs.getString(_webCacheKey);
+      if (rawCache != null && rawCache.isNotEmpty) {
+        final decoded = jsonDecode(rawCache) as Map<String, dynamic>;
+        decoded.forEach((key, value) {
+          if (value is Map) {
+            final m = Map<String, dynamic>.from(value);
+            _memCache[key] = _CacheEntry(
+              collection: (m['collection'] ?? '').toString(),
+              payload: m['payload'] is Map
+                  ? Map<String, dynamic>.from(m['payload'] as Map)
+                  : const {},
+              updatedAtMs: (m['updated_at'] as num?)?.toInt() ?? 0,
+            );
+          }
+        });
+      }
+
+      final rawCart = prefs.getString(_webCartKey);
+      if (rawCart != null && rawCart.isNotEmpty) {
+        final decoded = jsonDecode(rawCart) as List<dynamic>;
+        for (final entry in decoded) {
+          if (entry is Map) {
+            final m = Map<String, dynamic>.from(entry);
+            final record = LocalCartRecord(
+              id: (m['id'] ?? '').toString(),
+              userId: (m['user_id'] ?? '').toString(),
+              ingredientId: (m['ingredient_id'] ?? '').toString(),
+              stallId: (m['stall_id'] ?? '').toString(),
+              payload: m['payload'] is Map
+                  ? Map<String, dynamic>.from(m['payload'] as Map)
+                  : const {},
+              updatedAt: DateTime.fromMillisecondsSinceEpoch(
+                (m['updated_at'] as num?)?.toInt() ?? 0,
+              ),
+              syncStatus: (m['sync_status'] ?? 'synced').toString(),
+            );
+            _memCart[record.id] = record;
+          }
+        }
+      }
+
+      final rawQueue = prefs.getString(_webSyncQueueKey);
+      if (rawQueue != null && rawQueue.isNotEmpty) {
+        final decoded = jsonDecode(rawQueue) as List<dynamic>;
+        var maxId = 0;
+        for (final entry in decoded) {
+          if (entry is Map) {
+            final m = Map<String, dynamic>.from(entry);
+            final id = (m['id'] as num?)?.toInt() ?? (_nextSyncId++);
+            if (id > maxId) maxId = id;
+            _memSyncQueue.add(
+              SyncQueueItem(
+                id: id,
+                entityType: (m['entity_type'] ?? '').toString(),
+                entityId: (m['entity_id'] ?? '').toString(),
+                operation: (m['operation'] ?? '').toString(),
+                payload: m['payload'] is Map
+                    ? Map<String, dynamic>.from(m['payload'] as Map)
+                    : const {},
+                clientUpdatedAt: DateTime.fromMillisecondsSinceEpoch(
+                  (m['client_updated_at'] as num?)?.toInt() ?? 0,
+                ),
+                retryCount: (m['retry_count'] as num?)?.toInt() ?? 0,
+                status: (m['status'] ?? 'pending').toString(),
+                lastError: m['last_error']?.toString(),
+              ),
+            );
+          }
+        }
+        if (maxId >= _nextSyncId) _nextSyncId = maxId + 1;
+      }
+    } catch (_) {
+      // Bỏ qua nếu môi trường Web chưa sẵn sàng SharedPreferences
+    }
+  }
+
+  Future<void> _persistWebCache() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final serialized = _memCache.map(
+        (key, value) => MapEntry(key, {
+          'collection': value.collection,
+          'payload': value.payload,
+          'updated_at': value.updatedAtMs,
+        }),
+      );
+      await prefs.setString(_webCacheKey, jsonEncode(serialized));
+    } catch (_) {}
+  }
+
+  Future<void> _persistWebCart() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final serialized = _memCart.values
+          .map((r) => {
+                'id': r.id,
+                'user_id': r.userId,
+                'ingredient_id': r.ingredientId,
+                'stall_id': r.stallId,
+                'payload': r.payload,
+                'updated_at': r.updatedAt.millisecondsSinceEpoch,
+                'sync_status': r.syncStatus,
+              })
+          .toList();
+      await prefs.setString(_webCartKey, jsonEncode(serialized));
+    } catch (_) {}
+  }
+
+  Future<void> _persistWebSyncQueue() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final serialized = _memSyncQueue
+          .map((q) => {
+                'id': q.id,
+                'entity_type': q.entityType,
+                'entity_id': q.entityId,
+                'operation': q.operation,
+                'payload': q.payload,
+                'client_updated_at': q.clientUpdatedAt.millisecondsSinceEpoch,
+                'retry_count': q.retryCount,
+                'status': q.status,
+                'last_error': q.lastError,
+              })
+          .toList();
+      await prefs.setString(_webSyncQueueKey, jsonEncode(serialized));
+    } catch (_) {}
+  }
 
   Future<Database> get database async {
     if (_db != null && _db!.isOpen) {
@@ -179,11 +319,13 @@ class LocalDatabaseService {
   }) async {
     final ts = (updatedAt ?? DateTime.now()).millisecondsSinceEpoch;
     if (_useMemoryFallback) {
+      await _ensureWebHydrated();
       _memCache[key] = _CacheEntry(
         collection: collection,
         payload: Map<String, dynamic>.from(payload),
         updatedAtMs: ts,
       );
+      await _persistWebCache();
       return;
     }
     final db = await database;
@@ -201,6 +343,7 @@ class LocalDatabaseService {
 
   Future<Map<String, dynamic>?> getCache(String key) async {
     if (_useMemoryFallback) {
+      await _ensureWebHydrated();
       final entry = _memCache[key];
       return entry == null ? null : Map<String, dynamic>.from(entry.payload);
     }
@@ -219,6 +362,7 @@ class LocalDatabaseService {
 
   Future<List<Map<String, dynamic>>> getCacheByCollection(String collection) async {
     if (_useMemoryFallback) {
+      await _ensureWebHydrated();
       final matches = _memCache.values
           .where((e) => e.collection == collection)
           .toList()
@@ -243,11 +387,13 @@ class LocalDatabaseService {
 
   Future<void> clearCache({String? collection}) async {
     if (_useMemoryFallback) {
+      await _ensureWebHydrated();
       if (collection != null) {
         _memCache.removeWhere((_, entry) => entry.collection == collection);
       } else {
         _memCache.clear();
       }
+      await _persistWebCache();
       return;
     }
     final db = await database;
@@ -266,7 +412,9 @@ class LocalDatabaseService {
 
   Future<void> upsertLocalCartItem(LocalCartRecord record) async {
     if (_useMemoryFallback) {
+      await _ensureWebHydrated();
       _memCart[record.id] = record;
+      await _persistWebCart();
       return;
     }
     final db = await database;
@@ -287,6 +435,7 @@ class LocalDatabaseService {
 
   Future<List<LocalCartRecord>> getLocalCartItems({String? userId}) async {
     if (_useMemoryFallback) {
+      await _ensureWebHydrated();
       final list = _memCart.values
           .where((r) => userId == null || r.userId == userId)
           .toList()
@@ -307,7 +456,9 @@ class LocalDatabaseService {
 
   Future<void> deleteLocalCartItem(String id) async {
     if (_useMemoryFallback) {
+      await _ensureWebHydrated();
       _memCart.remove(id);
+      await _persistWebCart();
       return;
     }
     final db = await database;
@@ -319,10 +470,12 @@ class LocalDatabaseService {
     List<LocalCartRecord> items,
   ) async {
     if (_useMemoryFallback) {
+      await _ensureWebHydrated();
       _memCart.removeWhere((_, record) => record.userId == userId);
       for (final item in items) {
         _memCart[item.id] = item;
       }
+      await _persistWebCart();
       return;
     }
     final db = await database;
@@ -357,6 +510,7 @@ class LocalDatabaseService {
   }) async {
     final ts = clientUpdatedAt ?? DateTime.now();
     if (_useMemoryFallback) {
+      await _ensureWebHydrated();
       final id = _nextSyncId++;
       _memSyncQueue.add(
         SyncQueueItem(
@@ -370,6 +524,7 @@ class LocalDatabaseService {
           status: 'pending',
         ),
       );
+      await _persistWebSyncQueue();
       return id;
     }
     final db = await database;
@@ -389,6 +544,7 @@ class LocalDatabaseService {
     int maxRetries = 3,
   }) async {
     if (_useMemoryFallback) {
+      await _ensureWebHydrated();
       final pending = _memSyncQueue
           .where((item) =>
               (item.status == 'pending' || item.status == 'failed') &&
@@ -409,6 +565,7 @@ class LocalDatabaseService {
 
   Future<int> getPendingSyncCount({int maxRetries = 3}) async {
     if (_useMemoryFallback) {
+      await _ensureWebHydrated();
       return _memSyncQueue
           .where((item) =>
               (item.status == 'pending' || item.status == 'failed') &&
@@ -425,7 +582,9 @@ class LocalDatabaseService {
 
   Future<void> markSyncOperationDone(int id) async {
     if (_useMemoryFallback) {
+      await _ensureWebHydrated();
       _memSyncQueue.removeWhere((item) => item.id == id);
+      await _persistWebSyncQueue();
       return;
     }
     final db = await database;
@@ -434,6 +593,7 @@ class LocalDatabaseService {
 
   Future<void> markSyncOperationFailed(int id, String error) async {
     if (_useMemoryFallback) {
+      await _ensureWebHydrated();
       final index = _memSyncQueue.indexWhere((item) => item.id == id);
       if (index != -1) {
         final cur = _memSyncQueue[index];
@@ -449,6 +609,7 @@ class LocalDatabaseService {
           lastError: error,
         );
       }
+      await _persistWebSyncQueue();
       return;
     }
     final db = await database;

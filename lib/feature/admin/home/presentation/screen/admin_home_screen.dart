@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../../core/widgets/buyer_loading.dart';
 import '../../../../../core/config/route_name.dart';
+import '../../../../../core/dependency/injection.dart';
 import '../../../../../core/router/app_router.dart';
 import '../../../../../core/services/market_manager_service.dart';
 import '../cubit/admin_home_cubit.dart';
@@ -585,7 +586,21 @@ class AdminHomeView extends StatelessWidget {
             icon: Icons.help_outline,
             label: 'Trung tâm Hỗ trợ',
             onTap: () {
-              // TODO: Navigate to support
+              showDialog(
+                context: context,
+                builder: (dialogCtx) => AlertDialog(
+                  title: const Text('Trung tâm Hỗ trợ BQL Chợ'),
+                  content: const Text(
+                    'Hotline hỗ trợ: 1900 1234\nEmail: support@dngo.vn\nGiờ làm việc: 06:00 - 20:00 hằng ngày.',
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(dialogCtx).pop(),
+                      child: const Text('Đóng'),
+                    ),
+                  ],
+                ),
+              );
             },
           ),
           const SizedBox(height: 14),
@@ -906,7 +921,9 @@ class _AddSellerPopupFromHomeState extends State<AddSellerPopupFromHome> {
     setState(() => _isLoading = true);
 
     try {
-      final service = MarketManagerService();
+      final service = isDependencyRegistered<MarketManagerService>()
+          ? getIt<MarketManagerService>()
+          : MarketManagerService();
       final navigator = Navigator.of(context);
       final messenger = ScaffoldMessenger.of(context);
 

@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../cubit/ingredient_detail_cubit.dart';
 import '../cubit/ingredient_detail_state.dart';
 import '../../../../../../core/config/app_config.dart';
+import '../../../../../../core/config/route_name.dart';
 import '../../../../../../core/widgets/ingredient_grid_card.dart';
 import '../../../../../../core/widgets/cart_badge_icon.dart';
 import '../../../../../../core/widgets/buyer_loading.dart';
@@ -131,7 +132,7 @@ class _IngredientDetailView extends StatelessWidget {
           color: Colors.white,
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.05),
+              color: Colors.black.withValues(alpha: 0.05),
               blurRadius: 4,
               offset: const Offset(0, 2),
             ),
@@ -371,8 +372,8 @@ class _IngredientDetailView extends StatelessWidget {
     
     return GestureDetector(
       onTap: () {
-        print('👆 [UI] Bấm vào gian hàng: ${seller.tenGianHang}');
-        print('👆 [UI] Mã gian hàng: ${seller.maGianHang}');
+        debugPrint('👆 [UI] Bấm vào gian hàng: ${seller.tenGianHang}');
+        debugPrint('👆 [UI] Mã gian hàng: ${seller.maGianHang}');
         context.read<IngredientDetailCubit>().selectSeller(seller);
       },
       child: Container(
@@ -691,7 +692,16 @@ class _IngredientDetailView extends StatelessWidget {
             padding: const EdgeInsets.all(17),
             child: GestureDetector(
               onTap: () {
-                // TODO: Navigate to all reviews
+                final cubit = context.read<IngredientDetailCubit>();
+                Navigator.pushNamed(
+                  context,
+                  RouteName.reviews,
+                  arguments: {
+                    'shopId': cubit.state.selectedSeller?.maGianHang ?? 'GH01',
+                    'shopName': cubit.state.selectedSeller?.tenGianHang ??
+                        cubit.state.shopName,
+                  },
+                );
               },
               child: const Center(
                 child: Text(

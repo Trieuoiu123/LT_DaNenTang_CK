@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:dngo/core/dependency/injection.dart';
 import 'package:dngo/core/services/category_service.dart';
@@ -40,8 +41,8 @@ class ProductCubit extends Cubit<ProductState> {
       // Check if cubit is still open before continuing
       if (isClosed) return;
       
-      print('✅ [ProductCubit] Initial load: ${response.data.length} products');
-      print('   Total: ${response.meta.total}, HasNext: ${response.meta.hasNext}');
+      debugPrint('✅ [ProductCubit] Initial load: ${response.data.length} products');
+      debugPrint('   Total: ${response.meta.total}, HasNext: ${response.meta.hasNext}');
       
       // 3. Fetch chi tiết (ảnh) cho từng món ăn
       final monAnWithImages = await _fetchMonAnImages(response.data);
@@ -83,7 +84,7 @@ class ProductCubit extends Cubit<ProductState> {
     // Nếu không còn data hoặc đang load thì return
     if (!currentState.hasMore || currentState.isLoadingMore) return;
     
-    print('📄 [ProductCubit] Loading more products - page ${currentState.currentPage + 1}');
+    debugPrint('📄 [ProductCubit] Loading more products - page ${currentState.currentPage + 1}');
     
     // Emit state đang load more
     emit(currentState.copyWith(isLoadingMore: true));
@@ -101,8 +102,8 @@ class ProductCubit extends Cubit<ProductState> {
       // Check if cubit is still open
       if (isClosed) return;
       
-      print('✅ [ProductCubit] Loaded ${response.data.length} products from page $nextPage');
-      print('   Total: ${response.meta.total}, HasNext: ${response.meta.hasNext}');
+      debugPrint('✅ [ProductCubit] Loaded ${response.data.length} products from page $nextPage');
+      debugPrint('   Total: ${response.meta.total}, HasNext: ${response.meta.hasNext}');
       
       // Fetch ảnh cho món ăn mới
       final newMonAnWithImages = await _fetchMonAnImages(response.data);
@@ -113,7 +114,7 @@ class ProductCubit extends Cubit<ProductState> {
       // Merge danh sách cũ với danh sách mới
       final updatedList = [...currentState.monAnList, ...newMonAnWithImages];
       
-      print('📊 [ProductCubit] Total products after merge: ${updatedList.length}');
+      debugPrint('📊 [ProductCubit] Total products after merge: ${updatedList.length}');
       
       // Emit state mới với dữ liệu đã merge
       emit(currentState.copyWith(
@@ -124,7 +125,7 @@ class ProductCubit extends Cubit<ProductState> {
       ));
     } catch (e) {
       // Nếu lỗi, chỉ tắt loading indicator
-      print('❌ [ProductCubit] Lỗi khi load thêm món ăn: $e');
+      debugPrint('❌ [ProductCubit] Lỗi khi load thêm món ăn: $e');
       if (!isClosed && state is ProductLoaded) {
         emit((state as ProductLoaded).copyWith(isLoadingMore: false));
       }
@@ -162,7 +163,7 @@ class ProductCubit extends Cubit<ProductState> {
       }
     }
     
-    print('⚡ [ProductCubit] ${resultMap.length} có ảnh sẵn, ${needFetch.length} cần fetch detail');
+    debugPrint('⚡ [ProductCubit] ${resultMap.length} có ảnh sẵn, ${needFetch.length} cần fetch detail');
     
     // Bước 2: Fetch song song các món cần ảnh (batch 4 để không quá tải server)
     if (needFetch.isNotEmpty) {
@@ -189,7 +190,7 @@ class ProductCubit extends Cubit<ProductState> {
               servings: detail.khauPhanTieuChuan ?? 4,
             ));
           } catch (e) {
-            print('⚠️ Lỗi fetch detail ${monAn.maMonAn}: $e');
+            debugPrint('⚠️ Lỗi fetch detail ${monAn.maMonAn}: $e');
             return MapEntry(index, MonAnWithImage(
               monAn: monAn,
               imageUrl: _buildImageUrl(monAn.hinhAnh),
@@ -232,7 +233,7 @@ class ProductCubit extends Cubit<ProductState> {
   void performSearch() {
     if (state is ProductLoaded) {
       final currentState = state as ProductLoaded;
-      print('Searching for: ${currentState.searchQuery}');
+      debugPrint('Searching for: ${currentState.searchQuery}');
       // Implement search logic here
     }
   }
@@ -263,19 +264,19 @@ class ProductCubit extends Cubit<ProductState> {
 
   /// Xem chi tiết sản phẩm
   void viewProductDetail(String productId) {
-    print('View product detail: $productId');
+    debugPrint('View product detail: $productId');
     // Navigate to product detail screen
   }
 
   /// Thêm/bỏ yêu thích
   void toggleFavorite(String productId) {
-    print('Toggle favorite for product: $productId');
+    debugPrint('Toggle favorite for product: $productId');
     // Implement favorite logic
   }
 
   /// Mở bộ lọc
   void openFilterDialog() {
-    print('Open filter dialog');
+    debugPrint('Open filter dialog');
     // Show filter dialog
   }
 
@@ -292,12 +293,12 @@ class ProductCubit extends Cubit<ProductState> {
   /// Fetch danh sách khu vực từ API
   Future<void> fetchKhuVucList() async {
     if (state is! ProductLoaded) {
-      print('⚠️ [ProductCubit] Cannot fetch khu vuc - state is not ProductLoaded');
+      debugPrint('⚠️ [ProductCubit] Cannot fetch khu vuc - state is not ProductLoaded');
       return;
     }
     
     try {
-      print('🔍 [ProductCubit] Fetching khu vuc list...');
+      debugPrint('🔍 [ProductCubit] Fetching khu vuc list...');
       final khuVucList = await _khuVucService.getKhuVucList(
         page: 1,
         limit: 12,
@@ -305,16 +306,16 @@ class ProductCubit extends Cubit<ProductState> {
         order: 'asc',
       );
       
-      print('✅ [ProductCubit] Fetched ${khuVucList.length} khu vuc');
+      debugPrint('✅ [ProductCubit] Fetched ${khuVucList.length} khu vuc');
       
       if (!isClosed && state is ProductLoaded) {
         final currentState = state as ProductLoaded;
         emit(currentState.copyWith(khuVucList: khuVucList));
-        print('✅ [ProductCubit] State updated with khu vuc list');
+        debugPrint('✅ [ProductCubit] State updated with khu vuc list');
       }
     } catch (e, stackTrace) {
-      print('❌ [ProductCubit] Lỗi khi fetch khu vực: $e');
-      print('   StackTrace: $stackTrace');
+      debugPrint('❌ [ProductCubit] Lỗi khi fetch khu vực: $e');
+      debugPrint('   StackTrace: $stackTrace');
       
       // Emit empty list để dialog không bị treo
       if (!isClosed && state is ProductLoaded) {
@@ -327,12 +328,12 @@ class ProductCubit extends Cubit<ProductState> {
   /// Fetch danh sách chợ theo khu vực
   Future<void> fetchChoListByKhuVuc(String maKhuVuc) async {
     if (state is! ProductLoaded) {
-      print('⚠️ [ProductCubit] Cannot fetch cho - state is not ProductLoaded');
+      debugPrint('⚠️ [ProductCubit] Cannot fetch cho - state is not ProductLoaded');
       return;
     }
     
     try {
-      print('🔍 [ProductCubit] Fetching cho list for khu vuc: $maKhuVuc');
+      debugPrint('🔍 [ProductCubit] Fetching cho list for khu vuc: $maKhuVuc');
       final choList = await _choService.getChoListByKhuVuc(
         maKhuVuc: maKhuVuc,
         page: 1,
@@ -341,16 +342,16 @@ class ProductCubit extends Cubit<ProductState> {
         order: 'asc',
       );
       
-      print('✅ [ProductCubit] Fetched ${choList.length} cho');
+      debugPrint('✅ [ProductCubit] Fetched ${choList.length} cho');
       
       if (!isClosed && state is ProductLoaded) {
         final currentState = state as ProductLoaded;
         emit(currentState.copyWith(choList: choList));
-        print('✅ [ProductCubit] State updated with cho list');
+        debugPrint('✅ [ProductCubit] State updated with cho list');
       }
     } catch (e, stackTrace) {
-      print('❌ [ProductCubit] Lỗi khi fetch chợ: $e');
-      print('   StackTrace: $stackTrace');
+      debugPrint('❌ [ProductCubit] Lỗi khi fetch chợ: $e');
+      debugPrint('   StackTrace: $stackTrace');
       
       // Emit empty list để dialog không bị treo
       if (!isClosed && state is ProductLoaded) {
@@ -364,7 +365,7 @@ class ProductCubit extends Cubit<ProductState> {
   void selectRegion(String maKhuVuc, String phuong) {
     if (state is ProductLoaded) {
       final currentState = state as ProductLoaded;
-      print('🔍 [DEBUG] Chọn khu vực: $phuong (Mã: $maKhuVuc)');
+      debugPrint('🔍 [DEBUG] Chọn khu vực: $phuong (Mã: $maKhuVuc)');
       emit(currentState.copyWith(
         selectedRegionMa: maKhuVuc,
         selectedRegion: phuong,
@@ -372,7 +373,7 @@ class ProductCubit extends Cubit<ProductState> {
         selectedMarket: null,
         choList: [], // Reset danh sách chợ
       ));
-      print('🔍 [DEBUG] State sau khi chọn: ${(state as ProductLoaded).selectedRegion}');
+      debugPrint('🔍 [DEBUG] State sau khi chọn: ${(state as ProductLoaded).selectedRegion}');
       
       // Fetch danh sách chợ cho khu vực mới
       fetchChoListByKhuVuc(maKhuVuc);
@@ -383,7 +384,7 @@ class ProductCubit extends Cubit<ProductState> {
   void selectMarket(String maCho, String tenCho) {
     if (state is ProductLoaded) {
       final currentState = state as ProductLoaded;
-      print('🔍 [DEBUG] Chọn chợ: $tenCho (Mã: $maCho)');
+      debugPrint('🔍 [DEBUG] Chọn chợ: $tenCho (Mã: $maCho)');
       emit(currentState.copyWith(
         selectedMarketMa: maCho,
         selectedMarket: tenCho,
@@ -393,7 +394,7 @@ class ProductCubit extends Cubit<ProductState> {
 
   /// Refresh dữ liệu (pull to refresh)
   Future<void> refreshData() async {
-    print('🔄 [ProductCubit] Refreshing data...');
+    debugPrint('🔄 [ProductCubit] Refreshing data...');
     
     try {
       // 1. Fetch categories từ API
@@ -411,7 +412,7 @@ class ProductCubit extends Cubit<ProductState> {
       
       if (isClosed) return;
       
-      print('✅ [ProductCubit] Refresh: ${response.data.length} products');
+      debugPrint('✅ [ProductCubit] Refresh: ${response.data.length} products');
       
       // 3. Fetch chi tiết (ảnh) cho từng món ăn
       final monAnWithImages = await _fetchMonAnImages(response.data);
@@ -426,9 +427,9 @@ class ProductCubit extends Cubit<ProductState> {
         hasMore: response.meta.hasNext,
       ));
       
-      print('✅ [ProductCubit] Refresh completed');
+      debugPrint('✅ [ProductCubit] Refresh completed');
     } catch (e) {
-      print('❌ [ProductCubit] Refresh error: $e');
+      debugPrint('❌ [ProductCubit] Refresh error: $e');
       // Không emit error state khi refresh, giữ nguyên dữ liệu cũ
     }
   }

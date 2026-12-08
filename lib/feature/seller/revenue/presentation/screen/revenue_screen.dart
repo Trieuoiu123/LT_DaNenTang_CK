@@ -149,7 +149,7 @@ class SellerRevenueView extends StatelessWidget {
             boxShadow: isActive
                 ? [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.05),
+                      color: Colors.black.withValues(alpha: 0.05),
                       blurRadius: 4,
                       offset: const Offset(0, 2),
                     )
@@ -230,7 +230,7 @@ class SellerRevenueView extends StatelessWidget {
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF22C55E).withOpacity(0.1),
+            color: const Color(0xFF22C55E).withValues(alpha: 0.1),
             blurRadius: 15,
             offset: const Offset(0, 8),
           ),
@@ -244,7 +244,7 @@ class SellerRevenueView extends StatelessWidget {
             child: Icon(
               Icons.payments_outlined,
               size: 100,
-              color: const Color(0xFF22C55E).withOpacity(0.1),
+              color: const Color(0xFF22C55E).withValues(alpha: 0.1),
             ),
           ),
           Column(
@@ -314,7 +314,7 @@ class SellerRevenueView extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.03),
+            color: Colors.black.withValues(alpha: 0.03),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -461,7 +461,7 @@ class SellerRevenueView extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.02),
+            color: Colors.black.withValues(alpha: 0.02),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -600,8 +600,8 @@ class AreaChartPainter extends CustomPainter {
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: [
-          const Color(0xFFFB923C).withOpacity(0.3),
-          const Color(0xFFFB923C).withOpacity(0.0),
+          const Color(0xFFFB923C).withValues(alpha: 0.3),
+          const Color(0xFFFB923C).withValues(alpha: 0.0),
         ],
       ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
 

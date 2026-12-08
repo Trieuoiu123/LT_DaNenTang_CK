@@ -216,13 +216,15 @@ Future<void> initDependencies() async {
     ),
   );
 
+  final firebaseCartDataSource =
+      FirebaseBootstrap.isInitialized ? FirebaseCartDataSource() : null;
+  final localCartDataSource = getIt<LocalCartDataSource>();
+
   getIt.registerLazySingleton<CartRepository>(
     () => CartRepositoryImpl(
-      firebaseDataSource: FirebaseBootstrap.isInitialized
-          ? FirebaseCartDataSource()
-          : null,
+      firebaseDataSource: firebaseCartDataSource,
       restCartApiService: getIt<CartApiService>(),
-      localCartDataSource: getIt<LocalCartDataSource>(),
+      localCartDataSource: localCartDataSource,
       connectivityService: connectivityService,
       authService: authService,
       syncManager: syncManager,
@@ -261,9 +263,43 @@ Future<void> initDependencies() async {
     ),
   );
 
-  // Đăng ký SyncManager handlers để đồng bộ hàng đợi Offline -> Online
+  // Đăng ký SyncManager handlers để đồng bộ hàng đợi Offline -> Online với ConflictResolver
   syncManager.registerHandler('cart', (item, resolver) async {
     final model = CartItemModel.fromJson(item.payload);
+
+    if (FirebaseBootstrap.isInitialized && firebaseCartDataSource != null) {
+      if (item.operation == 'delete') {
+        await firebaseCartDataSource.deleteItem(model.id);
+        return null;
+      }
+
+      final remoteSnap = await firebaseCartDataSource.getItemSnapshot(model.id);
+      final resolved = resolver.resolve(
+        clientPayload: item.payload,
+        clientUpdatedAt: item.clientUpdatedAt,
+        serverPayload: remoteSnap?.payload ?? const {},
+        serverUpdatedAt:
+            remoteSnap?.updatedAt ?? DateTime.fromMillisecondsSinceEpoch(0),
+        strategy: ConflictStrategy.lastWriteWins,
+      );
+
+      final resolvedModel = CartItemModel.fromJson(resolved.resolvedPayload);
+      if (resolved.winner == ConflictWinner.client || remoteSnap == null) {
+        if (resolvedModel.ingredientName.isNotEmpty) {
+          await firebaseCartDataSource.upsertItem(resolvedModel);
+        } else {
+          await firebaseCartDataSource.updateQuantityOnly(
+            model.id,
+            resolvedModel.quantity,
+          );
+        }
+      } else {
+        final uid = await authService.getBuyerId() ?? 'guest';
+        await localCartDataSource.upsertSyncedItem(uid, resolvedModel);
+      }
+      return null;
+    }
+
     final cartApi = getIt<CartApiService>();
     if (item.operation == 'delete') {
       await cartApi.deleteCartItem(

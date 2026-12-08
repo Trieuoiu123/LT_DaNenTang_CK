@@ -63,6 +63,7 @@ class SellerRevenueState extends Equatable {
   final List<BestSellingProduct> bestSellingProducts;
   final String nextSettlementCycle;
   final Map<String, double> dailyRevenue; // New field for chart data
+  final String? settlementMessage;
 
   const SellerRevenueState({
     this.isLoading = false,
@@ -82,6 +83,7 @@ class SellerRevenueState extends Equatable {
     this.bestSellingProducts = const [],
     this.nextSettlementCycle = 'Thứ Sáu, 17:00',
     this.dailyRevenue = const {},
+    this.settlementMessage,
   });
 
   SellerRevenueState copyWith({
@@ -102,6 +104,7 @@ class SellerRevenueState extends Equatable {
     List<BestSellingProduct>? bestSellingProducts,
     String? nextSettlementCycle,
     Map<String, double>? dailyRevenue,
+    String? settlementMessage,
   }) {
     return SellerRevenueState(
       isLoading: isLoading ?? this.isLoading,
@@ -121,6 +124,7 @@ class SellerRevenueState extends Equatable {
       bestSellingProducts: bestSellingProducts ?? this.bestSellingProducts,
       nextSettlementCycle: nextSettlementCycle ?? this.nextSettlementCycle,
       dailyRevenue: dailyRevenue ?? this.dailyRevenue,
+      settlementMessage: settlementMessage,
     );
   }
 
@@ -147,6 +151,7 @@ class SellerRevenueState extends Equatable {
         bestSellingProducts,
         nextSettlementCycle,
         dailyRevenue,
+        settlementMessage,
       ];
 
   /// Factory method để tạo state với dữ liệu mẫu

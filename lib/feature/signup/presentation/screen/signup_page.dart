@@ -83,7 +83,7 @@ class _SignUpViewState extends State<SignUpView> {
             ),
           ),
           child: Container(
-            color: Colors.white.withOpacity(0.3),
+            color: Colors.white.withValues(alpha: 0.3),
             child: SafeArea(
               child: Center(
                 child: SingleChildScrollView(
@@ -120,15 +120,15 @@ class _SignUpViewState extends State<SignUpView> {
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: const Color(0xFFDCF9E4).withOpacity(0.8),
+        color: const Color(0xFFDCF9E4).withValues(alpha: 0.8),
         borderRadius: BorderRadius.circular(15),
         border: Border.all(
-          color: const Color(0xFF0272BA).withOpacity(0.5),
+          color: const Color(0xFF0272BA).withValues(alpha: 0.5),
           width: 1,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.1),
+            color: Colors.black.withValues(alpha: 0.1),
             blurRadius: 10,
             offset: const Offset(0, 5),
           ),
@@ -184,7 +184,7 @@ class _SignUpViewState extends State<SignUpView> {
                 fontFamily: 'Inter',
                 fontSize: 22,
                 fontWeight: FontWeight.w700,
-                color: const Color(0xFF00B40F).withOpacity(0.5),
+                color: const Color(0xFF00B40F).withValues(alpha: 0.5),
               ),
             ),
           ),
@@ -229,7 +229,7 @@ class _SignUpViewState extends State<SignUpView> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(25),
-        border: Border.all(color: const Color(0xFF0272BA).withOpacity(0.3)),
+        border: Border.all(color: const Color(0xFF0272BA).withValues(alpha: 0.3)),
       ),
       child: TextFormField(
         controller: controller,
@@ -255,7 +255,7 @@ class _SignUpViewState extends State<SignUpView> {
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(25),
-            border: Border.all(color: const Color(0xFF0272BA).withOpacity(0.3)),
+            border: Border.all(color: const Color(0xFF0272BA).withValues(alpha: 0.3)),
           ),
           child: TextFormField(
             controller: _passwordController,
@@ -291,7 +291,7 @@ class _SignUpViewState extends State<SignUpView> {
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(25),
-            border: Border.all(color: const Color(0xFF0272BA).withOpacity(0.3)),
+            border: Border.all(color: const Color(0xFF0272BA).withValues(alpha: 0.3)),
           ),
           child: TextFormField(
             controller: _confirmPasswordController,

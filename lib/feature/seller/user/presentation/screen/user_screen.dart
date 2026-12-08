@@ -144,7 +144,7 @@ class _SellerUserView extends StatelessWidget {
               fontFamily: 'Roboto',
               fontWeight: FontWeight.w500,
               fontSize: 15,
-              color: Colors.black.withOpacity(0.6),
+              color: Colors.black.withValues(alpha: 0.6),
             ),
           ),
         ],

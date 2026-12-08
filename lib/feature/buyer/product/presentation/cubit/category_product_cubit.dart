@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:dngo/core/config/app_config.dart';
 import 'package:dngo/core/dependency/injection.dart';
@@ -21,11 +22,11 @@ class CategoryProductCubit extends Cubit<CategoryProductState> {
 
     try {
       if (AppConfig.enableApiLogging) {
-        print('═' * 80);
-        print('📡 [API] Gọi API lấy danh sách món ăn theo danh mục');
-        print('   Mã danh mục: $categoryId');
-        print('   URL đầy đủ: ${AppConfig.buyerBaseUrl}/mon-an?ma_danh_muc_mon_an=$categoryId&page=1&limit=12&sort=ten_mon_an&order=asc');
-        print('═' * 80);
+        debugPrint('═' * 80);
+        debugPrint('📡 [API] Gọi API lấy danh sách món ăn theo danh mục');
+        debugPrint('   Mã danh mục: $categoryId');
+        debugPrint('   URL đầy đủ: ${AppConfig.buyerBaseUrl}/mon-an?ma_danh_muc_mon_an=$categoryId&page=1&limit=12&sort=ten_mon_an&order=asc');
+        debugPrint('═' * 80);
       }
       
       // Fetch danh sách món ăn theo danh mục từ API (với metadata)
@@ -37,17 +38,17 @@ class CategoryProductCubit extends Cubit<CategoryProductState> {
         order: 'asc',
       );
 
-      print('✅ [API] Nhận được ${response.data.length} món ăn từ API');
-      print('   Tổng số món trong danh mục: ${response.meta.total}');
-      print('   Trang: ${response.meta.page}/${(response.meta.total / response.meta.limit).ceil()}');
+      debugPrint('✅ [API] Nhận được ${response.data.length} món ăn từ API');
+      debugPrint('   Tổng số món trong danh mục: ${response.meta.total}');
+      debugPrint('   Trang: ${response.meta.page}/${(response.meta.total / response.meta.limit).ceil()}');
 
       if (isClosed) return;
 
       // Fetch chi tiết (ảnh, thời gian, độ khó, khẩu phần) cho từng món ăn
-      print('🖼️ [API] Đang fetch chi tiết (ảnh, thời gian, độ khó) cho ${response.data.length} món ăn...');
+      debugPrint('🖼️ [API] Đang fetch chi tiết (ảnh, thời gian, độ khó) cho ${response.data.length} món ăn...');
       final monAnWithImages = await _fetchMonAnImages(response.data);
 
-      print('✅ [API] Đã fetch chi tiết cho tất cả ${monAnWithImages.length} món ăn');
+      debugPrint('✅ [API] Đã fetch chi tiết cho tất cả ${monAnWithImages.length} món ăn');
 
       if (isClosed) return;
 
@@ -58,7 +59,7 @@ class CategoryProductCubit extends Cubit<CategoryProductState> {
         totalItems: response.meta.total,
       ));
       
-      print('✅ [STATE] Emit CategoryProductLoaded với ${monAnWithImages.length} món ăn (tổng: ${response.meta.total})');
+      debugPrint('✅ [STATE] Emit CategoryProductLoaded với ${monAnWithImages.length} món ăn (tổng: ${response.meta.total})');
     } on UnauthorizedException {
       final authService = getIt<AuthService>();
       await authService.logout();
@@ -69,7 +70,7 @@ class CategoryProductCubit extends Cubit<CategoryProductState> {
         ));
       }
     } catch (e) {
-      print('❌ [ERROR] Lỗi khi tải dữ liệu: $e');
+      debugPrint('❌ [ERROR] Lỗi khi tải dữ liệu: $e');
       if (!isClosed) {
         emit(CategoryProductError('Lỗi khi tải dữ liệu: $e'));
       }
@@ -90,11 +91,11 @@ class CategoryProductCubit extends Cubit<CategoryProductState> {
     try {
       final nextPage = currentState.currentPage + 1;
       if (AppConfig.enableApiLogging) {
-        print('═' * 80);
-        print('📡 [API] Load thêm trang $nextPage');
-        print('   Mã danh mục: $_currentCategoryId');
-        print('   URL đầy đủ: ${AppConfig.buyerBaseUrl}/mon-an?ma_danh_muc_mon_an=$_currentCategoryId&page=$nextPage&limit=12&sort=ten_mon_an&order=asc');
-        print('═' * 80);
+        debugPrint('═' * 80);
+        debugPrint('📡 [API] Load thêm trang $nextPage');
+        debugPrint('   Mã danh mục: $_currentCategoryId');
+        debugPrint('   URL đầy đủ: ${AppConfig.buyerBaseUrl}/mon-an?ma_danh_muc_mon_an=$_currentCategoryId&page=$nextPage&limit=12&sort=ten_mon_an&order=asc');
+        debugPrint('═' * 80);
       }
       
       final response = await _monAnService.getMonAnListWithMeta(
@@ -105,7 +106,7 @@ class CategoryProductCubit extends Cubit<CategoryProductState> {
         order: 'asc',
       );
 
-      print('✅ [API] Nhận được ${response.data.length} món ăn từ trang $nextPage');
+      debugPrint('✅ [API] Nhận được ${response.data.length} món ăn từ trang $nextPage');
 
       if (isClosed) return;
 
@@ -122,12 +123,12 @@ class CategoryProductCubit extends Cubit<CategoryProductState> {
         isLoadingMore: false,
       ));
       
-      print('✅ [STATE] Emit CategoryProductLoaded với ${updatedList.length} món ăn (trang $nextPage)');
+      debugPrint('✅ [STATE] Emit CategoryProductLoaded với ${updatedList.length} món ăn (trang $nextPage)');
     } catch (e) {
       if (!isClosed && state is CategoryProductLoaded) {
         emit((state as CategoryProductLoaded).copyWith(isLoadingMore: false));
       }
-      print('❌ [ERROR] Lỗi khi load thêm món ăn: $e');
+      debugPrint('❌ [ERROR] Lỗi khi load thêm món ăn: $e');
     }
   }
 
@@ -159,7 +160,7 @@ class CategoryProductCubit extends Cubit<CategoryProductState> {
       }
     }
 
-    print('⚡ [CategoryProductCubit] ${resultMap.length} có ảnh sẵn, ${needFetch.length} cần fetch');
+    debugPrint('⚡ [CategoryProductCubit] ${resultMap.length} có ảnh sẵn, ${needFetch.length} cần fetch');
 
     if (needFetch.isNotEmpty) {
       final entries = needFetch.entries.toList();
@@ -184,7 +185,7 @@ class CategoryProductCubit extends Cubit<CategoryProductState> {
               servings: detail.khauPhanTieuChuan ?? 4,
             ));
           } catch (e) {
-            print('⚠️ Lỗi fetch detail ${monAn.maMonAn}: $e');
+            debugPrint('⚠️ Lỗi fetch detail ${monAn.maMonAn}: $e');
             return MapEntry(index, MonAnWithImage(
               monAn: monAn,
               imageUrl: _buildImageUrl(monAn.hinhAnh),

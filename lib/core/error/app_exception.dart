@@ -38,12 +38,10 @@ class TimeoutException extends AppException {
 class ServerException extends AppException {
   ServerException({
     String? message,
-    int? statusCode,
-    dynamic error,
+    super.statusCode,
+    super.error,
   }) : super(
           message: message ?? AppConstant.serverErrorMessage,
-          statusCode: statusCode,
-          error: error,
         );
 }
 
@@ -84,10 +82,9 @@ class ValidationException extends AppException {
 class ParseException extends AppException {
   ParseException({
     String? message,
-    dynamic error,
+    super.error,
   }) : super(
           message: message ?? 'Lỗi xử lý dữ liệu',
-          error: error,
         );
 }
 
@@ -95,10 +92,9 @@ class ParseException extends AppException {
 class CacheException extends AppException {
   CacheException({
     String? message,
-    dynamic error,
+    super.error,
   }) : super(
           message: message ?? 'Lỗi lưu trữ dữ liệu',
-          error: error,
         );
 }
 

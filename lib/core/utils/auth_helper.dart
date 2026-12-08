@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import '../../../core/dependency/injection.dart';
 import '../../../core/services/auth/auth_service.dart';
 import '../../../core/error/app_exception.dart';
 
 /// Helper functions cho authentication
 class AuthHelper {
-  static final AuthService _authService = AuthService();
+  static AuthService get _authService =>
+      isDependencyRegistered<AuthService>() ? getIt<AuthService>() : AuthService();
 
   /// Hàm đăng nhập - Gọi từ UI
   /// 

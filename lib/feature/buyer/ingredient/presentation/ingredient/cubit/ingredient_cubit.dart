@@ -1,24 +1,68 @@
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'ingredient_state.dart';
 import '../../../../../../core/services/gian_hang_service.dart';
 import '../../../../../../core/services/danh_muc_nguyen_lieu_service.dart';
 import '../../../../../../core/services/nguyen_lieu_service.dart';
 import '../../../../../../core/dependency/injection.dart';
+import '../../../../../../core/utils/app_logger.dart';
 import '../../../../../../core/utils/price_formatter.dart';
+import '../../../../../../core/widgets/cart_badge_icon.dart';
+import '../../../domain/usecases/get_categories_usecase.dart';
+import '../../../domain/usecases/get_ingredients_usecase.dart';
+import '../../../domain/usecases/get_ingredient_detail_usecase.dart';
+import '../../../../cart/domain/usecases/cart_usecases.dart';
 
 /// Cubit quản lý state cho Ingredient Screen
 class IngredientCubit extends Cubit<IngredientState> {
   GianHangService? _gianHangService;
   DanhMucNguyenLieuService? _danhMucNguyenLieuService;
   NguyenLieuService? _nguyenLieuService;
+  GetCategoriesUseCase? _getCategoriesUseCase;
+  GetIngredientsUseCase? _getIngredientsUseCase;
+  GetIngredientDetailUseCase? _getDetailUseCase;
+  AddToCartUseCase? _addToCartUseCase;
 
-  IngredientCubit() : super(const IngredientInitial()) {
+  IngredientCubit({
+    GianHangService? gianHangService,
+    DanhMucNguyenLieuService? danhMucService,
+    NguyenLieuService? nguyenLieuService,
+    GetCategoriesUseCase? getCategoriesUseCase,
+    GetIngredientsUseCase? getIngredientsUseCase,
+    GetIngredientDetailUseCase? getDetailUseCase,
+    AddToCartUseCase? addToCartUseCase,
+  }) : super(const IngredientInitial()) {
     try {
-      _gianHangService = getIt<GianHangService>();
-      _danhMucNguyenLieuService = getIt<DanhMucNguyenLieuService>();
-      _nguyenLieuService = getIt<NguyenLieuService>();
+      _gianHangService = gianHangService ??
+          (isDependencyRegistered<GianHangService>()
+              ? getIt<GianHangService>()
+              : null);
+      _danhMucNguyenLieuService = danhMucService ??
+          (isDependencyRegistered<DanhMucNguyenLieuService>()
+              ? getIt<DanhMucNguyenLieuService>()
+              : null);
+      _nguyenLieuService = nguyenLieuService ??
+          (isDependencyRegistered<NguyenLieuService>()
+              ? getIt<NguyenLieuService>()
+              : null);
+      _getCategoriesUseCase = getCategoriesUseCase ??
+          (isDependencyRegistered<GetCategoriesUseCase>()
+              ? getIt<GetCategoriesUseCase>()
+              : null);
+      _getIngredientsUseCase = getIngredientsUseCase ??
+          (isDependencyRegistered<GetIngredientsUseCase>()
+              ? getIt<GetIngredientsUseCase>()
+              : null);
+      _getDetailUseCase = getDetailUseCase ??
+          (isDependencyRegistered<GetIngredientDetailUseCase>()
+              ? getIt<GetIngredientDetailUseCase>()
+              : null);
+      _addToCartUseCase = addToCartUseCase ??
+          (isDependencyRegistered<AddToCartUseCase>()
+              ? getIt<AddToCartUseCase>()
+              : null);
     } catch (e) {
-      print('⚠️ Services not registered, will use mock data');
+      AppLogger.warning('⚠️ Services not registered: $e');
     }
   }
 
@@ -63,7 +107,7 @@ class IngredientCubit extends Cubit<IngredientState> {
       shops = shopsResult['shops'] as List<Shop>;
       final hasMoreShops = shopsResult['hasMore'] as bool;
 
-      print('⚡ [IngredientCubit] Loaded in parallel: ${categories.length + additionalCategories.length} categories, ${products.length} products, ${shops.length} shops');
+      debugPrint('⚡ [IngredientCubit] Loaded in parallel: ${categories.length + additionalCategories.length} categories, ${products.length} products, ${shops.length} shops');
 
       emit(IngredientLoaded(
         categories: categories,
@@ -84,15 +128,31 @@ class IngredientCubit extends Cubit<IngredientState> {
         _loadRemainingShops(shops);
       }
     } catch (e) {
-      print('❌ [IngredientCubit] Error loading data: $e');
+      debugPrint('❌ [IngredientCubit] Error loading data: $e');
       emit(const IngredientFailure(
         errorMessage: 'Không thể tải dữ liệu nguyên liệu. Vui lòng thử lại.',
       ));
     }
   }
 
-  /// Fetch categories từ API
+  /// Fetch categories từ UseCase (Firebase + Cache) hoặc fallback API
   Future<List<Category>> _fetchCategories() async {
+    try {
+      if (_getCategoriesUseCase != null) {
+        final entities = await _getCategoriesUseCase!(
+          const GetCategoriesParams(page: 1, limit: 20),
+        );
+        return entities
+            .map((e) => Category(
+                  maNhomNguyenLieu: e.id,
+                  name: e.name,
+                  imagePath: e.imageUrl ?? '',
+                ))
+            .toList();
+      }
+    } catch (e) {
+      AppLogger.warning('⚠️ UseCase getCategories fallback REST: $e');
+    }
     try {
       if (_danhMucNguyenLieuService != null) {
         final response = await _danhMucNguyenLieuService!.getDanhMucNguyenLieuList(
@@ -110,18 +170,42 @@ class IngredientCubit extends Cubit<IngredientState> {
         }).toList();
       }
     } catch (e) {
-      print('⚠️ Lỗi khi fetch danh mục: $e');
+      AppLogger.warning('⚠️ Lỗi khi fetch danh mục: $e');
     }
     return const [];
   }
 
-  /// Fetch ingredients từ API
+  /// Fetch ingredients từ UseCase (Firebase + Cache) hoặc fallback API
   Future<Map<String, dynamic>> _fetchIngredients(String? maCho) async {
+    try {
+      if (_getIngredientsUseCase != null) {
+        final entities = await _getIngredientsUseCase!(
+          GetIngredientsParams(page: 1, limit: 50, marketId: maCho),
+        );
+        final products = entities.map((e) {
+          final finalPriceStr = e.finalPrice?.toString();
+          return Product(
+            maNguyenLieu: e.id,
+            name: e.name,
+            price: _formatPrice(finalPriceStr, e.originalPrice),
+            imagePath: _getImagePath(e.imageUrl),
+            shopName: e.categoryName,
+            badge: _getBadgeText(e.stallCount),
+            hasDiscount: _hasDiscount(e.originalPrice, finalPriceStr),
+            originalPrice: _formatOriginalPrice(e.originalPrice, finalPriceStr),
+          );
+        }).toList();
+        final shopNames = entities.map((e) => e.categoryName).toSet().toList();
+        return {'products': products, 'shopNames': shopNames};
+      }
+    } catch (e) {
+      AppLogger.warning('⚠️ UseCase getIngredients fallback REST: $e');
+    }
     try {
       if (_nguyenLieuService != null) {
         final response = await _nguyenLieuService!.getNguyenLieuList(
           page: 1,
-          limit: 12,
+          limit: 50,
           sort: 'ten_nguyen_lieu',
           order: 'asc',
           maCho: maCho,
@@ -145,7 +229,7 @@ class IngredientCubit extends Cubit<IngredientState> {
         return {'products': products, 'shopNames': shopNames};
       }
     } catch (e) {
-      print('⚠️ Lỗi khi fetch nguyên liệu: $e');
+      AppLogger.warning('⚠️ Lỗi khi fetch nguyên liệu: $e');
     }
     return {'products': <Product>[], 'shopNames': <String>[]};
   }
@@ -172,7 +256,7 @@ class IngredientCubit extends Cubit<IngredientState> {
         return {'shops': shops, 'hasMore': response.meta.hasNext};
       }
     } catch (e) {
-      print('⚠️ Lỗi khi fetch gian hàng: $e');
+      debugPrint('⚠️ Lỗi khi fetch gian hàng: $e');
     }
     return {'shops': <Shop>[], 'hasMore': false};
   }
@@ -209,10 +293,10 @@ class IngredientCubit extends Cubit<IngredientState> {
       
       if (!isClosed && state is IngredientLoaded) {
         emit((state as IngredientLoaded).copyWith(shops: allShops));
-        print('✅ [Background] Loaded all ${allShops.length} shops');
+        debugPrint('✅ [Background] Loaded all ${allShops.length} shops');
       }
     } catch (e) {
-      print('⚠️ Background shop loading failed: $e');
+      debugPrint('⚠️ Background shop loading failed: $e');
     }
   }
 
@@ -246,7 +330,7 @@ class IngredientCubit extends Cubit<IngredientState> {
     
     try {
       if (_nguyenLieuService != null) {
-        print('🔍 [IngredientCubit] Fetching nguyen lieu for ma_cho: $maCho');
+        debugPrint('🔍 [IngredientCubit] Fetching nguyen lieu for ma_cho: $maCho');
         final response = await _nguyenLieuService!.getNguyenLieuList(
           page: 1,
           limit: 12,
@@ -273,10 +357,10 @@ class IngredientCubit extends Cubit<IngredientState> {
             .toSet()
             .toList();
         
-        print('✅ Fetched ${products.length} nguyên liệu for cho: $tenCho');
+        debugPrint('✅ Fetched ${products.length} nguyên liệu for cho: $tenCho');
       }
     } catch (e) {
-      print('❌ Lỗi khi fetch nguyên liệu theo chợ: $e');
+      debugPrint('❌ Lỗi khi fetch nguyên liệu theo chợ: $e');
     }
 
     // Cập nhật state với products mới, giữ nguyên categories và shops
@@ -341,7 +425,7 @@ class IngredientCubit extends Cubit<IngredientState> {
             .toList();
         final allShopNames = {...currentState.shopNames, ...newShopNames}.toList();
         
-        print('✅ Loaded page $nextPage: ${newProducts.length} more products');
+        debugPrint('✅ Loaded page $nextPage: ${newProducts.length} more products');
         
         // Update state với products mới
         emit(currentState.copyWith(
@@ -355,7 +439,7 @@ class IngredientCubit extends Cubit<IngredientState> {
         throw Exception('NguyenLieuService not available');
       }
     } catch (e) {
-      print('⚠️ Lỗi khi load more nguyên liệu: $e');
+      debugPrint('⚠️ Lỗi khi load more nguyên liệu: $e');
       // Reset loading state nếu lỗi
       emit(currentState.copyWith(
         isLoadingMore: false,
@@ -407,14 +491,47 @@ class IngredientCubit extends Cubit<IngredientState> {
   void buyNow(Product product) {
     // Không thể mua trực tiếp từ danh sách vì cần chọn gian hàng
     // Sẽ được xử lý ở UI - navigate đến trang chi tiết
-    print('🛍️ [IngredientCubit] Buy now: ${product.name}');
+    debugPrint('🛍️ [IngredientCubit] Buy now: ${product.name}');
   }
 
-  /// Add to cart - Navigate to ingredient detail to select shop and add
-  void addToCart(Product product) {
-    // Không thể thêm trực tiếp từ danh sách vì cần chọn gian hàng
-    // Sẽ được xử lý ở UI - navigate đến trang chi tiết
-    print('🛒 [IngredientCubit] Add to cart: ${product.name}');
+  /// Thêm sản phẩm vào giỏ hàng qua UseCase (Firestore + Offline Queue)
+  Future<void> addToCart(Product product) async {
+    final maNguyenLieu = product.maNguyenLieu;
+    if (maNguyenLieu == null || maNguyenLieu.isEmpty || _addToCartUseCase == null) {
+      return;
+    }
+    try {
+      String stallId = 'GH01';
+      String stallName = product.shopName;
+      double price = PriceFormatter.parsePrice(product.price) ?? 0;
+
+      if (_getDetailUseCase != null) {
+        final detail = await _getDetailUseCase!(maNguyenLieu);
+        if (detail.sellers.isNotEmpty) {
+          final firstSeller = detail.sellers.first;
+          stallId = firstSeller.stallId;
+          stallName = firstSeller.stallName;
+          price = firstSeller.finalPrice;
+        }
+      }
+
+      await _addToCartUseCase!(AddToCartParams(
+        ingredientId: maNguyenLieu,
+        stallId: stallId,
+        quantity: 1,
+        stallName: stallName,
+        ingredientName: product.name,
+        imageUrl: product.imagePath,
+        price: price,
+      ));
+      refreshCartBadge();
+      if (!isClosed && state is IngredientLoaded) {
+        final current = state as IngredientLoaded;
+        emit(current.copyWith(cartItemCount: current.cartItemCount + 1));
+      }
+    } catch (e) {
+      AppLogger.warning('⚠️ Lỗi khi thêm nhanh vào giỏ hàng: $e');
+    }
   }
 
   // ==================== Helper Methods ====================

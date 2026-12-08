@@ -28,10 +28,6 @@ service cloud.firestore {
       return userRole() == 'nguoi_ban';
     }
 
-    function isBuyer() {
-      return userRole() == 'nguoi_mua';
-    }
-
     // Hồ sơ người dùng: chỉ chủ sở hữu đọc/sửa (không tự nâng quyền role) hoặc quản lý chợ
     match /users/{uid} {
       allow read: if isOwner(uid) || isAdmin();
@@ -107,10 +103,12 @@ service cloud.firestore {
       allow update, delete: if isOwner(resource.data.buyerId) || isAdmin();
     }
 
-    // Phiên chat AI: chỉ chủ sở hữu
+    // Phiên chat AI: chỉ chủ sở hữu mới được tạo và đọc/ghi/xóa
     match /chat_sessions/{sessionId} {
-      allow read, write: if isSignedIn()
-        && (resource == null || resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid;
+      allow read, update, delete: if isSignedIn()
+        && resource.data.userId == request.auth.uid;
       match /messages/{messageId} {
         allow read, write: if isSignedIn()
           && get(/databases/$(database)/documents/chat_sessions/$(sessionId)).data.userId == request.auth.uid;

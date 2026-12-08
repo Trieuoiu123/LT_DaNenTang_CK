@@ -1,4 +1,4 @@
-/// Model cho API /api/market-manager/map
+// Model cho API /api/market-manager/map
 
 /// Thông tin chợ trong map response
 class MapMarketInfo {

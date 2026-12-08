@@ -113,8 +113,8 @@ class KPIOverviewCard extends StatelessWidget {
                 width: 32,
                 height: (heightPercent * 80).clamp(5.0, 80.0),
                 decoration: BoxDecoration(
-                  color: state.isStoreOpen 
-                      ? const Color(0xFF26CD3A).withOpacity(day == _getCurrentDayLabel() ? 1.0 : 0.6)
+                  color: state.isStoreOpen
+                      ? const Color(0xFF26CD3A).withValues(alpha: day == _getCurrentDayLabel() ? 1.0 : 0.6)
                       : Colors.red[200],
                   borderRadius: BorderRadius.circular(4),
                 ),

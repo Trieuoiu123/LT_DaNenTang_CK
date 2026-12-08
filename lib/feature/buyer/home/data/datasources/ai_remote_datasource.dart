@@ -185,6 +185,22 @@ class AiRemoteDataSource {
       shops: res.shops
           .map((s) => AiShopEntity(id: s.id, name: s.name, raw: s.raw))
           .toList(),
+      ingredients: res.ingredients
+          .map((ing) => AiIngredientEntity(
+                id: ing.id,
+                name: ing.name,
+                unit: ing.unit,
+                quantity: ing.quantity,
+                imageUrl: ing.imageUrl,
+                stallId: ing.shop?.id,
+                stallName: ing.shop?.name,
+                stallPosition: ing.shop?.raw['vi_tri']?.toString(),
+                price: ing.shop?.raw['gia']?.toString(),
+                sellUnit: ing.shop?.raw['don_vi_ban']?.toString(),
+                stockQuantity: (ing.shop?.raw['so_luong'] as num?)?.toDouble(),
+                canAddToCart: ing.canAddToCart,
+              ))
+          .toList(),
     );
   }
 

@@ -90,7 +90,7 @@ class _LoginViewState extends State<LoginView> {
             ),
           ),
           child: Container(
-            color: Colors.white.withOpacity(0.3),
+            color: Colors.white.withValues(alpha: 0.3),
             child: SafeArea(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -141,7 +141,7 @@ class _LoginViewState extends State<LoginView> {
       width: double.infinity,
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: const Color(0xFFDCF9E4).withOpacity(0.5),
+        color: const Color(0xFFDCF9E4).withValues(alpha: 0.5),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
           color: const Color(0xFF0272BA),
@@ -225,7 +225,7 @@ class _LoginViewState extends State<LoginView> {
                 fontFamily: 'Inter',
                 fontSize: 25,
                 fontWeight: FontWeight.w700,
-                color: const Color(0xFF00B40F).withOpacity(0.5),
+                color: const Color(0xFF00B40F).withValues(alpha: 0.5),
               ),
             ),
           ),

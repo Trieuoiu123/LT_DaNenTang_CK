@@ -24,11 +24,11 @@ class PaymentPage extends StatelessWidget {
     final isBuyNow = arguments?['isBuyNow'] == true;
     final isFromCart = arguments?['isFromCart'] == true;
     
-    print('💳 [PAYMENT PAGE] isBuyNow: $isBuyNow, isFromCart: $isFromCart');
+    debugPrint('💳 [PAYMENT PAGE] isBuyNow: $isBuyNow, isFromCart: $isFromCart');
     if (isBuyNow) {
-      print('💳 [PAYMENT PAGE] Buy now data: $arguments');
+      debugPrint('💳 [PAYMENT PAGE] Buy now data: $arguments');
     } else if (isFromCart) {
-      print('💳 [PAYMENT PAGE] Cart data: ${arguments?['selectedItems']?.length} items');
+      debugPrint('💳 [PAYMENT PAGE] Cart data: ${arguments?['selectedItems']?.length} items');
     }
     
     return BlocProvider(
@@ -85,7 +85,7 @@ class _PaymentViewState extends State<PaymentView> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed && !_hasProcessedReturn) {
       _hasProcessedReturn = true;
       
-      print('💳 [PAYMENT PAGE] App resumed - checking payment status');
+      debugPrint('💳 [PAYMENT PAGE] App resumed - checking payment status');
       
       // Đợi 1 giây để đảm bảo server đã xử lý xong callback từ VNPay
       Future.delayed(const Duration(seconds: 1), () {
@@ -918,7 +918,7 @@ class _PaymentViewState extends State<PaymentView> with WidgetsBindingObserver {
           ),
         ),
         const SizedBox(height: 12),
-        Container(
+        SizedBox(
           height: 140,
           child: ListView.builder(
             scrollDirection: Axis.horizontal,
@@ -1193,13 +1193,13 @@ class _PaymentViewState extends State<PaymentView> with WidgetsBindingObserver {
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               color: isSelected 
-                  ? const Color(0xFF00B40F).withOpacity(0.08)
+                  ? const Color(0xFF00B40F).withValues(alpha: 0.08)
                   : Colors.white,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
                 color: isSelected 
                     ? const Color(0xFF00B40F)
-                    : Colors.black.withOpacity(0.1),
+                    : Colors.black.withValues(alpha: 0.1),
                 width: isSelected ? 2 : 1,
               ),
             ),
@@ -1213,7 +1213,7 @@ class _PaymentViewState extends State<PaymentView> with WidgetsBindingObserver {
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
-                      color: Colors.black.withOpacity(0.1),
+                      color: Colors.black.withValues(alpha: 0.1),
                     ),
                   ),
                   alignment: Alignment.center,
@@ -1256,7 +1256,7 @@ class _PaymentViewState extends State<PaymentView> with WidgetsBindingObserver {
                     border: Border.all(
                       color: isSelected 
                           ? const Color(0xFF00B40F)
-                          : Colors.black.withOpacity(0.3),
+                          : Colors.black.withValues(alpha: 0.3),
                       width: 2,
                     ),
                     color: isSelected ? const Color(0xFF00B40F) : Colors.white,

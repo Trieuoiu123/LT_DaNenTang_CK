@@ -33,7 +33,7 @@ class MarketSelector extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(
-              color: const Color(0xFF2F8000).withOpacity(0.1),
+              color: const Color(0xFF2F8000).withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(8),
             ),
             child: const Icon(

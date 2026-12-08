@@ -24,7 +24,7 @@ class MonAnSuggestionCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(8),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.1),
+              color: Colors.black.withValues(alpha: 0.1),
               blurRadius: 4,
               offset: const Offset(0, 2),
             ),
@@ -36,31 +36,38 @@ class MonAnSuggestionCard extends StatelessWidget {
             // Hình ảnh món ăn
             ClipRRect(
               borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
-              child: Image.network(
-                monAn.hinhAnh,
-                width: 120,
-                height: 80,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) {
-                  return Container(
-                    width: 120,
-                    height: 80,
-                    color: Colors.grey[300],
-                    child: const Icon(Icons.restaurant, color: Colors.grey),
-                  );
-                },
-                loadingBuilder: (context, child, loadingProgress) {
-                  if (loadingProgress == null) return child;
-                  return Container(
-                    width: 120,
-                    height: 80,
-                    color: Colors.grey[200],
-                    child: const Center(
-                      child: CircularProgressIndicator(strokeWidth: 2),
+              child: monAn.hinhAnh.isNotEmpty
+                  ? Image.network(
+                      monAn.hinhAnh,
+                      width: 120,
+                      height: 80,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) {
+                        return Container(
+                          width: 120,
+                          height: 80,
+                          color: Colors.grey[300],
+                          child: const Icon(Icons.restaurant, color: Colors.grey),
+                        );
+                      },
+                      loadingBuilder: (context, child, loadingProgress) {
+                        if (loadingProgress == null) return child;
+                        return Container(
+                          width: 120,
+                          height: 80,
+                          color: Colors.grey[200],
+                          child: const Center(
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        );
+                      },
+                    )
+                  : Container(
+                      width: 120,
+                      height: 80,
+                      color: Colors.grey[300],
+                      child: const Icon(Icons.restaurant, color: Colors.grey),
                     ),
-                  );
-                },
-              ),
             ),
             // Tên món ăn
             Padding(

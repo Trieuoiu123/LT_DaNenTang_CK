@@ -5,12 +5,18 @@ import '../../../../../core/services/mon_an_service.dart';
 import '../../../../../core/services/nguyen_lieu_service.dart';
 import '../../../../../core/services/cart_api_service.dart';
 import '../../../../../core/dependency/injection.dart';
+import '../../../../../core/widgets/cart_badge_icon.dart';
+import '../../../cart/domain/usecases/cart_usecases.dart';
 
 /// Cubit quản lý state cho ProductDetail
 class ProductDetailCubit extends Cubit<ProductDetailState> {
   final MonAnService _monAnService = getIt<MonAnService>();
   final NguyenLieuService _nguyenLieuService = getIt<NguyenLieuService>();
   final CartApiService _cartApiService = getIt<CartApiService>();
+  final AddToCartUseCase? _addToCartUseCase =
+      isDependencyRegistered<AddToCartUseCase>()
+          ? getIt<AddToCartUseCase>()
+          : null;
 
   ProductDetailCubit() : super(const ProductDetailState());
 
@@ -192,12 +198,23 @@ class ProductDetailCubit extends Cubit<ProductDetailState> {
       debugPrint('   - soLuong (parsed): $soLuong');
 
       try {
-        await _cartApiService.addToCart(
-          maNguyenLieu: nl.maNguyenLieu!,
-          maGianHang: gianHang.maGianHang!,
-          soLuong: soLuong,
-          maCho: gianHang.maCho ?? 'C01',
-        );
+        if (_addToCartUseCase != null) {
+          await _addToCartUseCase(AddToCartParams(
+            ingredientId: nl.maNguyenLieu!,
+            stallId: gianHang.maGianHang!,
+            quantity: soLuong,
+            stallName: gianHang.tenGianHang ?? '',
+            ingredientName: nl.ten,
+          ));
+        } else {
+          await _cartApiService.addToCart(
+            maNguyenLieu: nl.maNguyenLieu!,
+            maGianHang: gianHang.maGianHang!,
+            soLuong: soLuong,
+            maCho: gianHang.maCho ?? 'C01',
+          );
+        }
+        refreshCartBadge();
         successCount++;
         debugPrint('   ✅ Đã thêm ${nl.ten} vào giỏ hàng');
       } catch (e) {
@@ -262,12 +279,23 @@ class ProductDetailCubit extends Cubit<ProductDetailState> {
     final soLuong = _parseSoLuong(nl.dinhLuong);
 
     try {
-      await _cartApiService.addToCart(
-        maNguyenLieu: nl.maNguyenLieu!,
-        maGianHang: gianHang.maGianHang!,
-        soLuong: soLuong,
-        maCho: gianHang.maCho ?? 'C01',
-      );
+      if (_addToCartUseCase != null) {
+        await _addToCartUseCase(AddToCartParams(
+          ingredientId: nl.maNguyenLieu!,
+          stallId: gianHang.maGianHang!,
+          quantity: soLuong,
+          stallName: gianHang.tenGianHang ?? '',
+          ingredientName: nl.ten,
+        ));
+      } else {
+        await _cartApiService.addToCart(
+          maNguyenLieu: nl.maNguyenLieu!,
+          maGianHang: gianHang.maGianHang!,
+          soLuong: soLuong,
+          maCho: gianHang.maCho ?? 'C01',
+        );
+      }
+      refreshCartBadge();
       
       // Cập nhật số lượng items trong giỏ (giả lập hoặc fetch lại)
       emit(state.copyWith(cartItemCount: state.cartItemCount + 1));

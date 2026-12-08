@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:dngo/core/dependency/injection.dart';
 import 'package:dngo/core/services/mon_an_service.dart';
@@ -78,7 +79,7 @@ class SearchResultCubit extends Cubit<SearchResultState> {
         ));
       } catch (e) {
         // Nếu lỗi, dùng giá trị mặc định
-        print('Lỗi khi lấy chi tiết cho món ${monAn.maMonAn}: $e');
+        debugPrint('Lỗi khi lấy chi tiết cho món ${monAn.maMonAn}: $e');
         result.add(MonAnWithImage(
           monAn: monAn,
           imageUrl: '',
@@ -140,7 +141,7 @@ class SearchResultCubit extends Cubit<SearchResultState> {
       if (!isClosed && state is SearchResultLoaded) {
         emit((state as SearchResultLoaded).copyWith(isLoadingMore: false));
       }
-      print('Lỗi khi load thêm kết quả: $e');
+      debugPrint('Lỗi khi load thêm kết quả: $e');
     }
   }
 
@@ -153,19 +154,19 @@ class SearchResultCubit extends Cubit<SearchResultState> {
 
   /// Quick add item to cart
   void quickAddItem(String productName) {
-    print('Quick adding item: $productName');
+    debugPrint('Quick adding item: $productName');
     // In a real app, this would add the item to cart
   }
 
   /// Navigate to product detail
   void navigateToProductDetail(SearchResultProduct product) {
-    print('Navigating to product: ${product.name}');
+    debugPrint('Navigating to product: ${product.name}');
     // In a real app, this would navigate to product detail screen
   }
 
   /// Navigate to filter screen
   void navigateToFilter() {
-    print('Navigating to filter');
+    debugPrint('Navigating to filter');
     // In a real app, this would navigate to filter screen
   }
 
@@ -188,7 +189,7 @@ class SearchResultCubit extends Cubit<SearchResultState> {
 
   /// Navigate back
   void navigateBack() {
-    print('Navigating back');
+    debugPrint('Navigating back');
     // In a real app, this would pop the navigation stack
   }
 }

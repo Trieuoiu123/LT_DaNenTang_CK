@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import '../../../feature/buyer/cart/domain/usecases/cart_usecases.dart';
 import '../../../feature/buyer/home/presentation/cubit/home_state.dart';
+import '../cart_badge_icon.dart';
+import '../../dependency/injection.dart';
 import 'chat_option_widget.dart';
 import 'mon_an_suggestion_card.dart';
 import 'nguyen_lieu_suggestion_card.dart';
@@ -166,24 +169,47 @@ class ChatMessageWidget extends StatelessWidget {
                           );
                           return NguyenLieuSuggestionCard(
                             nguyenLieu: chatModelNguyenLieu,
-                            onTap: () => AppRouter.navigateTo(context, RouteName.ingredientDetail, arguments: {
-                              'maNguyenLieu': nguyenLieu.maNguyenLieu,
-                              'name': nguyenLieu.tenNguyenLieu,
-                              'image': '',
-                              'price': nguyenLieu.gianHangSuggest?.gia ?? '',
-                              'unit': nguyenLieu.gianHangSuggest?.donViBan,
-                              'shopName': nguyenLieu.gianHangSuggest?.tenGianHang,
-                            }),
-                            onAddToCart: nguyenLieu.canAddToCart && nguyenLieu.gianHangSuggest != null
-                                ? () async {
-                                    try {
-                                      await CartApiService().addToCart(maNguyenLieu: nguyenLieu.maNguyenLieu, maGianHang: nguyenLieu.gianHangSuggest!.maGianHang, soLuong: 1.0);
-                                      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Đã thêm vào giỏ hàng'), duration: Duration(seconds: 2)));
-                                    } catch (e) {
-                                      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Lỗi: ${e.toString()}'), duration: const Duration(seconds: 2)));
+                              onTap: () => AppRouter.navigateTo(context, RouteName.ingredientDetail, arguments: {
+                                'maNguyenLieu': nguyenLieu.maNguyenLieu,
+                                'name': nguyenLieu.tenNguyenLieu,
+                                'image': nguyenLieu.hinhAnh ?? '',
+                                'price': nguyenLieu.gianHangSuggest?.gia ?? '',
+                                'unit': nguyenLieu.gianHangSuggest?.donViBan,
+                                'shopName': nguyenLieu.gianHangSuggest?.tenGianHang,
+                              }),
+                              onAddToCart: nguyenLieu.canAddToCart && nguyenLieu.gianHangSuggest != null
+                                  ? () async {
+                                      try {
+                                        final shop = nguyenLieu.gianHangSuggest!;
+                                        if (isDependencyRegistered<AddToCartUseCase>()) {
+                                          await getIt<AddToCartUseCase>()(
+                                            AddToCartParams(
+                                              ingredientId: nguyenLieu.maNguyenLieu,
+                                              stallId: shop.maGianHang,
+                                              quantity: 1.0,
+                                              stallName: shop.tenGianHang,
+                                              ingredientName: nguyenLieu.tenNguyenLieu,
+                                              imageUrl: nguyenLieu.hinhAnh ?? '',
+                                              price: double.tryParse(shop.gia) ?? 0,
+                                            ),
+                                          );
+                                        } else {
+                                          final cartApi = isDependencyRegistered<CartApiService>()
+                                              ? getIt<CartApiService>()
+                                              : CartApiService();
+                                          await cartApi.addToCart(
+                                            maNguyenLieu: nguyenLieu.maNguyenLieu,
+                                            maGianHang: shop.maGianHang,
+                                            soLuong: 1.0,
+                                          );
+                                        }
+                                        refreshCartBadge();
+                                        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Đã thêm vào giỏ hàng'), duration: Duration(seconds: 2)));
+                                      } catch (e) {
+                                        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Lỗi: ${e.toString()}'), duration: const Duration(seconds: 2)));
+                                      }
                                     }
-                                  }
-                                : null,
+                                  : null,
                           );
                         },
                       ),

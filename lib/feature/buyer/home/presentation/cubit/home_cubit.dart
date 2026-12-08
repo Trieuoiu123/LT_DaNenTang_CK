@@ -95,6 +95,7 @@ class HomeCubit extends Cubit<HomeState> {
       late final String replyText;
       late final String sessionId;
       late final List<MonAnSuggestion>? monAnSuggestions;
+      late final List<NguyenLieuSuggestion>? nguyenLieuSuggestions;
       String? hintText;
 
       if (_sendAiMessageUseCase != null) {
@@ -119,6 +120,29 @@ class HomeCubit extends Cubit<HomeState> {
                               dish.raw['hinh_anh'] ??
                               dish.image)
                           .toString(),
+                    ))
+                .toList()
+            : null;
+        nguyenLieuSuggestions = aiReply.ingredients.isNotEmpty
+            ? aiReply.ingredients
+                .map((ing) => NguyenLieuSuggestion(
+                      maNguyenLieu: ing.id,
+                      tenNguyenLieu: ing.name,
+                      donVi: ing.unit,
+                      dinhLuong: ing.quantity,
+                      hinhAnh: ing.imageUrl,
+                      gianHangSuggest:
+                          ing.stallId != null && ing.stallId!.isNotEmpty
+                              ? GianHangSuggest(
+                                  maGianHang: ing.stallId!,
+                                  tenGianHang: ing.stallName ?? '',
+                                  viTri: ing.stallPosition ?? '',
+                                  gia: ing.price ?? '0',
+                                  donViBan: ing.sellUnit ?? ing.unit ?? '',
+                                  soLuong: ing.stockQuantity ?? 1.0,
+                                )
+                              : null,
+                      canAddToCart: ing.canAddToCart,
                     ))
                 .toList()
             : null;
@@ -148,6 +172,32 @@ class HomeCubit extends Cubit<HomeState> {
                     ))
                 .toList()
             : null;
+        nguyenLieuSuggestions = response.ingredients.isNotEmpty
+            ? response.ingredients
+                .map((ing) => NguyenLieuSuggestion(
+                      maNguyenLieu: ing.id,
+                      tenNguyenLieu: ing.name,
+                      donVi: ing.unit,
+                      dinhLuong: ing.quantity,
+                      hinhAnh: ing.imageUrl,
+                      gianHangSuggest: ing.shop != null
+                          ? GianHangSuggest(
+                              maGianHang: ing.shop!.id,
+                              tenGianHang: ing.shop!.name,
+                              viTri: (ing.shop!.raw['vi_tri'] ?? '').toString(),
+                              gia: (ing.shop!.raw['gia'] ?? '0').toString(),
+                              donViBan:
+                                  (ing.shop!.raw['don_vi_ban'] ?? ing.unit ?? '')
+                                      .toString(),
+                              soLuong:
+                                  (ing.shop!.raw['so_luong'] as num?)?.toDouble() ??
+                                      1.0,
+                            )
+                          : null,
+                      canAddToCart: ing.canAddToCart,
+                    ))
+                .toList()
+            : null;
         hintText = response.shops.isNotEmpty
             ? 'Tìm thấy ${response.shops.length} gian hàng'
             : null;
@@ -158,17 +208,20 @@ class HomeCubit extends Cubit<HomeState> {
       if (isClosed) return;
       _lastFailedMessage = null;
 
+      final hasSuggestions =
+          (monAnSuggestions != null && monAnSuggestions.isNotEmpty) ||
+              (nguyenLieuSuggestions != null &&
+                  nguyenLieuSuggestions.isNotEmpty);
+
       final botMessage = ChatMessage(
         message: replyText.isNotEmpty
             ? replyText
             : 'Mình chưa có dữ liệu phù hợp, bạn thử nói rõ hơn nhé.',
         isBot: true,
         timestamp: DateTime.now(),
-        responseType:
-            (monAnSuggestions != null && monAnSuggestions.isNotEmpty)
-                ? 'suggestions'
-                : 'text',
+        responseType: hasSuggestions ? 'suggestions' : 'text',
         monAnSuggestions: monAnSuggestions,
+        nguyenLieuSuggestions: nguyenLieuSuggestions,
         hint: hintText,
       );
 

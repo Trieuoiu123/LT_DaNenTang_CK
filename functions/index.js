@@ -47,8 +47,8 @@ exports.aiChat = onRequest(
           ? conversationIdInput.trim()
           : `conv_${Date.now()}`;
 
-      // RAG nhẹ: lấy tối đa 20 nguyên liệu hiện có từ Firestore làm ngữ cảnh gợi ý
-      const ingredientsSnap = await db.collection('ingredients').limit(20).get();
+      // RAG: lấy tối đa 50 nguyên liệu hiện có từ Firestore làm ngữ cảnh gợi ý
+      const ingredientsSnap = await db.collection('ingredients').limit(50).get();
       const catalog = ingredientsSnap.docs.map((doc) => ({
         ma_nguyen_lieu: doc.id,
         ...doc.data(),
@@ -78,7 +78,7 @@ Hãy trả lời bằng tiếng Việt ngắn gọn, hữu ích và LUÔN trả 
     "nguyen_lieu": [{"ma_nguyen_lieu": "", "ten_nguyen_lieu": "", "don_vi": "", "dinh_luong": ""}]
   }
 }
-Danh sách nguyên liệu tham khảo trong chợ: ${JSON.stringify(catalog.slice(0, 12))}`,
+Danh sách nguyên liệu tham khảo trong chợ: ${JSON.stringify(catalog)}`,
       });
 
       const formattedHistory = Array.isArray(history)
@@ -120,12 +120,55 @@ Danh sách nguyên liệu tham khảo trong chợ: ${JSON.stringify(catalog.slic
         createdAt: admin.firestore.FieldValue.serverTimestamp(),
       });
 
+      const rawSuggestions = parsed.suggestions && typeof parsed.suggestions === 'object'
+        ? parsed.suggestions
+        : { mon_an: [], nguyen_lieu: [] };
+      const enrichedIngredients = Array.isArray(rawSuggestions.nguyen_lieu)
+        ? rawSuggestions.nguyen_lieu.map((item) => {
+            const id = (item && item.ma_nguyen_lieu ? item.ma_nguyen_lieu : '').toString();
+            const name = (item && item.ten_nguyen_lieu ? item.ten_nguyen_lieu : '').toString();
+            const matched =
+              catalog.find((c) => c.ma_nguyen_lieu === id) ||
+              catalog.find((c) => name && (c.ten_nguyen_lieu || '').toLowerCase().includes(name.toLowerCase()));
+            const resolvedId = matched ? matched.ma_nguyen_lieu : id;
+            const firstSeller = matched && Array.isArray(matched.sellers) && matched.sellers.length > 0
+              ? matched.sellers[0]
+              : null;
+            return {
+              ma_nguyen_lieu: resolvedId,
+              ten_nguyen_lieu: matched ? matched.ten_nguyen_lieu : name,
+              don_vi: (item && item.don_vi ? item.don_vi : matched ? matched.don_vi : '').toString(),
+              dinh_luong: item && item.dinh_luong !== undefined ? String(item.dinh_luong) : '1',
+              hinh_anh: (item && item.hinh_anh ? item.hinh_anh : matched ? matched.hinh_anh : '').toString(),
+              gian_hang_suggest: firstSeller
+                ? {
+                    ma_gian_hang: firstSeller.ma_gian_hang || '',
+                    ten_gian_hang: firstSeller.ten_gian_hang || '',
+                    vi_tri: firstSeller.vi_tri || '',
+                    gia: String(firstSeller.gia_cuoi || firstSeller.gia_goc || 0),
+                    don_vi_ban: firstSeller.don_vi_ban || matched.don_vi || 'Kg',
+                    so_luong: Number(firstSeller.so_luong_ban || 10),
+                  }
+                : null,
+              actions: {
+                can_view_detail: Boolean(resolvedId),
+                can_add_to_cart: Boolean(resolvedId && firstSeller),
+                detail_endpoint: `/api/buyer/nguyen-lieu/${resolvedId}`,
+                add_to_cart_endpoint: firstSeller ? '/api/buyer/cart/items' : null,
+              },
+            };
+          })
+        : [];
+
       return res.status(200).json({
         success: true,
         response_type: parsed.response_type || 'text',
         message: parsed.message || '',
         conversation_id: conversationId,
-        suggestions: parsed.suggestions || { mon_an: [], nguyen_lieu: [] },
+        suggestions: {
+          mon_an: Array.isArray(rawSuggestions.mon_an) ? rawSuggestions.mon_an : [],
+          nguyen_lieu: enrichedIngredients,
+        },
       });
     } catch (error) {
       console.error('[aiChat] Error:', error);

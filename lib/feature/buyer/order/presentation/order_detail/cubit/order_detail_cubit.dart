@@ -6,6 +6,7 @@ import '../../../../../../core/services/order_service.dart';
 import '../../../../../../core/services/nguyen_lieu_service.dart';
 import '../../../../../../core/services/cart_api_service.dart';
 import '../../../../../../core/dependency/injection.dart';
+import '../../../../../../core/widgets/cart_badge_icon.dart';
 import '../../../domain/usecases/order_usecases.dart';
 
 part 'order_detail_state.dart';
@@ -150,6 +151,7 @@ class OrderDetailCubit extends Cubit<OrderDetailState> {
       }
 
       if (isClosed) return;
+      refreshCartBadge();
 
       emit(OrderDetailReordered(
         message: 'Đã thêm các sản phẩm của đơn hàng vào giỏ hàng',

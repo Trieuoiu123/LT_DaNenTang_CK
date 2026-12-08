@@ -12,14 +12,27 @@ import '../cubit/review_cubit.dart';
 /// - Viết đánh giá mới
 /// - Thêm ảnh vào đánh giá
 class ReviewPage extends StatelessWidget {
-  const ReviewPage({super.key});
+  final String? shopId;
+  final String? shopName;
+
+  const ReviewPage({
+    super.key,
+    this.shopId,
+    this.shopName,
+  });
 
   static const String routeName = '/review';
 
   @override
   Widget build(BuildContext context) {
+    final args = ModalRoute.of(context)?.settings.arguments;
+    final argShopId = args is Map ? args['shopId']?.toString() : null;
+    final resolvedShopId = (shopId != null && shopId!.isNotEmpty)
+        ? shopId!
+        : (argShopId != null && argShopId.isNotEmpty ? argShopId : 'GH01');
+
     return BlocProvider(
-      create: (context) => ReviewCubit()..loadReviews('shop_id_demo'),
+      create: (context) => ReviewCubit()..loadReviews(resolvedShopId),
       child: const ReviewView(),
     );
   }

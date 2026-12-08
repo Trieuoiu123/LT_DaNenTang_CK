@@ -130,6 +130,7 @@ class CartRepositoryImpl implements CartRepository {
 
     if (_useFirebase) {
       await _firebaseDataSource!.upsertItem(item);
+      await _localCartDataSource.upsertSyncedItem(userId, item);
       return;
     }
 
@@ -177,18 +178,8 @@ class CartRepositoryImpl implements CartRepository {
     }
 
     if (_useFirebase) {
-      await _firebaseDataSource!.upsertItem(
-        CartItemModel(
-          id: itemId,
-          ingredientId: ingredientId,
-          stallId: stallId,
-          stallName: '',
-          ingredientName: '',
-          price: 0,
-          quantity: quantity,
-          cartId: cartId,
-        ),
-      );
+      await _firebaseDataSource!.updateQuantityOnly(itemId, quantity);
+      await _localCartDataSource.updateSyncedQuantity(userId, itemId, quantity);
       return;
     }
 
@@ -222,6 +213,7 @@ class CartRepositoryImpl implements CartRepository {
 
     if (_useFirebase) {
       await _firebaseDataSource!.deleteItem(itemId);
+      await _localCartDataSource.removeLocalItem(itemId);
       return;
     }
 
@@ -243,12 +235,21 @@ class CartRepositoryImpl implements CartRepository {
 
     if (_useFirebase) {
       final userId = await _currentUserId();
-      final all = await _localCartDataSource.getLocalCart(userId);
+      var all = await _localCartDataSource.getLocalCart(userId);
       final selectedKeys = selectedItems
           .map((e) => '${e['ingredient_id']}_${e['stall_id']}')
           .toSet();
-      final chosen = all.where((e) => selectedKeys.contains(e.id)).toList();
-      return _firebaseDataSource!.checkout(chosen);
+      var chosen = all.where((e) => selectedKeys.contains(e.id)).toList();
+      if (chosen.length < selectedKeys.length) {
+        final remoteItems = await _firebaseDataSource!.getCartItems();
+        await _localCartDataSource.replaceLocalCart(userId, remoteItems);
+        chosen = remoteItems.where((e) => selectedKeys.contains(e.id)).toList();
+      }
+      final orderId = await _firebaseDataSource!.checkout(chosen);
+      for (final item in chosen) {
+        await _localCartDataSource.removeLocalItem(item.id);
+      }
+      return orderId;
     }
 
     final res = await _restCartApiService.checkout(selectedItems: selectedItems);

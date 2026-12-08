@@ -1,7 +1,10 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import '../dependency/injection.dart';
 import '../services/cart_api_service.dart';
+import '../usecase/usecase.dart';
+import '../../feature/buyer/cart/domain/usecases/cart_usecases.dart';
 import '../../feature/buyer/cart/presentation/screen/cart_page.dart';
 
 /// Stream controller để refresh cart badge từ bất kỳ đâu
@@ -36,7 +39,6 @@ class CartBadgeIcon extends StatefulWidget {
 }
 
 class _CartBadgeIconState extends State<CartBadgeIcon> {
-  final CartApiService _cartService = CartApiService();
   int _itemCount = 0;
   bool _isLoading = false;
   StreamSubscription<void>? _refreshSubscription;
@@ -61,10 +63,20 @@ class _CartBadgeIconState extends State<CartBadgeIcon> {
     if (mounted) setState(() => _isLoading = true);
 
     try {
-      final cartResponse = await _cartService.getCart();
+      final int count;
+      if (isDependencyRegistered<GetCartUseCase>()) {
+        final snapshot = await getIt<GetCartUseCase>()(const NoParams());
+        count = snapshot.items.length;
+      } else {
+        final cartService = isDependencyRegistered<CartApiService>()
+            ? getIt<CartApiService>()
+            : CartApiService();
+        final cartResponse = await cartService.getCart();
+        count = cartResponse.cart.soMatHang;
+      }
       if (mounted) {
         setState(() {
-          _itemCount = cartResponse.cart.soMatHang;
+          _itemCount = count;
           _isLoading = false;
         });
       }

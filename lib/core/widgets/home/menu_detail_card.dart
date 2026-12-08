@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import '../../../feature/buyer/cart/domain/usecases/cart_usecases.dart';
 import '../../../feature/buyer/home/presentation/cubit/home_state.dart';
+import '../cart_badge_icon.dart';
+import '../../dependency/injection.dart';
 import '../../router/app_router.dart';
 import '../../config/route_name.dart';
 import '../../services/cart_api_service.dart';
@@ -188,11 +191,28 @@ class MenuDetailCard extends StatelessWidget {
             GestureDetector(
               onTap: () async {
                 try {
-                  await CartApiService().addToCart(
-                    maNguyenLieu: nguyenLieu.maNguyenLieu,
-                    maGianHang: bestShop.maGianHang,
-                    soLuong: 1.0,
-                  );
+                  if (isDependencyRegistered<AddToCartUseCase>()) {
+                    await getIt<AddToCartUseCase>()(
+                      AddToCartParams(
+                        ingredientId: nguyenLieu.maNguyenLieu,
+                        stallId: bestShop.maGianHang,
+                        quantity: 1.0,
+                        stallName: bestShop.tenGianHang,
+                        ingredientName: nguyenLieu.ten,
+                        price: double.tryParse(bestShop.gia) ?? 0,
+                      ),
+                    );
+                  } else {
+                    final cartApi = isDependencyRegistered<CartApiService>()
+                        ? getIt<CartApiService>()
+                        : CartApiService();
+                    await cartApi.addToCart(
+                      maNguyenLieu: nguyenLieu.maNguyenLieu,
+                      maGianHang: bestShop.maGianHang,
+                      soLuong: 1.0,
+                    );
+                  }
+                  refreshCartBadge();
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(

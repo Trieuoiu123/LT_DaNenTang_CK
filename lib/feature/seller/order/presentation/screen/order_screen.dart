@@ -441,7 +441,8 @@ class _SellerOrderViewState extends State<SellerOrderView> {
     }
 
     String? selectedReasonCode;
-    
+    if (!context.mounted) return;
+
     showDialog(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
@@ -457,15 +458,22 @@ class _SellerOrderViewState extends State<SellerOrderView> {
                 const SizedBox(height: 16),
                 const Text('Chọn lý do từ chối:', style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w500)),
                 const SizedBox(height: 12),
-                ...reasons.map((reason) => RadioListTile<String>(
-                  title: Text(reason.label, style: const TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w500, fontSize: 14)),
-                  subtitle: Text(reason.description, style: const TextStyle(fontFamily: 'Inter', fontSize: 12, color: Color(0xFF6B7280))),
-                  value: reason.code,
+                RadioGroup<String>(
                   groupValue: selectedReasonCode,
-                  activeColor: const Color(0xFFDC2626),
-                  contentPadding: EdgeInsets.zero,
                   onChanged: (value) => setDialogState(() => selectedReasonCode = value),
-                )),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: reasons
+                        .map((reason) => RadioListTile<String>(
+                              title: Text(reason.label, style: const TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w500, fontSize: 14)),
+                              subtitle: Text(reason.description, style: const TextStyle(fontFamily: 'Inter', fontSize: 12, color: Color(0xFF6B7280))),
+                              value: reason.code,
+                              activeColor: const Color(0xFFDC2626),
+                              contentPadding: EdgeInsets.zero,
+                            ))
+                        .toList(),
+                  ),
+                ),
               ],
             ),
           ),
