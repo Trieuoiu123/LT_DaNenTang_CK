@@ -45,6 +45,12 @@ import '../../feature/auth/domain/usecases/get_current_user_usecase.dart';
 import '../../feature/auth/domain/usecases/login_usecase.dart';
 import '../../feature/auth/domain/usecases/logout_usecase.dart';
 import '../../feature/auth/domain/usecases/register_usecase.dart';
+import '../../feature/buyer/ai_scanner/data/datasources/ingredient_semantic_matcher.dart';
+import '../../feature/buyer/ai_scanner/data/datasources/mlkit_vision_engine.dart';
+import '../../feature/buyer/ai_scanner/data/repositories/on_device_ai_repository_impl.dart';
+import '../../feature/buyer/ai_scanner/domain/repositories/on_device_ai_repository.dart';
+import '../../feature/buyer/ai_scanner/domain/usecases/ai_scanner_usecases.dart';
+import '../../feature/buyer/ai_scanner/presentation/cubit/ai_scanner_cubit.dart';
 import '../../feature/buyer/cart/data/datasources/firebase_cart_datasource.dart';
 import '../../feature/buyer/cart/data/datasources/local_cart_datasource.dart';
 import '../../feature/buyer/cart/data/models/cart_item_model.dart';
@@ -200,6 +206,12 @@ Future<void> initDependencies() async {
   getIt.registerLazySingleton<AiRemoteDataSource>(
     () => AiRemoteDataSource(fallbackService: getIt<LlmChatbotService>()),
   );
+  getIt.registerLazySingleton<MlKitVisionEngine>(
+    () => createDefaultMlKitVisionEngine(),
+  );
+  getIt.registerLazySingleton<IngredientSemanticMatcher>(
+    () => const IngredientSemanticMatcher(),
+  );
 
   // ==================== Repositories (Domain -> Data) ====================
   getIt.registerLazySingleton<AuthRepository>(
@@ -247,6 +259,7 @@ Future<void> initDependencies() async {
       cartRepository: getIt<CartRepository>(),
       localDb: localDatabaseService,
       connectivityService: connectivityService,
+      syncManager: syncManager,
     ),
   );
 
@@ -270,15 +283,25 @@ Future<void> initDependencies() async {
     ),
   );
 
+  final firebaseChatDataSource =
+      FirebaseBootstrap.isInitialized ? FirebaseChatDataSource() : null;
+
   getIt.registerLazySingleton<ChatRepository>(
     () => ChatRepositoryImpl(
-      firebaseDataSource: FirebaseBootstrap.isInitialized
-          ? FirebaseChatDataSource()
-          : null,
+      firebaseDataSource: firebaseChatDataSource,
       localDb: localDatabaseService,
       connectivityService: connectivityService,
       authService: authService,
       syncManager: syncManager,
+    ),
+  );
+
+  getIt.registerLazySingleton<OnDeviceAiRepository>(
+    () => OnDeviceAiRepositoryImpl(
+      visionEngine: getIt<MlKitVisionEngine>(),
+      matcher: getIt<IngredientSemanticMatcher>(),
+      ingredientRepository: getIt<IngredientRepository>(),
+      localDb: localDatabaseService,
     ),
   );
 
@@ -358,6 +381,24 @@ Future<void> initDependencies() async {
     return null;
   });
 
+  syncManager.registerHandler('order_cancel', (item, resolver) async {
+    final orderId = (item.payload['orderId'] ?? item.entityId).toString();
+    await getIt<OrderRepository>().cancelOrder(orderId);
+    return null;
+  });
+
+  syncManager.registerHandler('chat_message', (item, resolver) async {
+    if (firebaseChatDataSource == null) {
+      throw Exception('Firebase chat chưa được khởi tạo để đồng bộ.');
+    }
+    await firebaseChatDataSource.sendMessage(
+      roomId: (item.payload['roomId'] ?? '').toString(),
+      senderId: (item.payload['senderId'] ?? '').toString(),
+      text: (item.payload['text'] ?? '').toString(),
+    );
+    return null;
+  });
+
   // ==================== UseCases ====================
   getIt.registerLazySingleton(() => LoginUseCase(getIt<AuthRepository>()));
   getIt.registerLazySingleton(() => RegisterUseCase(getIt<AuthRepository>()));
@@ -391,6 +432,11 @@ Future<void> initDependencies() async {
   getIt.registerLazySingleton(() => WatchChatRoomsUseCase(getIt<ChatRepository>()));
   getIt.registerLazySingleton(() => WatchChatMessagesUseCase(getIt<ChatRepository>()));
   getIt.registerLazySingleton(() => SendChatMessageUseCase(getIt<ChatRepository>()));
+
+  getIt.registerLazySingleton(() => AnalyzeIngredientImageUseCase(getIt<OnDeviceAiRepository>()));
+  getIt.registerLazySingleton(() => ScanShoppingListImageUseCase(getIt<OnDeviceAiRepository>()));
+  getIt.registerLazySingleton(() => ParseShoppingListTextUseCase(getIt<OnDeviceAiRepository>()));
+  getIt.registerLazySingleton(() => GetAiScanHistoryUseCase(getIt<OnDeviceAiRepository>()));
 
   // ==================== BLoCs / Cubits (Factories) ====================
   getIt.registerFactory<LoginCubit>(
@@ -490,6 +536,15 @@ Future<void> initDependencies() async {
       watchRoomsUseCase: getIt<WatchChatRoomsUseCase>(),
       watchMessagesUseCase: getIt<WatchChatMessagesUseCase>(),
       sendMessageUseCase: getIt<SendChatMessageUseCase>(),
+    ),
+  );
+  getIt.registerFactory<AiScannerCubit>(
+    () => AiScannerCubit(
+      analyzeImageUseCase: getIt<AnalyzeIngredientImageUseCase>(),
+      scanListImageUseCase: getIt<ScanShoppingListImageUseCase>(),
+      parseListTextUseCase: getIt<ParseShoppingListTextUseCase>(),
+      getHistoryUseCase: getIt<GetAiScanHistoryUseCase>(),
+      addToCartUseCase: getIt<AddToCartUseCase>(),
     ),
   );
   getIt.registerFactory<AllShopsCubit>(() => AllShopsCubit());

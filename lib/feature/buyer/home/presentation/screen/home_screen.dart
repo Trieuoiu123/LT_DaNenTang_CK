@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../cubit/home_cubit.dart';
 import '../cubit/home_state.dart';
+import '../../../../../core/config/route_name.dart';
 import '../../../../../core/widgets/home/chat_message_widget.dart';
 import '../../../../../core/widgets/home/typing_indicator.dart';
 import '../../../../../core/widgets/home/home_search_bar.dart';
@@ -66,18 +67,44 @@ class _HomeViewState extends State<_HomeView> with AutomaticKeepAliveClientMixin
           ),
           child: Column(
             children: [
-              // Header chào buổi sáng trong khung chat
+              // Header chào buổi sáng + nút Quét AI On-Device
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-                child: Text(
-                  'DNGO Xin chào!',
-                  style: const TextStyle(
-                    fontFamily: 'Fraunces',
-                    fontSize: 25,
-                    fontWeight: FontWeight.w700,
-                    height: 1.2,
-                    color: Color(0xFF517907),
-                  ),
+                padding: const EdgeInsets.fromLTRB(16, 14, 12, 12),
+                child: Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'DNGO Xin chào!',
+                        style: TextStyle(
+                          fontFamily: 'Fraunces',
+                          fontSize: 23,
+                          fontWeight: FontWeight.w700,
+                          height: 1.2,
+                          color: Color(0xFF517907),
+                        ),
+                      ),
+                    ),
+                    ActionChip(
+                      avatar: const Icon(
+                        Icons.document_scanner_outlined,
+                        size: 16,
+                        color: Color(0xFF008A0B),
+                      ),
+                      label: const Text(
+                        'Quét AI',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF008A0B),
+                        ),
+                      ),
+                      backgroundColor: Colors.white,
+                      side: const BorderSide(color: Color(0xFF2CCE75)),
+                      onPressed: () {
+                        Navigator.pushNamed(context, RouteName.aiScanner);
+                      },
+                    ),
+                  ],
                 ),
               ),
               // Chat messages

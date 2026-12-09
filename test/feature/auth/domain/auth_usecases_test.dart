@@ -1,6 +1,8 @@
+import 'package:dngo/core/error/app_exception.dart';
 import 'package:dngo/core/usecase/usecase.dart';
 import 'package:dngo/feature/auth/domain/entities/auth_user_entity.dart';
 import 'package:dngo/feature/auth/domain/repositories/auth_repository.dart';
+import 'package:dngo/feature/auth/domain/usecases/change_password_usecase.dart';
 import 'package:dngo/feature/auth/domain/usecases/check_auth_session_usecase.dart';
 import 'package:dngo/feature/auth/domain/usecases/login_usecase.dart';
 import 'package:dngo/feature/auth/domain/usecases/logout_usecase.dart';
@@ -86,6 +88,33 @@ void main() {
 
       await useCase(const NoParams());
       verify(() => repo.logout()).called(1);
+    });
+
+    test('ChangePasswordUseCase validates password length >= 6 and delegates',
+        () async {
+      when(() => repo.changePassword(
+            oldPassword: 'old123',
+            newPassword: 'newpassword123',
+          )).thenAnswer((_) async {});
+
+      final useCase = ChangePasswordUseCase(repo);
+
+      expect(
+        () => useCase(const ChangePasswordParams(
+          oldPassword: 'old123',
+          newPassword: '123',
+        )),
+        throwsA(isA<ValidationException>()),
+      );
+
+      await useCase(const ChangePasswordParams(
+        oldPassword: 'old123',
+        newPassword: 'newpassword123',
+      ));
+      verify(() => repo.changePassword(
+            oldPassword: 'old123',
+            newPassword: 'newpassword123',
+          )).called(1);
     });
   });
 }

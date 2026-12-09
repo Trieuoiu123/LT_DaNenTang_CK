@@ -1,6 +1,7 @@
 import '../../../../../core/config/firebase_bootstrap.dart';
 import '../../../../../core/offline/connectivity_service.dart';
 import '../../../../../core/offline/local_database_service.dart';
+import '../../../../../core/offline/sync_manager.dart';
 import '../../../../../core/services/order_service.dart';
 import '../../../cart/domain/repositories/cart_repository.dart';
 import '../../domain/entities/order_entity.dart';
@@ -14,6 +15,7 @@ class OrderRepositoryImpl implements OrderRepository {
   final CartRepository _cartRepository;
   final LocalDatabaseService _localDb;
   final ConnectivityService _connectivityService;
+  final SyncManager? _syncManager;
   final bool Function()? _isFirebaseReady;
 
   OrderRepositoryImpl({
@@ -22,12 +24,14 @@ class OrderRepositoryImpl implements OrderRepository {
     required CartRepository cartRepository,
     required LocalDatabaseService localDb,
     required ConnectivityService connectivityService,
+    SyncManager? syncManager,
     bool Function()? isFirebaseReady,
   })  : _firebaseDataSource = firebaseDataSource,
         _restOrderService = restOrderService,
         _cartRepository = cartRepository,
         _localDb = localDb,
         _connectivityService = connectivityService,
+        _syncManager = syncManager,
         _isFirebaseReady = isFirebaseReady;
 
   bool get _useFirebase =>
@@ -90,36 +94,135 @@ class OrderRepositoryImpl implements OrderRepository {
 
   @override
   Future<OrderDetailEntity> getOrderDetail(String orderId) async {
-    if (_useFirebase) {
-      return _firebaseDataSource!.getOrderDetail(orderId);
+    final online = await _connectivityService.isOnline;
+    if (!online) {
+      final cached = await _readCachedOrderDetail(orderId);
+      if (cached != null) return cached;
+      throw Exception('Không có kết nối mạng và chưa có bản sao lưu đơn hàng.');
     }
-    final res = await _restOrderService.getOrderDetail(orderId);
-    final d = res.data;
+
+    try {
+      final OrderDetailEntity detail;
+      if (_useFirebase) {
+        detail = await _firebaseDataSource!.getOrderDetail(orderId);
+      } else {
+        final res = await _restOrderService.getOrderDetail(orderId);
+        final d = res.data;
+        detail = OrderDetailEntity(
+          orderId: d.maDonHang,
+          status: d.tinhTrangDonHang,
+          totalAmount: d.tongTien,
+          items: d.items
+              .map((item) => OrderItemEntity(
+                    ingredientId: item.maNguyenLieu,
+                    stallId: item.maGianHang,
+                    name: item.nguyenLieu?.tenNguyenLieu ?? item.maNguyenLieu,
+                    quantity: item.soLuong.toDouble(),
+                    price: item.giaCuoi,
+                    unit: item.nguyenLieu?.donVi,
+                    imageUrl: item.nguyenLieu?.hinhAnh,
+                  ))
+              .toList(),
+        );
+      }
+      await _cacheOrderDetail(detail);
+      return detail;
+    } catch (_) {
+      final cached = await _readCachedOrderDetail(orderId);
+      if (cached != null) return cached;
+      rethrow;
+    }
+  }
+
+  Future<void> _cacheOrderDetail(OrderDetailEntity detail) async {
+    await _localDb.putCache(
+      key: 'order_detail_${detail.orderId}',
+      collection: 'order_details',
+      payload: {
+        'orderId': detail.orderId,
+        'status': detail.status,
+        'totalAmount': detail.totalAmount,
+        'items': detail.items
+            .map((item) => {
+                  'ingredientId': item.ingredientId,
+                  'stallId': item.stallId,
+                  'name': item.name,
+                  'quantity': item.quantity,
+                  'price': item.price,
+                  'unit': item.unit,
+                  'imageUrl': item.imageUrl,
+                })
+            .toList(),
+      },
+    );
+  }
+
+  Future<OrderDetailEntity?> _readCachedOrderDetail(String orderId) async {
+    final raw = await _localDb.getCache('order_detail_$orderId');
+    if (raw == null) return null;
+    final rawItems = raw['items'] as List<dynamic>? ?? const [];
+    final items = rawItems.whereType<Map>().map((m) {
+      final map = Map<String, dynamic>.from(m);
+      return OrderItemEntity(
+        ingredientId: (map['ingredientId'] ?? '').toString(),
+        stallId: (map['stallId'] ?? '').toString(),
+        name: (map['name'] ?? '').toString(),
+        quantity: (map['quantity'] as num?)?.toDouble() ?? 1,
+        price: (map['price'] as num?)?.toDouble() ?? 0,
+        unit: map['unit']?.toString(),
+        imageUrl: map['imageUrl']?.toString(),
+      );
+    }).toList();
     return OrderDetailEntity(
-      orderId: d.maDonHang,
-      status: d.tinhTrangDonHang,
-      totalAmount: d.tongTien,
-      items: d.items
-          .map((item) => OrderItemEntity(
-                ingredientId: item.maNguyenLieu,
-                stallId: item.maGianHang,
-                name: item.nguyenLieu?.tenNguyenLieu ?? item.maNguyenLieu,
-                quantity: item.soLuong.toDouble(),
-                price: item.giaCuoi,
-                unit: item.nguyenLieu?.donVi,
-                imageUrl: item.nguyenLieu?.hinhAnh,
-              ))
-          .toList(),
+      orderId: (raw['orderId'] ?? orderId).toString(),
+      status: (raw['status'] ?? 'cho_xac_nhan').toString(),
+      totalAmount: (raw['totalAmount'] as num?)?.toDouble() ?? 0,
+      items: items,
     );
   }
 
   @override
   Future<void> cancelOrder(String orderId) async {
-    if (_useFirebase) {
-      await _firebaseDataSource!.cancelOrder(orderId);
+    final online = await _connectivityService.isOnline;
+    if (!online) {
+      final cachedDetail = await _readCachedOrderDetail(orderId);
+      if (cachedDetail != null) {
+        await _cacheOrderDetail(
+          OrderDetailEntity(
+            orderId: cachedDetail.orderId,
+            status: 'da_huy',
+            totalAmount: cachedDetail.totalAmount,
+            items: cachedDetail.items,
+          ),
+        );
+      }
+      await _localDb.enqueueSyncOperation(
+        entityType: 'order_cancel',
+        entityId: orderId,
+        operation: 'cancel',
+        payload: {'orderId': orderId},
+      );
+      await _syncManager?.refreshPendingCount(isOnlineOverride: false);
       return;
     }
-    await _restOrderService.cancelOrder(orderId);
+
+    if (_useFirebase) {
+      await _firebaseDataSource!.cancelOrder(orderId);
+    } else {
+      await _restOrderService.cancelOrder(orderId);
+    }
+
+    final cachedDetail = await _readCachedOrderDetail(orderId);
+    if (cachedDetail != null) {
+      await _cacheOrderDetail(
+        OrderDetailEntity(
+          orderId: cachedDetail.orderId,
+          status: 'da_huy',
+          totalAmount: cachedDetail.totalAmount,
+          items: cachedDetail.items,
+        ),
+      );
+    }
   }
 
   @override

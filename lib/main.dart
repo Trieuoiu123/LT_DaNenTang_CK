@@ -31,6 +31,15 @@ void main() async {
   // Initialize dependencies
   await initDependencies();
 
+  // Trigger background offline queue flush if device is online
+  if (isDependencyRegistered<SyncManager>()) {
+    unawaited(
+      getIt<SyncManager>()
+          .refreshPendingCount()
+          .then((_) => getIt<SyncManager>().syncNow()),
+    );
+  }
+
   // Get initial route
   final navigationService = getIt<NavigationStateService>();
   final initialRoute = navigationService.getInitialRoute();

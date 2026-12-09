@@ -10,6 +10,12 @@ import 'package:dngo/core/services/auth/auth_service.dart';
 import 'package:dngo/core/services/cart_api_service.dart';
 import 'package:dngo/core/services/home_state_service.dart';
 import 'package:dngo/core/widgets/offline_status_banner.dart';
+import 'package:dngo/feature/buyer/ai_scanner/data/datasources/mlkit_vision_engine.dart';
+import 'package:dngo/feature/buyer/ai_scanner/data/datasources/mlkit_vision_engine_stub.dart';
+import 'package:dngo/feature/buyer/ai_scanner/data/repositories/on_device_ai_repository_impl.dart';
+import 'package:dngo/feature/buyer/ai_scanner/domain/usecases/ai_scanner_usecases.dart';
+import 'package:dngo/feature/buyer/ai_scanner/presentation/cubit/ai_scanner_cubit.dart';
+import 'package:dngo/feature/buyer/ai_scanner/presentation/screen/ai_scanner_screen.dart';
 import 'package:dngo/feature/buyer/cart/data/datasources/local_cart_datasource.dart';
 import 'package:dngo/feature/buyer/cart/data/models/cart_item_model.dart';
 import 'package:dngo/feature/buyer/cart/data/repositories/cart_repository_impl.dart';
@@ -20,6 +26,8 @@ import 'package:dngo/feature/buyer/home/domain/entities/ai_chat_entity.dart';
 import 'package:dngo/feature/buyer/home/domain/repositories/ai_chat_repository.dart';
 import 'package:dngo/feature/buyer/home/domain/usecases/send_ai_message_usecase.dart';
 import 'package:dngo/feature/buyer/home/presentation/screen/home_screen.dart';
+import 'package:dngo/feature/buyer/ingredient/domain/entities/ingredient_entity.dart';
+import 'package:dngo/feature/buyer/ingredient/domain/repositories/ingredient_repository.dart';
 import 'package:dngo/feature/login/presentation/cubit/login_cubit.dart';
 import 'package:dngo/feature/login/presentation/screen/login_page.dart';
 import 'package:flutter/material.dart';
@@ -34,6 +42,8 @@ class MockAuthService extends Mock implements AuthService {}
 class MockCartApiService extends Mock implements CartApiService {}
 
 class MockAiChatRepository extends Mock implements AiChatRepository {}
+
+class MockIngredientRepository extends Mock implements IngredientRepository {}
 
 class FakeConnectivityService implements ConnectivityService {
   final StreamController<bool> _controller = StreamController<bool>.broadcast();
@@ -264,5 +274,91 @@ void main() {
         )).called(1);
 
     await cartCubit.close();
+  });
+
+  testWidgets(
+      'E2E On-Device AI -> Offline Cart Add -> Reconnect Auto Sync Flow',
+      (tester) async {
+    final mockIngredientRepo = MockIngredientRepository();
+    when(() => mockIngredientRepo.getIngredients(
+          page: any(named: 'page'),
+          limit: any(named: 'limit'),
+          categoryId: any(named: 'categoryId'),
+          marketId: any(named: 'marketId'),
+        )).thenAnswer(
+      (_) async => const [
+        IngredientEntity(
+          id: 'NL02',
+          name: 'Cà chua Đà Lạt',
+          categoryId: 'DM02',
+          categoryName: 'Rau củ quả',
+          finalPrice: 25000,
+          sellers: [
+            StallSellerEntity(
+              stallId: 'GH02',
+              stallName: 'Vựa Rau Chú Bảy',
+              position: 'B5',
+              originalPrice: 25000,
+              finalPrice: 25000,
+            ),
+          ],
+        ),
+      ],
+    );
+
+    final MlKitVisionEngine visionEngine = WebFallbackMlKitVisionEngine();
+    final aiScannerRepo = OnDeviceAiRepositoryImpl(
+      visionEngine: visionEngine,
+      ingredientRepository: mockIngredientRepo,
+      localDb: localDb,
+    );
+    final aiScannerCubit = AiScannerCubit(
+      analyzeImageUseCase: AnalyzeIngredientImageUseCase(aiScannerRepo),
+      scanListImageUseCase: ScanShoppingListImageUseCase(aiScannerRepo),
+      parseListTextUseCase: ParseShoppingListTextUseCase(aiScannerRepo),
+      getHistoryUseCase: GetAiScanHistoryUseCase(aiScannerRepo),
+      addToCartUseCase: AddToCartUseCase(cartRepository),
+    );
+
+    await tester.runAsync(() async {
+      connectivity.setOnline(false);
+      await syncManager.refreshPendingCount(isOnlineOverride: false);
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: BlocProvider.value(
+          value: aiScannerCubit,
+          child: const AiScannerView(),
+        ),
+      ),
+    );
+
+    await tester.runAsync(() async {
+      await aiScannerCubit.analyzeShoppingText('2 quả cà chua');
+    });
+    await tester.pumpAndSettle();
+
+    expect(find.text('Cà chua Đà Lạt'), findsOneWidget);
+    expect(find.text('Thêm giỏ'), findsOneWidget);
+
+    await tester.runAsync(() async {
+      final matched = aiScannerCubit.state.result!.matchedIngredients.single;
+      await aiScannerCubit.addMatchedToCart(matched);
+      expect(await localDb.getPendingSyncCount(), 1);
+
+      connectivity.setOnline(true);
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+      expect(await localDb.getPendingSyncCount(), 0);
+    });
+    await tester.pumpAndSettle();
+
+    verify(() => mockCartApi.addToCart(
+          maNguyenLieu: 'NL02',
+          maGianHang: 'GH02',
+          soLuong: 2,
+        )).called(1);
+
+    await aiScannerCubit.close();
   });
 }

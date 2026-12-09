@@ -125,8 +125,20 @@ class _IngredientViewState extends State<_IngredientView> {
               Expanded(
                 child: _buildSearchBar(context, state),
               ),
-              const SizedBox(width: 12),
-              
+              const SizedBox(width: 8),
+
+              // Nút mở Quét AI On-Device
+              IconButton(
+                tooltip: 'Quét AI On-Device',
+                icon: const Icon(
+                  Icons.document_scanner_outlined,
+                  color: Color(0xFF00B40F),
+                ),
+                onPressed: () {
+                  Navigator.pushNamed(context, RouteName.aiScanner);
+                },
+              ),
+
               // Cart Icon with Badge
               const CartBadgeIcon(
                 iconSize: 26,
