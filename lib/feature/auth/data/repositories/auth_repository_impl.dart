@@ -108,6 +108,19 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
+  Future<void> changePassword({
+    required String oldPassword,
+    required String newPassword,
+  }) async {
+    if (_useFirebase) {
+      await _firebaseAuthDataSource!.changePassword(
+        oldPassword: oldPassword,
+        newPassword: newPassword,
+      );
+    }
+  }
+
+  @override
   Future<AuthSessionStatusEntity> checkSession() async {
     final loggedIn = await _restAuthService.isLoggedIn();
     if (!loggedIn) {

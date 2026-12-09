@@ -24,4 +24,9 @@ abstract interface class AuthRepository {
   Future<AuthSessionStatusEntity> checkSession();
 
   Future<String?> getUserRole();
+
+  Future<void> changePassword({
+    required String oldPassword,
+    required String newPassword,
+  });
 }

@@ -1,66 +1,93 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'category_ingredient_state.dart';
-import '../../../../../../core/services/nguyen_lieu_service.dart';
 import '../../../../../../core/dependency/injection.dart';
+import '../../../../../../core/services/nguyen_lieu_service.dart';
 import '../../../../../../core/utils/price_formatter.dart';
+import '../../../domain/entities/ingredient_entity.dart';
+import '../../../domain/usecases/get_ingredients_usecase.dart';
 
-/// Cubit quản lý state cho Category Ingredient Screen
+/// Cubit quản lý state cho Category Ingredient Screen (ưu tiên đi qua Domain UseCase).
 class CategoryIngredientCubit extends Cubit<CategoryIngredientState> {
-  NguyenLieuService? _nguyenLieuService;
+  final GetIngredientsUseCase? _getIngredientsUseCase;
+  final NguyenLieuService? _nguyenLieuService;
 
-  CategoryIngredientCubit() : super(const CategoryIngredientInitial()) {
-    try {
-      _nguyenLieuService = getIt<NguyenLieuService>();
-    } catch (e) {
-      debugPrint('⚠️ NguyenLieuService not registered');
-    }
-  }
+  CategoryIngredientCubit({
+    GetIngredientsUseCase? getIngredientsUseCase,
+    NguyenLieuService? nguyenLieuService,
+  })  : _getIngredientsUseCase = getIngredientsUseCase ??
+            (isDependencyRegistered<GetIngredientsUseCase>()
+                ? getIt<GetIngredientsUseCase>()
+                : null),
+        _nguyenLieuService = nguyenLieuService ??
+            (isDependencyRegistered<NguyenLieuService>()
+                ? getIt<NguyenLieuService>()
+                : null),
+        super(const CategoryIngredientInitial());
 
   /// Load nguyên liệu theo danh mục
-  Future<void> loadIngredientsByCategory(String categoryId, String categoryName) async {
+  Future<void> loadIngredientsByCategory(
+    String categoryId,
+    String categoryName,
+  ) async {
     emit(const CategoryIngredientLoading());
 
     try {
-      if (_nguyenLieuService == null) {
-        throw Exception('NguyenLieuService not available');
-      }
-
-      debugPrint('🔍 [CategoryIngredientCubit] Loading ingredients for category: $categoryName ($categoryId)');
-
-      // Gọi API với maNhomNguyenLieu để server filter
-      final response = await _nguyenLieuService!.getNguyenLieuList(
-        page: 1,
-        limit: 20,
-        sort: 'ten_nguyen_lieu',
-        order: 'asc',
-        hinhAnh: true,
-        maNhomNguyenLieu: categoryId,
+      debugPrint(
+        '🔍 [CategoryIngredientCubit] Loading ingredients for category: $categoryName ($categoryId)',
       );
 
-      if (isClosed) return;
+      final List<CategoryIngredientItem> ingredients;
+      final bool hasMore;
 
-      debugPrint('✅ [CategoryIngredientCubit] Found ${response.data.length} ingredients in category');
-
-      final ingredients = response.data.map((item) {
-        return CategoryIngredientItem(
-          maNguyenLieu: item.maNguyenLieu,
-          tenNguyenLieu: item.tenNguyenLieu,
-          hinhAnh: item.hinhAnh,
-          price: _formatPrice(item.giaCuoi, item.giaGoc),
-          originalPrice: _formatOriginalPrice(item.giaGoc, item.giaCuoi),
-          hasDiscount: _hasDiscount(item.giaGoc, item.giaCuoi),
-          tenNhomNguyenLieu: item.tenNhomNguyenLieu,
-          soGianHang: item.soGianHang,
+      if (_getIngredientsUseCase != null) {
+        final entities = await _getIngredientsUseCase(
+          GetIngredientsParams(
+            page: 1,
+            limit: 20,
+            categoryId: categoryId,
+          ),
         );
-      }).toList();
+        if (isClosed) return;
+        ingredients = entities.map(_mapEntity).toList();
+        hasMore = entities.length >= 20;
+      } else if (_nguyenLieuService != null) {
+        final response = await _nguyenLieuService.getNguyenLieuList(
+          page: 1,
+          limit: 20,
+          sort: 'ten_nguyen_lieu',
+          order: 'asc',
+          hinhAnh: true,
+          maNhomNguyenLieu: categoryId,
+        );
+        if (isClosed) return;
+        ingredients = response.data.map((item) {
+          return CategoryIngredientItem(
+            maNguyenLieu: item.maNguyenLieu,
+            tenNguyenLieu: item.tenNguyenLieu,
+            hinhAnh: item.hinhAnh,
+            price: _formatPrice(item.giaCuoi, item.giaGoc),
+            originalPrice: _formatOriginalPrice(item.giaGoc, item.giaCuoi),
+            hasDiscount: _hasDiscount(item.giaGoc, item.giaCuoi),
+            tenNhomNguyenLieu: item.tenNhomNguyenLieu,
+            soGianHang: item.soGianHang,
+          );
+        }).toList();
+        hasMore = response.meta.hasNext;
+      } else {
+        throw Exception('Ingredient data source not available');
+      }
+
+      debugPrint(
+        '✅ [CategoryIngredientCubit] Found ${ingredients.length} ingredients in category',
+      );
 
       emit(CategoryIngredientLoaded(
         categoryId: categoryId,
         categoryName: categoryName,
         ingredients: ingredients,
         currentPage: 1,
-        hasMore: response.meta.hasNext,
+        hasMore: hasMore,
         isLoadingMore: false,
       ));
     } catch (e) {
@@ -81,38 +108,52 @@ class CategoryIngredientCubit extends Cubit<CategoryIngredientState> {
     emit(currentState.copyWith(isLoadingMore: true));
 
     try {
-      if (_nguyenLieuService == null) return;
-
       final nextPage = currentState.currentPage + 1;
-      // Gọi API với maNhomNguyenLieu để server filter
-      final response = await _nguyenLieuService!.getNguyenLieuList(
-        page: nextPage,
-        limit: 20,
-        sort: 'ten_nguyen_lieu',
-        order: 'asc',
-        hinhAnh: true,
-        maNhomNguyenLieu: currentState.categoryId,
-      );
+      final List<CategoryIngredientItem> newIngredients;
+      final bool hasMore;
 
-      if (isClosed) return;
-
-      final newIngredients = response.data.map((item) {
-        return CategoryIngredientItem(
-          maNguyenLieu: item.maNguyenLieu,
-          tenNguyenLieu: item.tenNguyenLieu,
-          hinhAnh: item.hinhAnh,
-          price: _formatPrice(item.giaCuoi, item.giaGoc),
-          originalPrice: _formatOriginalPrice(item.giaGoc, item.giaCuoi),
-          hasDiscount: _hasDiscount(item.giaGoc, item.giaCuoi),
-          tenNhomNguyenLieu: item.tenNhomNguyenLieu,
-          soGianHang: item.soGianHang,
+      if (_getIngredientsUseCase != null) {
+        final entities = await _getIngredientsUseCase(
+          GetIngredientsParams(
+            page: nextPage,
+            limit: 20,
+            categoryId: currentState.categoryId,
+          ),
         );
-      }).toList();
+        if (isClosed) return;
+        newIngredients = entities.map(_mapEntity).toList();
+        hasMore = entities.length >= 20;
+      } else if (_nguyenLieuService != null) {
+        final response = await _nguyenLieuService.getNguyenLieuList(
+          page: nextPage,
+          limit: 20,
+          sort: 'ten_nguyen_lieu',
+          order: 'asc',
+          hinhAnh: true,
+          maNhomNguyenLieu: currentState.categoryId,
+        );
+        if (isClosed) return;
+        newIngredients = response.data.map((item) {
+          return CategoryIngredientItem(
+            maNguyenLieu: item.maNguyenLieu,
+            tenNguyenLieu: item.tenNguyenLieu,
+            hinhAnh: item.hinhAnh,
+            price: _formatPrice(item.giaCuoi, item.giaGoc),
+            originalPrice: _formatOriginalPrice(item.giaGoc, item.giaCuoi),
+            hasDiscount: _hasDiscount(item.giaGoc, item.giaCuoi),
+            tenNhomNguyenLieu: item.tenNhomNguyenLieu,
+            soGianHang: item.soGianHang,
+          );
+        }).toList();
+        hasMore = response.meta.hasNext;
+      } else {
+        return;
+      }
 
       emit(currentState.copyWith(
         ingredients: [...currentState.ingredients, ...newIngredients],
         currentPage: nextPage,
-        hasMore: response.meta.hasNext,
+        hasMore: hasMore,
         isLoadingMore: false,
       ));
     } catch (e) {
@@ -127,11 +168,32 @@ class CategoryIngredientCubit extends Cubit<CategoryIngredientState> {
   Future<void> refresh() async {
     if (state is CategoryIngredientLoaded) {
       final currentState = state as CategoryIngredientLoaded;
-      await loadIngredientsByCategory(currentState.categoryId, currentState.categoryName);
+      await loadIngredientsByCategory(
+        currentState.categoryId,
+        currentState.categoryName,
+      );
     }
   }
 
-  // Helper methods
+  CategoryIngredientItem _mapEntity(IngredientEntity entity) {
+    final finalVal = entity.finalPrice ?? entity.originalPrice ?? 0;
+    final originalVal = entity.originalPrice;
+    final hasDiscount = originalVal != null &&
+        entity.finalPrice != null &&
+        originalVal > entity.finalPrice!;
+    return CategoryIngredientItem(
+      maNguyenLieu: entity.id,
+      tenNguyenLieu: entity.name,
+      hinhAnh: entity.imageUrl,
+      price: finalVal > 0 ? PriceFormatter.formatPrice(finalVal) : '0đ',
+      originalPrice:
+          hasDiscount ? PriceFormatter.formatPrice(originalVal) : null,
+      hasDiscount: hasDiscount,
+      tenNhomNguyenLieu: entity.categoryName,
+      soGianHang: entity.stallCount,
+    );
+  }
+
   String _formatPrice(String? giaCuoi, double? giaGoc) {
     if (giaCuoi != null && giaCuoi.isNotEmpty && giaCuoi != 'null') {
       final parsed = PriceFormatter.parsePrice(giaCuoi);

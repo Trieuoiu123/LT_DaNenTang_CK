@@ -124,6 +124,21 @@ class FirebaseAuthDataSource {
     await _localStorage.remove('buyer_id');
   }
 
+  Future<void> changePassword({
+    required String oldPassword,
+    required String newPassword,
+  }) async {
+    try {
+      final fbUser = _firebaseAuth.currentUser;
+      if (fbUser == null) {
+        throw UnauthorizedException(message: 'Vui lòng đăng nhập lại để đổi mật khẩu.');
+      }
+      await fbUser.updatePassword(newPassword);
+    } on FirebaseAuthException catch (e) {
+      throw _mapFirebaseAuthException(e);
+    }
+  }
+
   Future<AuthUserModel?> getCurrentUser() async {
     final fbUser = _firebaseAuth.currentUser;
     if (fbUser == null) return null;

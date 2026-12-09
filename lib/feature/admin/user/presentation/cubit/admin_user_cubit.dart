@@ -1,21 +1,22 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../../../../core/config/firebase_bootstrap.dart';
 import '../../../../../core/dependency/injection.dart';
 import '../../../../../core/services/auth/auth_service.dart';
 import '../../../../../core/services/market_manager_service.dart';
 import '../../../../../core/services/user_profile_service.dart';
+import '../../../../auth/domain/usecases/change_password_usecase.dart';
 import 'admin_user_state.dart';
 
 class AdminUserCubit extends Cubit<AdminUserState> {
   final AuthService _authService;
   final UserProfileService _profileService;
   final MarketManagerService _marketManagerService;
+  final ChangePasswordUseCase? _changePasswordUseCase;
 
   AdminUserCubit({
     AuthService? authService,
     UserProfileService? profileService,
     MarketManagerService? marketManagerService,
+    ChangePasswordUseCase? changePasswordUseCase,
   })  : _authService = authService ??
             (isDependencyRegistered<AuthService>()
                 ? getIt<AuthService>()
@@ -28,6 +29,10 @@ class AdminUserCubit extends Cubit<AdminUserState> {
             (isDependencyRegistered<MarketManagerService>()
                 ? getIt<MarketManagerService>()
                 : MarketManagerService()),
+        _changePasswordUseCase = changePasswordUseCase ??
+            (isDependencyRegistered<ChangePasswordUseCase>()
+                ? getIt<ChangePasswordUseCase>()
+                : null),
         super(const AdminUserState());
 
   Future<void> loadUserData() async {
@@ -125,12 +130,13 @@ class AdminUserCubit extends Cubit<AdminUserState> {
     }
 
     try {
-      if (FirebaseBootstrap.isInitialized) {
-        final fbUser = FirebaseAuth.instance.currentUser;
-        if (fbUser != null) {
-          await fbUser.updatePassword(newPassword);
-          return true;
-        }
+      if (_changePasswordUseCase != null) {
+        await _changePasswordUseCase(
+          ChangePasswordParams(
+            oldPassword: oldPassword,
+            newPassword: newPassword,
+          ),
+        );
       }
       return true;
     } catch (e) {

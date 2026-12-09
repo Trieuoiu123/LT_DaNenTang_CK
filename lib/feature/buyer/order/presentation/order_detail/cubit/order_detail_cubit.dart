@@ -1,27 +1,43 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../../../core/config/app_config.dart';
-import '../../../../../../core/utils/app_logger.dart';
-import '../../../../../../core/services/order_service.dart';
-import '../../../../../../core/services/nguyen_lieu_service.dart';
-import '../../../../../../core/services/cart_api_service.dart';
 import '../../../../../../core/dependency/injection.dart';
+import '../../../../../../core/services/cart_api_service.dart';
+import '../../../../../../core/services/nguyen_lieu_service.dart';
+import '../../../../../../core/services/order_service.dart';
+import '../../../../../../core/utils/app_logger.dart';
 import '../../../../../../core/widgets/cart_badge_icon.dart';
+import '../../../domain/entities/order_entity.dart';
 import '../../../domain/usecases/order_usecases.dart';
 
 part 'order_detail_state.dart';
 
-/// Cubit quản lý logic cho OrderDetail
+/// Cubit quản lý logic cho OrderDetail (ưu tiên đi qua Domain UseCase).
 class OrderDetailCubit extends Cubit<OrderDetailState> {
-  final OrderService _orderService;
+  final OrderService? _orderService;
+  final GetOrderDetailUseCase? _getOrderDetailUseCase;
+  final CancelOrderUseCase? _cancelOrderUseCase;
   final ReorderUseCase? _reorderUseCase;
   final CartApiService? _cartApiService;
 
   OrderDetailCubit({
     OrderService? orderService,
+    GetOrderDetailUseCase? getOrderDetailUseCase,
+    CancelOrderUseCase? cancelOrderUseCase,
     ReorderUseCase? reorderUseCase,
     CartApiService? cartApiService,
-  })  : _orderService = orderService ?? getIt<OrderService>(),
+  })  : _orderService = orderService ??
+            (isDependencyRegistered<OrderService>()
+                ? getIt<OrderService>()
+                : null),
+        _getOrderDetailUseCase = getOrderDetailUseCase ??
+            (isDependencyRegistered<GetOrderDetailUseCase>()
+                ? getIt<GetOrderDetailUseCase>()
+                : null),
+        _cancelOrderUseCase = cancelOrderUseCase ??
+            (isDependencyRegistered<CancelOrderUseCase>()
+                ? getIt<CancelOrderUseCase>()
+                : null),
         _reorderUseCase = reorderUseCase ??
             (isDependencyRegistered<ReorderUseCase>()
                 ? getIt<ReorderUseCase>()
@@ -32,7 +48,7 @@ class OrderDetailCubit extends Cubit<OrderDetailState> {
                 : null),
         super(const OrderDetailInitial());
 
-  /// Tải chi tiết đơn hàng từ API
+  /// Tải chi tiết đơn hàng (ưu tiên UseCase -> OrderRepository có cache offline)
   Future<void> loadOrderDetail(String orderId) async {
     if (AppConfig.enableApiLogging) {
       AppLogger.info('Loading order detail for orderId: $orderId');
@@ -41,38 +57,54 @@ class OrderDetailCubit extends Cubit<OrderDetailState> {
     emit(const OrderDetailLoading());
 
     try {
-      final response = await _orderService.getOrderDetail(orderId);
-      var currentData = response.data;
+      OrderDetailData currentData;
+      if (_getOrderDetailUseCase != null) {
+        final entity = await _getOrderDetailUseCase(orderId);
+        currentData = _mapEntityToOrderDetailData(entity);
+      } else if (_orderService != null) {
+        final response = await _orderService.getOrderDetail(orderId);
+        currentData = response.data;
+      } else {
+        throw Exception('Order detail data source not available');
+      }
 
-      // Enrich images for items if missing
+      // Enrich images if missing and NguyenLieuService is registered
       try {
-        final nguyenLieuService = getDependency<NguyenLieuService>();
-        final enrichedItems = await Future.wait(currentData.items.map((item) async {
-          if (item.nguyenLieu != null && (item.nguyenLieu!.hinhAnh == null || item.nguyenLieu!.hinhAnh!.isEmpty)) {
-            try {
-              final detail = await nguyenLieuService.getNguyenLieuDetail(item.maNguyenLieu);
-              if (detail.data.hinhAnh != null && detail.data.hinhAnh!.isNotEmpty) {
-                return item.copyWith(
-                  nguyenLieu: item.nguyenLieu!.copyWith(hinhAnh: detail.data.hinhAnh),
+        if (isDependencyRegistered<NguyenLieuService>()) {
+          final nguyenLieuService = getDependency<NguyenLieuService>();
+          final enrichedItems = await Future.wait(currentData.items.map((item) async {
+            if (item.nguyenLieu != null &&
+                (item.nguyenLieu!.hinhAnh == null ||
+                    item.nguyenLieu!.hinhAnh!.isEmpty)) {
+              try {
+                final detail =
+                    await nguyenLieuService.getNguyenLieuDetail(item.maNguyenLieu);
+                if (detail.data.hinhAnh != null &&
+                    detail.data.hinhAnh!.isNotEmpty) {
+                  return item.copyWith(
+                    nguyenLieu:
+                        item.nguyenLieu!.copyWith(hinhAnh: detail.data.hinhAnh),
+                  );
+                }
+              } catch (e) {
+                AppLogger.warning(
+                  '⚠️ [ORDER DETAIL] Could not fetch image for ${item.maNguyenLieu}: $e',
                 );
               }
-            } catch (e) {
-              AppLogger.warning('⚠️ [ORDER DETAIL] Could not fetch image for ${item.maNguyenLieu}: $e');
             }
-          }
-          return item;
-        }));
-        
-        currentData = currentData.copyWith(items: enrichedItems);
+            return item;
+          }));
+
+          currentData = currentData.copyWith(items: enrichedItems);
+        }
       } catch (e) {
         AppLogger.error('❌ [ORDER DETAIL] Error enriching images: $e');
       }
 
-      // Check if cubit is still open before continuing
       if (isClosed) return;
 
       if (AppConfig.enableApiLogging) {
-        AppLogger.info('Order detail loaded successfully with enriched images');
+        AppLogger.info('Order detail loaded successfully');
       }
 
       emit(OrderDetailLoaded(orderDetail: currentData));
@@ -82,7 +114,7 @@ class OrderDetailCubit extends Cubit<OrderDetailState> {
       }
 
       if (!isClosed) {
-        emit(OrderDetailFailure(
+        emit(const OrderDetailFailure(
           errorMessage: 'Không thể tải chi tiết đơn hàng. Vui lòng thử lại.',
         ));
       }
@@ -98,21 +130,27 @@ class OrderDetailCubit extends Cubit<OrderDetailState> {
     emit(const OrderDetailProcessing());
 
     try {
-      final response = await _orderService.cancelOrder(orderId);
+      String message = 'Đã hủy đơn hàng thành công';
+      int restoredCount = 0;
+
+      if (_cancelOrderUseCase != null) {
+        await _cancelOrderUseCase(orderId);
+      } else if (_orderService != null) {
+        final response = await _orderService.cancelOrder(orderId);
+        message = response.message;
+        restoredCount = response.soMatHang;
+      } else {
+        throw Exception('Order cancel service not available');
+      }
 
       if (isClosed) return;
 
-      if (AppConfig.enableApiLogging) {
-        AppLogger.info('Order cancelled successfully: ${response.message}');
-      }
-
       emit(OrderDetailCancelled(
-        message: response.message,
+        message: message,
         orderId: orderId,
-        restoredItemsCount: response.soMatHang,
+        restoredItemsCount: restoredCount,
       ));
 
-      // Reload order detail to show updated status
       await loadOrderDetail(orderId);
     } catch (e) {
       if (AppConfig.enableApiLogging) {
@@ -138,7 +176,7 @@ class OrderDetailCubit extends Cubit<OrderDetailState> {
     try {
       if (_reorderUseCase != null) {
         await _reorderUseCase(orderId);
-      } else {
+      } else if (_orderService != null) {
         final detail = await _orderService.getOrderDetail(orderId);
         final cartApi = _cartApiService ?? getIt<CartApiService>();
         for (final item in detail.data.items) {
@@ -163,10 +201,34 @@ class OrderDetailCubit extends Cubit<OrderDetailState> {
       }
 
       if (!isClosed) {
-        emit(OrderDetailFailure(
+        emit(const OrderDetailFailure(
           errorMessage: 'Không thể đặt lại đơn hàng. Vui lòng thử lại.',
         ));
       }
     }
+  }
+
+  OrderDetailData _mapEntityToOrderDetailData(OrderDetailEntity entity) {
+    return OrderDetailData(
+      maDonHang: entity.orderId,
+      tongTien: entity.totalAmount,
+      tinhTrangDonHang: entity.status,
+      items: entity.items
+          .map((item) => OrderItemDetail(
+                maNguyenLieu: item.ingredientId,
+                maGianHang: item.stallId,
+                soLuong: item.quantity.round(),
+                giaCuoi: item.price,
+                thanhTien: item.price * item.quantity,
+                donViBan: item.unit,
+                nguyenLieu: IngredientInfo(
+                  maNguyenLieu: item.ingredientId,
+                  tenNguyenLieu: item.name,
+                  donVi: item.unit,
+                  hinhAnh: item.imageUrl,
+                ),
+              ))
+          .toList(),
+    );
   }
 }

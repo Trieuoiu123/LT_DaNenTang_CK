@@ -1,20 +1,31 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import '../../../../core/config/firebase_bootstrap.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/dependency/injection.dart';
+import '../cubit/chat_hub_cubit.dart';
+import '../cubit/chat_hub_state.dart';
 
-/// Màn hình nhắn tin realtime giữa Người mua và Người bán trên Firestore (`chat_rooms`).
-class ChatHubScreen extends StatefulWidget {
+/// Màn hình nhắn tin realtime giữa Người mua và Người bán thông qua Clean Architecture (`ChatHubCubit`).
+class ChatHubScreen extends StatelessWidget {
   const ChatHubScreen({super.key});
 
   @override
-  State<ChatHubScreen> createState() => _ChatHubScreenState();
+  Widget build(BuildContext context) {
+    return BlocProvider<ChatHubCubit>(
+      create: (_) => getIt<ChatHubCubit>()..initialize(),
+      child: const ChatHubView(),
+    );
+  }
 }
 
-class _ChatHubScreenState extends State<ChatHubScreen> {
+class ChatHubView extends StatefulWidget {
+  const ChatHubView({super.key});
+
+  @override
+  State<ChatHubView> createState() => _ChatHubViewState();
+}
+
+class _ChatHubViewState extends State<ChatHubView> {
   final TextEditingController _messageController = TextEditingController();
-  String? _selectedRoomId;
-  String? _selectedPeerName;
 
   @override
   void dispose() {
@@ -24,168 +35,125 @@ class _ChatHubScreenState extends State<ChatHubScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (!FirebaseBootstrap.isInitialized) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Tin nhắn với người bán')),
-        body: _ChatOfflineOrUnconfiguredView(
-          onBack: () => Navigator.of(context).maybePop(),
+    return BlocBuilder<ChatHubCubit, ChatHubState>(
+      builder: (context, state) {
+        if (!state.isBackendReady) {
+          return Scaffold(
+            appBar: AppBar(title: const Text('Tin nhắn với người bán')),
+            body: _ChatOfflineOrUnconfiguredView(
+              onBack: () => Navigator.of(context).maybePop(),
+            ),
+          );
+        }
+
+        final currentUid = state.currentUserId;
+        if (currentUid == null || currentUid.isEmpty) {
+          return Scaffold(
+            appBar: AppBar(title: const Text('Tin nhắn với người bán')),
+            body: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.lock_outline, size: 56, color: Colors.grey),
+                    const SizedBox(height: 12),
+                    const Text('Vui lòng đăng nhập để xem tin nhắn.'),
+                    const SizedBox(height: 16),
+                    ElevatedButton(
+                      onPressed: () => Navigator.of(context).maybePop(),
+                      child: const Text('Quay lại'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }
+
+        if (state.selectedRoomId != null) {
+          return _buildConversationScaffold(context, state, currentUid);
+        }
+
+        return Scaffold(
+          appBar: AppBar(title: const Text('Tin nhắn với người bán')),
+          body: _buildRoomsBody(context, state),
+        );
+      },
+    );
+  }
+
+  Widget _buildRoomsBody(BuildContext context, ChatHubState state) {
+    if (state.isLoadingRooms && state.rooms.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (state.errorMessage != null && state.rooms.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(state.errorMessage!, textAlign: TextAlign.center),
         ),
       );
     }
-
-    final currentUid = FirebaseAuth.instance.currentUser?.uid;
-    if (currentUid == null) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Tin nhắn với người bán')),
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(Icons.lock_outline, size: 56, color: Colors.grey),
-                const SizedBox(height: 12),
-                const Text('Vui lòng đăng nhập để xem tin nhắn.'),
-                const SizedBox(height: 16),
-                ElevatedButton(
-                  onPressed: () => Navigator.of(context).maybePop(),
-                  child: const Text('Quay lại'),
-                ),
-              ],
-            ),
+    if (state.rooms.isEmpty) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: Text(
+            'Chưa có cuộc trò chuyện nào. Hãy chọn một gian hàng để bắt đầu nhắn tin.',
+            textAlign: TextAlign.center,
           ),
         ),
       );
     }
 
-    if (_selectedRoomId != null) {
-      return _buildConversationScaffold(currentUid);
-    }
-
-    return Scaffold(
-      appBar: AppBar(title: const Text('Tin nhắn với người bán')),
-      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: FirebaseFirestore.instance
-            .collection('chat_rooms')
-            .where('participants', arrayContains: currentUid)
-            .orderBy('updatedAt', descending: true)
-            .snapshots(),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError) {
-            return Center(
-              child: Text('Không thể tải cuộc trò chuyện: ${snapshot.error}'),
-            );
-          }
-          final docs = snapshot.data?.docs ?? const [];
-          if (docs.isEmpty) {
-            return const Center(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text(
-                  'Chưa có cuộc trò chuyện nào. Hãy chọn một gian hàng để bắt đầu nhắn tin.',
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            );
-          }
-
-          return ListView.separated(
-            itemCount: docs.length,
-            separatorBuilder: (_, __) => const Divider(height: 1),
-            itemBuilder: (context, index) {
-              final doc = docs[index];
-              final data = doc.data();
-              final peerName =
-                  (data['peerName'] ?? data['stallName'] ?? 'Gian hàng')
-                      .toString();
-              final lastMsg = (data['lastMessage'] ?? '').toString();
-              return ListTile(
-                leading: const CircleAvatar(child: Icon(Icons.storefront)),
-                title: Text(peerName),
-                subtitle: Text(
-                  lastMsg.isEmpty ? 'Bắt đầu trò chuyện' : lastMsg,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () {
-                  setState(() {
-                    _selectedRoomId = doc.id;
-                    _selectedPeerName = peerName;
-                  });
-                },
-              );
-            },
-          );
-        },
-      ),
+    return ListView.separated(
+      itemCount: state.rooms.length,
+      separatorBuilder: (_, __) => const Divider(height: 1),
+      itemBuilder: (context, index) {
+        final room = state.rooms[index];
+        return ListTile(
+          leading: const CircleAvatar(child: Icon(Icons.storefront)),
+          title: Text(room.peerName),
+          subtitle: Text(
+            room.lastMessage.isEmpty ? 'Bắt đầu trò chuyện' : room.lastMessage,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => context.read<ChatHubCubit>().selectRoom(room),
+        );
+      },
     );
   }
 
-  Widget _buildConversationScaffold(String currentUid) {
-    final roomId = _selectedRoomId!;
+  Widget _buildConversationScaffold(
+    BuildContext context,
+    ChatHubState state,
+    String currentUid,
+  ) {
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () => setState(() => _selectedRoomId = null),
+          onPressed: () => context.read<ChatHubCubit>().exitRoom(),
         ),
-        title: Text(_selectedPeerName ?? 'Trò chuyện'),
+        title: Text(state.selectedPeerName ?? 'Trò chuyện'),
       ),
       body: Column(
         children: [
-          Expanded(
-            child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-              stream: FirebaseFirestore.instance
-                  .collection('chat_rooms')
-                  .doc(roomId)
-                  .collection('messages')
-                  .orderBy('createdAt', descending: false)
-                  .snapshots(),
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                final msgs = snapshot.data?.docs ?? const [];
-                if (msgs.isEmpty) {
-                  return const Center(child: Text('Hãy gửi tin nhắn đầu tiên!'));
-                }
-                return ListView.builder(
-                  padding: const EdgeInsets.all(12),
-                  itemCount: msgs.length,
-                  itemBuilder: (context, index) {
-                    final data = msgs[index].data();
-                    final isMe = data['senderId'] == currentUid;
-                    return Align(
-                      alignment:
-                          isMe ? Alignment.centerRight : Alignment.centerLeft,
-                      child: Container(
-                        margin: const EdgeInsets.symmetric(vertical: 4),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isMe
-                              ? const Color(0xFF00B40F)
-                              : Colors.grey.shade200,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          (data['text'] ?? '').toString(),
-                          style: TextStyle(
-                            color: isMe ? Colors.white : Colors.black87,
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                );
-              },
+          if (state.errorMessage != null)
+            MaterialBanner(
+              content: Text(state.errorMessage!),
+              actions: [
+                TextButton(
+                  onPressed: () => context.read<ChatHubCubit>().initialize(),
+                  child: const Text('Thử lại'),
+                ),
+              ],
             ),
+          Expanded(
+            child: _buildMessagesList(state, currentUid),
           ),
           SafeArea(
             top: false,
@@ -208,7 +176,11 @@ class _ChatHubScreenState extends State<ChatHubScreen> {
                   ),
                   const SizedBox(width: 8),
                   IconButton.filled(
-                    onPressed: () => _sendChatMessage(roomId, currentUid),
+                    onPressed: () {
+                      final text = _messageController.text;
+                      _messageController.clear();
+                      context.read<ChatHubCubit>().sendMessage(text);
+                    },
                     icon: const Icon(Icons.send),
                   ),
                 ],
@@ -220,21 +192,57 @@ class _ChatHubScreenState extends State<ChatHubScreen> {
     );
   }
 
-  Future<void> _sendChatMessage(String roomId, String currentUid) async {
-    final text = _messageController.text.trim();
-    if (text.isEmpty) return;
-    _messageController.clear();
-
-    final roomRef = FirebaseFirestore.instance.collection('chat_rooms').doc(roomId);
-    await roomRef.collection('messages').add({
-      'senderId': currentUid,
-      'text': text,
-      'createdAt': FieldValue.serverTimestamp(),
-    });
-    await roomRef.set({
-      'lastMessage': text,
-      'updatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+  Widget _buildMessagesList(ChatHubState state, String currentUid) {
+    if (state.isLoadingMessages && state.messages.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (state.messages.isEmpty) {
+      return const Center(child: Text('Hãy gửi tin nhắn đầu tiên!'));
+    }
+    return ListView.builder(
+      padding: const EdgeInsets.all(12),
+      itemCount: state.messages.length,
+      itemBuilder: (context, index) {
+        final msg = state.messages[index];
+        final isMe = msg.senderId == currentUid;
+        return Align(
+          alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
+          child: Container(
+            margin: const EdgeInsets.symmetric(vertical: 4),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 8,
+            ),
+            decoration: BoxDecoration(
+              color: isMe ? const Color(0xFF00B40F) : Colors.grey.shade200,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  msg.text,
+                  style: TextStyle(
+                    color: isMe ? Colors.white : Colors.black87,
+                  ),
+                ),
+                if (msg.isPendingSync) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    'Đang chờ đồng bộ',
+                    style: TextStyle(
+                      fontSize: 10,
+                      color: isMe ? Colors.white70 : Colors.grey[600],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 }
 

@@ -39,6 +39,7 @@ import '../../feature/admin/user/presentation/cubit/admin_user_cubit.dart';
 import '../../feature/auth/data/datasources/firebase_auth_datasource.dart';
 import '../../feature/auth/data/repositories/auth_repository_impl.dart';
 import '../../feature/auth/domain/repositories/auth_repository.dart';
+import '../../feature/auth/domain/usecases/change_password_usecase.dart';
 import '../../feature/auth/domain/usecases/check_auth_session_usecase.dart';
 import '../../feature/auth/domain/usecases/get_current_user_usecase.dart';
 import '../../feature/auth/domain/usecases/login_usecase.dart';
@@ -63,8 +64,14 @@ import '../../feature/buyer/ingredient/domain/repositories/ingredient_repository
 import '../../feature/buyer/ingredient/domain/usecases/get_categories_usecase.dart';
 import '../../feature/buyer/ingredient/domain/usecases/get_ingredient_detail_usecase.dart';
 import '../../feature/buyer/ingredient/domain/usecases/get_ingredients_usecase.dart';
+import '../../feature/buyer/ingredient/presentation/category_ingredient/cubit/category_ingredient_cubit.dart';
 import '../../feature/buyer/ingredient/presentation/ingredient/cubit/ingredient_cubit.dart';
 import '../../feature/buyer/ingredient/presentation/ingredient_detail/cubit/ingredient_detail_cubit.dart';
+import '../../feature/chat/data/datasources/firebase_chat_datasource.dart';
+import '../../feature/chat/data/repositories/chat_repository_impl.dart';
+import '../../feature/chat/domain/repositories/chat_repository.dart';
+import '../../feature/chat/domain/usecases/chat_usecases.dart';
+import '../../feature/chat/presentation/cubit/chat_hub_cubit.dart';
 import '../../feature/buyer/order/data/datasources/firebase_order_datasource.dart';
 import '../../feature/buyer/order/data/repositories/order_repository_impl.dart';
 import '../../feature/buyer/order/domain/repositories/order_repository.dart';
@@ -263,6 +270,18 @@ Future<void> initDependencies() async {
     ),
   );
 
+  getIt.registerLazySingleton<ChatRepository>(
+    () => ChatRepositoryImpl(
+      firebaseDataSource: FirebaseBootstrap.isInitialized
+          ? FirebaseChatDataSource()
+          : null,
+      localDb: localDatabaseService,
+      connectivityService: connectivityService,
+      authService: authService,
+      syncManager: syncManager,
+    ),
+  );
+
   // Đăng ký SyncManager handlers để đồng bộ hàng đợi Offline -> Online với ConflictResolver
   syncManager.registerHandler('cart', (item, resolver) async {
     final model = CartItemModel.fromJson(item.payload);
@@ -345,6 +364,7 @@ Future<void> initDependencies() async {
   getIt.registerLazySingleton(() => LogoutUseCase(getIt<AuthRepository>()));
   getIt.registerLazySingleton(() => GetCurrentUserUseCase(getIt<AuthRepository>()));
   getIt.registerLazySingleton(() => CheckAuthSessionUseCase(getIt<AuthRepository>()));
+  getIt.registerLazySingleton(() => ChangePasswordUseCase(getIt<AuthRepository>()));
 
   getIt.registerLazySingleton(() => GetCategoriesUseCase(getIt<IngredientRepository>()));
   getIt.registerLazySingleton(() => GetIngredientsUseCase(getIt<IngredientRepository>()));
@@ -365,6 +385,12 @@ Future<void> initDependencies() async {
   getIt.registerLazySingleton(() => SubmitReviewUseCase(getIt<ReviewRepository>()));
 
   getIt.registerLazySingleton(() => SendAiMessageUseCase(getIt<AiChatRepository>()));
+
+  getIt.registerLazySingleton(() => GetChatBackendStatusUseCase(getIt<ChatRepository>()));
+  getIt.registerLazySingleton(() => GetChatCurrentUserIdUseCase(getIt<ChatRepository>()));
+  getIt.registerLazySingleton(() => WatchChatRoomsUseCase(getIt<ChatRepository>()));
+  getIt.registerLazySingleton(() => WatchChatMessagesUseCase(getIt<ChatRepository>()));
+  getIt.registerLazySingleton(() => SendChatMessageUseCase(getIt<ChatRepository>()));
 
   // ==================== BLoCs / Cubits (Factories) ====================
   getIt.registerFactory<LoginCubit>(
@@ -427,6 +453,8 @@ Future<void> initDependencies() async {
   getIt.registerFactory<OrderDetailCubit>(
     () => OrderDetailCubit(
       orderService: getIt<OrderService>(),
+      getOrderDetailUseCase: getIt<GetOrderDetailUseCase>(),
+      cancelOrderUseCase: getIt<CancelOrderUseCase>(),
       reorderUseCase: getIt<ReorderUseCase>(),
       cartApiService: getIt<CartApiService>(),
     ),
@@ -449,6 +477,21 @@ Future<void> initDependencies() async {
   getIt.registerFactory<SearchCubit>(() => SearchCubit());
   getIt.registerFactory<ProductCubit>(() => ProductCubit());
   getIt.registerFactory<IngredientCubit>(() => IngredientCubit());
+  getIt.registerFactory<CategoryIngredientCubit>(
+    () => CategoryIngredientCubit(
+      getIngredientsUseCase: getIt<GetIngredientsUseCase>(),
+      nguyenLieuService: getIt<NguyenLieuService>(),
+    ),
+  );
+  getIt.registerFactory<ChatHubCubit>(
+    () => ChatHubCubit(
+      getBackendStatusUseCase: getIt<GetChatBackendStatusUseCase>(),
+      getCurrentUserIdUseCase: getIt<GetChatCurrentUserIdUseCase>(),
+      watchRoomsUseCase: getIt<WatchChatRoomsUseCase>(),
+      watchMessagesUseCase: getIt<WatchChatMessagesUseCase>(),
+      sendMessageUseCase: getIt<SendChatMessageUseCase>(),
+    ),
+  );
   getIt.registerFactory<AllShopsCubit>(() => AllShopsCubit());
   getIt.registerFactory<UserCubit>(
     () => UserCubit(
@@ -482,6 +525,7 @@ Future<void> initDependencies() async {
       authService: authService,
       profileService: getIt<UserProfileService>(),
       marketManagerService: getIt<MarketManagerService>(),
+      changePasswordUseCase: getIt<ChangePasswordUseCase>(),
     ),
   );
   getIt.registerFactory<UpdateStallCubit>(
