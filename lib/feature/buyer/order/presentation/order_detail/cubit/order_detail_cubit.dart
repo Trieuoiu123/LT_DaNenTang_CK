@@ -213,6 +213,11 @@ class OrderDetailCubit extends Cubit<OrderDetailState> {
       maDonHang: entity.orderId,
       tongTien: entity.totalAmount,
       tinhTrangDonHang: entity.status,
+      thoiGianGiaoHang: entity.createdAt,
+      timeline: entity.timeline,
+      shipperName: entity.shipperName,
+      shipperPhone: entity.shipperPhone,
+      codCollected: entity.codCollected,
       items: entity.items
           .map((item) => OrderItemDetail(
                 maNguyenLieu: item.ingredientId,

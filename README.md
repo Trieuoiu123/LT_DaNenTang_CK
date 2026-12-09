@@ -1,6 +1,6 @@
 # DNGO — Ứng dụng Đi Chợ Online Đa Nền Tảng (Flutter + Firebase + On-Device AI)
 
-**DNGO** là ứng dụng đi chợ trực tuyến đa nền tảng (Android / iOS / Web / Windows) kết nối **Người mua**, **Tiểu thương / Gian hàng** và **Ban quản lý chợ truyền thống**, tích hợp **Trợ lý AI nấu ăn (Gemini 2.5 Flash)**, **Nhận diện nguyên liệu & Quét danh sách đi chợ On-Device AI (Google ML Kit)** và cơ chế **Offline-First Sync**.
+**DNGO** là ứng dụng đi chợ trực tuyến đa nền tảng (Android / iOS / Web / Windows) kết nối **Người mua**, **Tiểu thương / Gian hàng**, **Shipper giao hàng** và **Ban quản lý chợ truyền thống**, tích hợp **Trợ lý AI nấu ăn (Gemini 2.5 Flash)**, **Nhận diện nguyên liệu & Quét danh sách đi chợ On-Device AI (Google ML Kit)** và cơ chế **Offline-First Sync**.
 
 ---
 
@@ -22,27 +22,31 @@
   1. **On-Device AI (Google ML Kit):** Nhận diện nguyên liệu qua ảnh (`google_mlkit_image_labeling`) và bóc tách danh sách đi chợ viết tay/ảnh chụp hóa đơn (`google_mlkit_text_recognition`) hoàn toàn offline ngay trên thiết bị, không cần API key.
   2. **Trợ lý AI Nấu ăn:** Tư vấn thực đơn và gợi ý combo nguyên liệu bán trực tiếp tại các gian hàng trong chợ.
 
-### 1.2 Phân quyền nghiệp vụ (3 vai trò)
+### 1.2 Phân quyền nghiệp vụ (4 vai trò)
 1. **Người mua (`nguoi_mua`):**
    - Đăng nhập / Đăng ký (Firebase Auth), tự động điều hướng theo vai trò.
    - Chọn khu vực / chợ, tìm kiếm & lọc nguyên liệu theo danh mục hoặc sạp hàng.
    - Sử dụng Trợ lý AI nấu ăn và Quét AI On-Device để tự động tìm nguyên liệu khớp & thêm vào giỏ.
-   - Quản lý giỏ hàng (kể cả khi ngoại tuyến), đặt hàng, thanh toán COD / VNPay, theo dõi & hủy đơn hàng, đánh giá gian hàng, chat realtime với tiểu thương.
+   - Quản lý giỏ hàng (kể cả khi ngoại tuyến), đặt hàng, thanh toán COD / VNPay, theo dõi hành trình đơn hàng (`OrderTimelineWidget`) & hủy đơn hàng, đánh giá gian hàng, chat realtime với tiểu thương.
 2. **Người bán (`nguoi_ban`):**
    - Xem Dashboard KPI doanh thu, đơn hàng mới, cảnh báo nguyên liệu sắp hết hàng (`< 10`).
    - Thêm / sửa / cập nhật tồn kho nguyên liệu tại gian hàng của mình.
-   - Xác nhận / cập nhật trạng thái đơn hàng và theo dõi thống kê doanh thu.
-3. **Quản lý chợ (`quan_ly_cho`):**
-   - Giám sát tổng quan số sạp hàng, người bán và trạng thái chợ.
-   - Quản lý sơ đồ mặt bằng chợ tương tác (`flutter_map`), cấp phát / chỉnh sửa vị trí sạp.
-   - Quản lý danh sách tiểu thương & thông tin hồ sơ.
+   - Xác nhận / cập nhật trạng thái đơn hàng, xem hành trình đơn hàng và theo dõi thống kê doanh thu.
+3. **Shipper (`shipper`):**
+   - Lọc đơn chờ nhận theo chợ (`Chợ Bến Thành`, `Chợ Hàn`, `Chợ Bắc Mỹ An`).
+   - Nhận đơn, tick checklist lấy hàng theo từng sạp, mở chỉ đường Google Maps, cập nhật đang giao / hoàn tất giao hàng kèm xác nhận thu COD hoặc báo cáo sự cố.
+   - Theo dõi ví thu nhập phí ship, tiền COD đang giữ và gửi đối soát COD (`cod_settlements`).
+4. **Quản lý chợ (`quan_ly_cho`):**
+   - Giám sát tổng quan số sạp hàng, người bán, đơn hàng trong ngày và trạng thái chợ.
+   - Quản lý sơ đồ mặt bằng chợ tương tác (`flutter_map`), cấp phát / chỉnh sửa vị trí sạp và danh sách tiểu thương.
+   - **Thu thuế gian hàng hàng tháng**, lưu lịch sử hóa đơn (`tax_receipts`), **xuất báo cáo CSV (UTF-8 BOM)** và ghi nhận **Sổ chợ thu chi** (`market_ledger`).
 
 ---
 
 ## 2. Kiến trúc hệ thống & Cơ sở dữ liệu (Report 2 - M2)
 
 ### 2.1 Clean Architecture & Dependency Injection (`get_it`)
-Mỗi module tính năng (`auth`, `buyer/cart`, `buyer/ingredient`, `buyer/order`, `buyer/review`, `buyer/home`, `buyer/ai_scanner`, `chat`) được tổ chức tách biệt thành 3 tầng:
+Mỗi module tính năng (`auth`, `buyer/cart`, `buyer/ingredient`, `buyer/order`, `buyer/review`, `buyer/home`, `buyer/ai_scanner`, `chat`, `shipper`, `admin/tax_ledger`) được tổ chức tách biệt thành 3 tầng:
 - **`domain/`**: Thuần Dart (`entities`, `repositories` interface, `usecases`), **không** phụ thuộc `flutter`, `cloud_firestore`, `firebase_auth`, `sqflite` hay `dio`.
 - **`data/`**: `datasources` (Firebase / ML Kit / Local SQLite / REST fallback), `models` (DTO chuyển đổi Firestore/JSON), và `repositories` implementation.
 - **`presentation/`**: `screen` / `widgets` và `cubit` (`flutter_bloc`), chỉ tương tác thông qua Domain UseCases và Entities.
@@ -50,8 +54,8 @@ Mỗi module tính năng (`auth`, `buyer/cart`, `buyer/ingredient`, `buyer/order
 
 ### 2.2 Firebase Authentication & Cloud Firestore
 - **Project ID:** `dngo-market-app` (`lib/firebase_options.dart`, `android/app/google-services.json`).
-- **Firestore Collections:** `users`, `markets`, `stalls`, `categories`, `ingredients` (35+ nguyên liệu thực tế), `dishes`, `carts/{uid}/items`, `orders`, `reviews`, `chat_sessions/{id}/messages`, `chat_rooms/{roomId}/messages`.
-- **Bảo mật (`firestore.rules`):** Áp dụng RBAC chặt chẽ theo `users/{uid}.role` (`isOwner`, `isSeller`, `isAdmin`) và deploy Firestore Composite Indexes (`firestore.indexes.json`).
+- **Firestore Collections:** `users`, `markets` (3 chợ), `stalls` (6 gian hàng), `categories` (5 danh mục), `ingredients` (65 nguyên liệu thực tế), `dishes` (20 công thức món ăn), `carts/{uid}/items`, `orders` (kèm `timeline` & `codAmount`), `reviews`, `cod_settlements`, `tax_receipts`, `market_ledger`, `chat_sessions/{id}/messages`, `chat_rooms/{roomId}/messages`.
+- **Bảo mật (`firestore.rules`):** Áp dụng RBAC chặt chẽ theo `users/{uid}.role` (`isOwner`, `isSeller`, `isShipper`, `isAdmin`) và deploy Firestore Composite Indexes (`firestore.indexes.json`).
 
 ---
 

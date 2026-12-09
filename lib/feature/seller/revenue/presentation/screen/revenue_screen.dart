@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import '../../../../../core/widgets/buyer_loading.dart';
+import '../../../../../core/widgets/dngo_image.dart';
 import '../cubit/revenue_cubit.dart';
 import '../cubit/revenue_state.dart';
 
@@ -469,19 +470,17 @@ class SellerRevenueView extends StatelessWidget {
       ),
       child: Row(
         children: [
-          ClipRRect(
+          DngoImage(
+            imagePath: product.imageUrl,
+            width: 60,
+            height: 60,
+            fit: BoxFit.cover,
             borderRadius: BorderRadius.circular(12),
-            child: Image.network(
-              product.imageUrl,
+            fallbackWidget: Container(
               width: 60,
               height: 60,
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) => Container(
-                width: 60,
-                height: 60,
-                color: const Color(0xFFF3F4F6),
-                child: const Icon(Icons.image_outlined, color: Color(0xFF9CA3AF)),
-              ),
+              color: const Color(0xFFF3F4F6),
+              child: const Icon(Icons.image_outlined, color: Color(0xFF9CA3AF)),
             ),
           ),
           const SizedBox(width: 16),

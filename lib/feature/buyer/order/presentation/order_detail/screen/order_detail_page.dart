@@ -1,4 +1,7 @@
 import 'package:dngo/core/widgets/buyer_loading.dart';
+import 'package:dngo/core/widgets/dngo_image.dart';
+import 'package:dngo/core/widgets/order_timeline_widget.dart';
+import 'package:dngo/feature/buyer/order/domain/entities/order_entity.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -509,6 +512,20 @@ class _OrderDetailViewState extends State<OrderDetailView> {
           _buildDeliveryInfoSection(orderDetail),
           
           const SizedBox(height: 16),
+
+          // Order activity timeline section
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: OrderTimelineWidget(
+              events: OrderTimelineBuilder.normalize(
+                orderDetail.timeline,
+                currentStatus: orderDetail.tinhTrangDonHang,
+                createdAt: orderDetail.thoiGianGiaoHang,
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 16),
           
           // Payment info section
           _buildPaymentInfoSection(orderDetail),
@@ -628,6 +645,16 @@ class _OrderDetailViewState extends State<OrderDetailView> {
           if (orderDetail.thoiGianGiaoHang != null) ...[
             const SizedBox(height: 8),
             _buildInfoRow('Thời gian', _formatDateTime(orderDetail.thoiGianGiaoHang!)),
+          ],
+          if (orderDetail.shipperName != null &&
+              orderDetail.shipperName!.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            _buildInfoRow('Shipper', orderDetail.shipperName!),
+          ],
+          if (orderDetail.shipperPhone != null &&
+              orderDetail.shipperPhone!.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            _buildInfoRow('SĐT Shipper', orderDetail.shipperPhone!),
           ],
         ],
       ),
@@ -920,29 +947,18 @@ class _OrderDetailViewState extends State<OrderDetailView> {
           child: Row(
             children: [
               // Product/Shop image
-              ClipRRect(
+              DngoImage(
+                imagePath: item.nguyenLieu?.hinhAnh ?? item.gianHang?.hinhAnh,
+                width: 56,
+                height: 56,
+                fit: BoxFit.cover,
                 borderRadius: BorderRadius.circular(8),
-                child: (item.nguyenLieu?.hinhAnh != null || item.gianHang?.hinhAnh != null)
-                    ? Image.network(
-                        item.nguyenLieu?.hinhAnh ?? item.gianHang!.hinhAnh!,
-                        width: 56,
-                        height: 56,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) {
-                          return Container(
-                            width: 56,
-                            height: 56,
-                            color: Colors.grey[200],
-                            child: const Icon(Icons.image, color: Colors.grey),
-                          );
-                        },
-                      )
-                    : Container(
-                        width: 56,
-                        height: 56,
-                        color: Colors.grey[200],
-                        child: const Icon(Icons.image, color: Colors.grey),
-                      ),
+                fallbackWidget: Container(
+                  width: 56,
+                  height: 56,
+                  color: Colors.grey[200],
+                  child: const Icon(Icons.image, color: Colors.grey),
+                ),
               ),
               
               const SizedBox(width: 12),

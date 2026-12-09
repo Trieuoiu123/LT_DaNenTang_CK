@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../../../../core/config/app_config.dart';
+import '../../../../../core/utils/catalog_image_resolver.dart';
 import '../../../../../core/widgets/product_list_item.dart';
 import '../../../../../core/widgets/buyer_loading.dart';
 import '../../../../../core/config/route_name.dart';
@@ -264,16 +264,16 @@ class _ProductViewState extends State<ProductView> {
     return BlocBuilder<ProductCubit, ProductState>(
       builder: (context, state) {
         if (state is ProductLoaded && state.categories.isNotEmpty) {
-          return Container(
-            height: 35,
-            margin: const EdgeInsets.only(left: 25),
+          return SizedBox(
+            height: 40,
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
               itemCount: state.categories.length,
               itemBuilder: (context, index) {
                 final category = state.categories[index];
                 final isSelected = state.selectedCategory == category.maDanhMucMonAn;
-                
+
                 return GestureDetector(
                   onTap: () {
                     AppRouter.navigateTo(
@@ -286,21 +286,30 @@ class _ProductViewState extends State<ProductView> {
                     );
                   },
                   child: Container(
-                    margin: const EdgeInsets.only(right: 16),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    margin: const EdgeInsets.only(right: 10),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     decoration: BoxDecoration(
-                      border: isSelected ? Border.all(color: const Color(0xFF008EDB)) : null,
-                      borderRadius: BorderRadius.circular(4),
+                      color: isSelected
+                          ? const Color(0xFF00B40F)
+                          : const Color(0xFFF3F4F6),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: isSelected
+                            ? const Color(0xFF00B40F)
+                            : const Color(0xFFE5E7EB),
+                      ),
                     ),
-                    child: Text(
-                      category.tenDanhMucMonAn,
-                      style: TextStyle(
-                        fontFamily: 'Roboto',
-                        fontSize: 12,
-                        fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                        letterSpacing: 0.5,
-                        color: isSelected ? const Color(0xFF008EDB) : const Color(0xFF000000),
-                        height: 1.33,
+                    child: Center(
+                      child: Text(
+                        category.soMonAn > 0
+                            ? '${category.tenDanhMucMonAn} (${category.soMonAn})'
+                            : category.tenDanhMucMonAn,
+                        style: TextStyle(
+                          fontFamily: 'Roboto',
+                          fontSize: 13,
+                          fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                          color: isSelected ? Colors.white : const Color(0xFF1F2937),
+                        ),
                       ),
                     ),
                   ),
@@ -309,9 +318,8 @@ class _ProductViewState extends State<ProductView> {
             ),
           );
         }
-        
-        // Không hiển thị gì nếu chưa có categories (đã có loading chung)
-        return const SizedBox(height: 35);
+
+        return const SizedBox(height: 40);
       },
     );
   }
@@ -319,11 +327,11 @@ class _ProductViewState extends State<ProductView> {
   /// Category title "Danh mục"
   Widget _buildCategoryTitle() {
     return const Padding(
-      padding: EdgeInsets.only(left: 28),
+      padding: EdgeInsets.only(left: 20),
       child: Align(
         alignment: Alignment.centerLeft,
         child: Text(
-          'Danh mục ',
+          'Danh mục nấu ăn',
           style: TextStyle(
             fontFamily: 'Roboto',
             fontSize: 17,
@@ -386,9 +394,10 @@ class _ProductViewState extends State<ProductView> {
 
                   return ProductListItem(
                     productName: monAn.tenMonAn,
-                    imagePath: imageUrl.isNotEmpty
-                        ? (imageUrl.startsWith('http') ? imageUrl : '${AppConfig.imageBaseUrl}${imageUrl.startsWith('/') ? '' : '/'}$imageUrl')
-                        : 'assets/img/mon_an_icon.png',
+                    imagePath: CatalogImageResolver.resolveImagePath(
+                      imageUrl,
+                      isDish: true,
+                    ),
                     servings: monAnWithImage.servings,
                     difficulty: monAnWithImage.difficulty,
                     cookTime: monAnWithImage.cookTime,

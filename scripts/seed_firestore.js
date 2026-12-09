@@ -1,16 +1,24 @@
 /**
- * Script nạp dữ liệu mẫu (markets, stalls, categories, ingredients, dishes, reviews)
- * và 3 tài khoản demo (nguoi_mua, nguoi_ban, quan_ly_cho) lên Firebase Auth + Firestore.
+ * Script nạp dữ liệu mẫu (markets, stalls, categories, dish_categories, ingredients, dishes, reviews, orders, tax_receipts, market_ledger)
+ * và 4 tài khoản demo (nguoi_mua, nguoi_ban, quan_ly_cho, shipper) lên Firebase Auth + Firestore.
  *
  * Cách dùng:
- *   1. Kiểm tra schema không cần kết nối mạng: node scripts/seed_firestore.js --dry-run
- *   2. Seed lên Firestore Emulator:           FIRESTORE_EMULATOR_HOST=localhost:8080 node scripts/seed_firestore.js
- *   3. Seed lên Firebase Project thật:        Đặt file serviceAccountKey.json ở thư mục gốc rồi chạy:
- *                                             node scripts/seed_firestore.js
+ *   1. Kiểm tra schema & tính duy nhất của ảnh: node scripts/seed_firestore.js --dry-run
+ *   2. Seed lên Firestore Emulator:              FIRESTORE_EMULATOR_HOST=localhost:8080 node scripts/seed_firestore.js
+ *   3. Seed lên Firebase Project thật:           Đặt file serviceAccountKey.json ở thư mục gốc rồi chạy:
+ *                                                node scripts/seed_firestore.js
  */
 const fs = require('fs');
 const path = require('path');
 const admin = require('../functions/node_modules/firebase-admin');
+const {
+  stalls,
+  categories,
+  dishCategories,
+  ingredients,
+  dishes,
+  validateUniqueCatalogImages,
+} = require('./catalog_data');
 
 const isDryRun = process.argv.includes('--dry-run');
 const projectId = 'dngo-market-app';
@@ -50,6 +58,18 @@ const demoUsers = [
     address: 'Văn phòng BQL Chợ Bến Thành, Quận 1, TP.HCM',
     gender: 'M',
   },
+  {
+    uid: 'SHIPPER_001',
+    username: 'shipper',
+    email: 'shipper@dngo.local',
+    password: process.env.DNGO_DEMO_PASSWORD || 'Dngo@123456',
+    fullName: 'Phạm Vĩnh Tường',
+    role: 'shipper',
+    phone: '0907654321',
+    address: 'Khu điều phối giao hàng Chợ Bến Thành, Quận 1, TP.HCM',
+    gender: 'M',
+    marketId: 'C01',
+  },
 ];
 
 const markets = [
@@ -59,199 +79,23 @@ const markets = [
     ten_cho: 'Chợ Bến Thành',
     dia_chi: 'Phường Bến Thành, Quận 1, TP.HCM',
     mo_ta: 'Chợ truyền thống trung tâm Quận 1 với đầy đủ mặt hàng tươi sống.',
-    so_gian_hang: 3,
-  },
-];
-
-const stalls = [
-  {
-    id: 'GH01',
-    ma_gian_hang: 'GH01',
-    ten_gian_hang: 'Sạp Thịt Cô Ba',
-    vi_tri: 'Khu A - Số 12',
-    so_dien_thoai: '0901234567',
-    dia_chi: 'Kiot A12 - Chợ Bến Thành',
-    danh_gia: 4.9,
-    rating: 4.9,
-    tinh_trang: 'dang_mo_cua',
-    so_san_pham: 14,
-    so_danh_gia: 128,
-    ma_cho: 'C01',
-    ownerId: 'SELLER_001',
-    hinh_anh: 'https://images.unsplash.com/photo-1544025162-d76694265947?w=400',
+    so_gian_hang: 4,
   },
   {
-    id: 'GH02',
-    ma_gian_hang: 'GH02',
-    ten_gian_hang: 'Vựa Rau Sạch Chú Bảy',
-    vi_tri: 'Khu B - Số 05',
-    so_dien_thoai: '0902345678',
-    dia_chi: 'Kiot B05 - Chợ Bến Thành',
-    danh_gia: 4.8,
-    rating: 4.8,
-    tinh_trang: 'dang_mo_cua',
-    so_san_pham: 15,
-    so_danh_gia: 203,
-    ma_cho: 'C01',
-    ownerId: 'SELLER_001',
-    hinh_anh: 'https://images.unsplash.com/photo-1488459716781-31db52582fe9?w=400',
-  },
-  {
-    id: 'GH03',
-    ma_gian_hang: 'GH03',
-    ten_gian_hang: 'Hải Sản Tươi Sống Đại Dương',
-    vi_tri: 'Khu C - Số 01',
-    so_dien_thoai: '0903456789',
-    dia_chi: 'Kiot C01 - Chợ Bến Thành',
-    danh_gia: 5.0,
-    rating: 5.0,
-    tinh_trang: 'dang_mo_cua',
-    so_san_pham: 6,
-    so_danh_gia: 89,
-    ma_cho: 'C01',
-    ownerId: 'SELLER_001',
-    hinh_anh: 'https://images.unsplash.com/photo-1534422298391-e4f8c172dddb?w=400',
-  },
-];
-
-const categories = [
-  {
-    id: 'CAT01',
-    ma_nhom_nguyen_lieu: 'CAT01',
-    ten_nhom_nguyen_lieu: 'Thịt & Trứng tươi',
-    hinh_anh: 'https://www.themealdb.com/images/ingredients/Beef.png',
-    so_nguyen_lieu: 6,
-  },
-  {
-    id: 'CAT02',
-    ma_nhom_nguyen_lieu: 'CAT02',
-    ten_nhom_nguyen_lieu: 'Rau củ quả',
-    hinh_anh: 'https://www.themealdb.com/images/ingredients/Spinach.png',
-    so_nguyen_lieu: 10,
-  },
-  {
-    id: 'CAT03',
-    ma_nhom_nguyen_lieu: 'CAT03',
-    ten_nhom_nguyen_lieu: 'Hải sản tươi sống',
-    hinh_anh: 'https://www.themealdb.com/images/ingredients/Prawns.png',
-    so_nguyen_lieu: 6,
-  },
-  {
-    id: 'CAT04',
-    ma_nhom_nguyen_lieu: 'CAT04',
-    ten_nhom_nguyen_lieu: 'Trái cây tươi',
-    hinh_anh: 'https://www.themealdb.com/images/ingredients/Mango.png',
-    so_nguyen_lieu: 5,
-  },
-  {
-    id: 'CAT05',
-    ma_nhom_nguyen_lieu: 'CAT05',
-    ten_nhom_nguyen_lieu: 'Gia vị & Đồ khô',
-    hinh_anh: 'https://www.themealdb.com/images/ingredients/Fish%20Sauce.png',
-    so_nguyen_lieu: 8,
-  },
-];
-
-const stallLookup = Object.fromEntries(stalls.map((s) => [s.ma_gian_hang, s]));
-
-const ingredientSpecs = [
-  // CAT01 - Thịt & Trứng tươi (GH01)
-  { id: 'NL01', ten: 'Thịt ba chỉ bò Úc', donVi: 'Kg', stallId: 'GH01', catId: 'CAT01', catName: 'Thịt & Trứng tươi', giaGoc: 220000, giaCuoi: 220000, stock: 50, img: 'https://www.themealdb.com/images/ingredients/Beef.png' },
-  { id: 'NL02', ten: 'Thịt heo ba rọi rút sườn', donVi: 'Kg', stallId: 'GH01', catId: 'CAT01', catName: 'Thịt & Trứng tươi', giaGoc: 140000, giaCuoi: 133000, stock: 30, img: 'https://www.themealdb.com/images/ingredients/Pork.png' },
-  { id: 'NL09', ten: 'Ức gà phi lê tươi', donVi: 'Kg', stallId: 'GH01', catId: 'CAT01', catName: 'Thịt & Trứng tươi', giaGoc: 85000, giaCuoi: 85000, stock: 40, img: 'https://www.themealdb.com/images/ingredients/Chicken%20Breast.png' },
-  { id: 'NL10', ten: 'Đùi gà góc tư tươi', donVi: 'Kg', stallId: 'GH01', catId: 'CAT01', catName: 'Thịt & Trứng tươi', giaGoc: 75000, giaCuoi: 75000, stock: 35, img: 'https://www.themealdb.com/images/ingredients/Chicken%20Legs.png' },
-  { id: 'NL11', ten: 'Trứng gà ta sạch vỉ 10 quả', donVi: 'Vỉ', stallId: 'GH01', catId: 'CAT01', catName: 'Thịt & Trứng tươi', giaGoc: 38000, giaCuoi: 38000, stock: 80, img: 'https://www.themealdb.com/images/ingredients/Eggs.png' },
-  { id: 'NL12', ten: 'Thịt vịt xiêm làm sẵn', donVi: 'Kg', stallId: 'GH01', catId: 'CAT01', catName: 'Thịt & Trứng tươi', giaGoc: 115000, giaCuoi: 115000, stock: 20, img: 'https://www.themealdb.com/images/ingredients/Duck.png' },
-
-  // CAT02 - Rau củ quả (GH02)
-  { id: 'NL03', ten: 'Rau xanh sạch theo mùa', donVi: 'Bó', stallId: 'GH02', catId: 'CAT02', catName: 'Rau củ quả', giaGoc: 18000, giaCuoi: 18000, stock: 100, img: 'https://www.themealdb.com/images/ingredients/Spinach.png' },
-  { id: 'NL04', ten: 'Cà chua bi Đà Lạt', donVi: 'Kg', stallId: 'GH02', catId: 'CAT02', catName: 'Rau củ quả', giaGoc: 35000, giaCuoi: 35000, stock: 60, img: 'https://www.themealdb.com/images/ingredients/Tomatoes.png' },
-  { id: 'NL13', ten: 'Cà rốt Đà Lạt tươi', donVi: 'Kg', stallId: 'GH02', catId: 'CAT02', catName: 'Rau củ quả', giaGoc: 28000, giaCuoi: 28000, stock: 70, img: 'https://www.themealdb.com/images/ingredients/Carrots.png' },
-  { id: 'NL14', ten: 'Khoai tây vàng Đà Lạt', donVi: 'Kg', stallId: 'GH02', catId: 'CAT02', catName: 'Rau củ quả', giaGoc: 32000, giaCuoi: 32000, stock: 65, img: 'https://www.themealdb.com/images/ingredients/Potatoes.png' },
-  { id: 'NL15', ten: 'Bông cải xanh Súp lơ', donVi: 'Kg', stallId: 'GH02', catId: 'CAT02', catName: 'Rau củ quả', giaGoc: 45000, giaCuoi: 45000, stock: 45, img: 'https://www.themealdb.com/images/ingredients/Broccoli.png' },
-  { id: 'NL16', ten: 'Hành tây củ tươi', donVi: 'Kg', stallId: 'GH02', catId: 'CAT02', catName: 'Rau củ quả', giaGoc: 26000, giaCuoi: 26000, stock: 80, img: 'https://www.themealdb.com/images/ingredients/Onion.png' },
-  { id: 'NL17', ten: 'Nấm rơm & nấm hương tươi', donVi: 'Hộp', stallId: 'GH02', catId: 'CAT02', catName: 'Rau củ quả', giaGoc: 65000, giaCuoi: 65000, stock: 40, img: 'https://www.themealdb.com/images/ingredients/Mushrooms.png' },
-  { id: 'NL18', ten: 'Dưa leo baby sạch', donVi: 'Kg', stallId: 'GH02', catId: 'CAT02', catName: 'Rau củ quả', giaGoc: 24000, giaCuoi: 24000, stock: 75, img: 'https://www.themealdb.com/images/ingredients/Cucumber.png' },
-  { id: 'NL19', ten: 'Bắp cải trắng Đà Lạt', donVi: 'Kg', stallId: 'GH02', catId: 'CAT02', catName: 'Rau củ quả', giaGoc: 22000, giaCuoi: 22000, stock: 90, img: 'https://www.themealdb.com/images/ingredients/Cabbage.png' },
-  { id: 'NL20', ten: 'Bí đỏ hồ lô tươi', donVi: 'Kg', stallId: 'GH02', catId: 'CAT02', catName: 'Rau củ quả', giaGoc: 25000, giaCuoi: 25000, stock: 55, img: 'https://www.themealdb.com/images/ingredients/Pumpkin.png' },
-
-  // CAT03 - Hải sản tươi sống (GH03)
-  { id: 'NL05', ten: 'Tôm sú sống tự nhiên', donVi: 'Kg', stallId: 'GH03', catId: 'CAT03', catName: 'Hải sản tươi sống', giaGoc: 250000, giaCuoi: 237500, stock: 25, img: 'https://www.themealdb.com/images/ingredients/Prawns.png' },
-  { id: 'NL06', ten: 'Cá hồi Na Uy phi lê', donVi: 'Kg', stallId: 'GH03', catId: 'CAT03', catName: 'Hải sản tươi sống', giaGoc: 380000, giaCuoi: 380000, stock: 15, img: 'https://www.themealdb.com/images/ingredients/Salmon.png' },
-  { id: 'NL21', ten: 'Mực ống tươi Phan Thiết', donVi: 'Kg', stallId: 'GH03', catId: 'CAT03', catName: 'Hải sản tươi sống', giaGoc: 240000, giaCuoi: 240000, stock: 22, img: 'https://www.themealdb.com/images/ingredients/Squid.png' },
-  { id: 'NL22', ten: 'Cá thu tươi cắt khúc', donVi: 'Kg', stallId: 'GH03', catId: 'CAT03', catName: 'Hải sản tươi sống', giaGoc: 210000, giaCuoi: 210000, stock: 30, img: 'https://www.themealdb.com/images/ingredients/Mackerel.png' },
-  { id: 'NL23', ten: 'Nghêu lụa sống sạch cát', donVi: 'Kg', stallId: 'GH03', catId: 'CAT03', catName: 'Hải sản tươi sống', giaGoc: 65000, giaCuoi: 65000, stock: 45, img: 'https://www.themealdb.com/images/ingredients/Clams.png' },
-  { id: 'NL24', ten: 'Cá ngừ đại dương phi lê', donVi: 'Kg', stallId: 'GH03', catId: 'CAT03', catName: 'Hải sản tươi sống', giaGoc: 195000, giaCuoi: 195000, stock: 20, img: 'https://www.themealdb.com/images/ingredients/Tuna.png' },
-
-  // CAT04 - Trái cây tươi (GH02)
-  { id: 'NL07', ten: 'Xoài cát Hòa Lộc', donVi: 'Kg', stallId: 'GH02', catId: 'CAT04', catName: 'Trái cây tươi', giaGoc: 80000, giaCuoi: 80000, stock: 40, img: 'https://www.themealdb.com/images/ingredients/Mango.png' },
-  { id: 'NL25', ten: 'Bơ sáp Đắk Lắk', donVi: 'Kg', stallId: 'GH02', catId: 'CAT04', catName: 'Trái cây tươi', giaGoc: 65000, giaCuoi: 65000, stock: 35, img: 'https://www.themealdb.com/images/ingredients/Avocado.png' },
-  { id: 'NL26', ten: 'Cam sành Vĩnh Long', donVi: 'Kg', stallId: 'GH02', catId: 'CAT04', catName: 'Trái cây tươi', giaGoc: 35000, giaCuoi: 35000, stock: 60, img: 'https://www.themealdb.com/images/ingredients/Orange.png' },
-  { id: 'NL27', ten: 'Chuối sứ chín cây', donVi: 'Nải', stallId: 'GH02', catId: 'CAT04', catName: 'Trái cây tươi', giaGoc: 22000, giaCuoi: 22000, stock: 50, img: 'https://www.themealdb.com/images/ingredients/Banana.png' },
-  { id: 'NL28', ten: 'Táo giòn nhập khẩu', donVi: 'Kg', stallId: 'GH02', catId: 'CAT04', catName: 'Trái cây tươi', giaGoc: 78000, giaCuoi: 78000, stock: 40, img: 'https://www.themealdb.com/images/ingredients/Apple.png' },
-
-  // CAT05 - Gia vị & Đồ khô (GH01)
-  { id: 'NL08', ten: 'Nước mắm Phú Quốc 35 độ', donVi: 'Chai', stallId: 'GH01', catId: 'CAT05', catName: 'Gia vị & Đồ khô', giaGoc: 45000, giaCuoi: 45000, stock: 60, img: 'https://www.themealdb.com/images/ingredients/Fish%20Sauce.png' },
-  { id: 'NL29', ten: 'Tỏi Lý Sơn nguyên củ', donVi: 'Gói', stallId: 'GH01', catId: 'CAT05', catName: 'Gia vị & Đồ khô', giaGoc: 55000, giaCuoi: 55000, stock: 70, img: 'https://www.themealdb.com/images/ingredients/Garlic.png' },
-  { id: 'NL30', ten: 'Ớt hiểm đỏ tươi', donVi: 'Gói', stallId: 'GH01', catId: 'CAT05', catName: 'Gia vị & Đồ khô', giaGoc: 15000, giaCuoi: 15000, stock: 90, img: 'https://www.themealdb.com/images/ingredients/Red%20Chilli.png' },
-  { id: 'NL31', ten: 'Gừng tươi nguyên củ', donVi: 'Gói', stallId: 'GH01', catId: 'CAT05', catName: 'Gia vị & Đồ khô', giaGoc: 20000, giaCuoi: 20000, stock: 80, img: 'https://www.themealdb.com/images/ingredients/Ginger.png' },
-  { id: 'NL32', ten: 'Đậu hũ non tươi sạch', donVi: 'Hộp', stallId: 'GH01', catId: 'CAT05', catName: 'Gia vị & Đồ khô', giaGoc: 12000, giaCuoi: 12000, stock: 100, img: 'https://www.themealdb.com/images/ingredients/Tofu.png' },
-  { id: 'NL33', ten: 'Sả cây tươi sạch', donVi: 'Bó', stallId: 'GH01', catId: 'CAT05', catName: 'Gia vị & Đồ khô', giaGoc: 14000, giaCuoi: 14000, stock: 85, img: 'https://www.themealdb.com/images/ingredients/Lemongrass.png' },
-  { id: 'NL34', ten: 'Dầu hào đậm đặc', donVi: 'Chai', stallId: 'GH01', catId: 'CAT05', catName: 'Gia vị & Đồ khô', giaGoc: 32000, giaCuoi: 32000, stock: 55, img: 'https://www.themealdb.com/images/ingredients/Oyster%20Sauce.png' },
-  { id: 'NL35', ten: 'Tiêu đen Phú Quốc nguyên hạt', donVi: 'Lọ', stallId: 'GH01', catId: 'CAT05', catName: 'Gia vị & Đồ khô', giaGoc: 48000, giaCuoi: 48000, stock: 50, img: 'https://www.themealdb.com/images/ingredients/Black%20Pepper.png' },
-];
-
-const ingredients = ingredientSpecs.map((item) => {
-  const st = stallLookup[item.stallId] || stalls[0];
-  return {
-    id: item.id,
-    ma_nguyen_lieu: item.id,
-    ten_nguyen_lieu: item.ten,
-    don_vi: item.donVi,
-    categoryId: item.catId,
-    ma_nhom_nguyen_lieu: item.catId,
-    ten_nhom_nguyen_lieu: item.catName,
-    sellerId: 'SELLER_001',
+    id: 'DN01',
+    ma_cho: 'DN01',
+    ten_cho: 'Chợ Hàn',
+    dia_chi: '119 Trần Phú, Hải Châu, Đà Nẵng',
+    mo_ta: 'Chợ đầu mối nông sản & hải sản tươi sống trung tâm Đà Nẵng.',
     so_gian_hang: 1,
-    gia_goc: item.giaGoc,
-    gia_cuoi: item.giaCuoi,
-    hinh_anh: item.img,
-    sellers: [
-      {
-        ma_gian_hang: st.ma_gian_hang,
-        ten_gian_hang: st.ten_gian_hang,
-        vi_tri: st.vi_tri,
-        gia_goc: item.giaGoc,
-        gia_cuoi: item.giaCuoi,
-        so_luong_ban: item.stock,
-        don_vi_ban: item.donVi,
-        tinh_trang: st.tinh_trang,
-      },
-    ],
-  };
-});
-
-const dishes = [
-  {
-    id: 'MA01',
-    ma_mon_an: 'MA01',
-    ten_mon_an: 'Phở bò tái nạm',
-    hinh_anh: 'https://images.unsplash.com/photo-1582878826629-29b7ad1cdc43?w=400',
-    nguyen_lieu_ids: ['NL01', 'NL08'],
   },
   {
-    id: 'MA02',
-    ma_mon_an: 'MA02',
-    ten_mon_an: 'Canh chua tôm nấu cà chua',
-    hinh_anh: 'https://images.unsplash.com/photo-1565680018434-b513d5e5fd47?w=400',
-    nguyen_lieu_ids: ['NL04', 'NL05', 'NL08'],
-  },
-  {
-    id: 'MA03',
-    ma_mon_an: 'MA03',
-    ten_mon_an: 'Ba rọi kho tiêu ăn với rau luộc',
-    hinh_anh: 'https://images.unsplash.com/photo-1607623814075-e51df1bdc82f?w=400',
-    nguyen_lieu_ids: ['NL02', 'NL03', 'NL08'],
+    id: 'DN02',
+    ma_cho: 'DN02',
+    ten_cho: 'Chợ Bắc Mỹ An',
+    dia_chi: 'Ngũ Hành Sơn, Đà Nẵng',
+    mo_ta: 'Chợ dân sinh sầm uất phục vụ khu vực ven biển.',
+    so_gian_hang: 1,
   },
 ];
 
@@ -291,21 +135,219 @@ const reviews = [
   },
 ];
 
+const nowIso = new Date().toISOString();
+const orders = [
+  {
+    id: 'ORD001',
+    orderId: 'ORD001',
+    buyerId: 'BUYER_001',
+    buyerName: 'Nguyễn Văn Người Mua',
+    buyerPhone: '0912345678',
+    sellerIds: ['SELLER_001'],
+    stallIds: ['GH01', 'GH02'],
+    pickedUpStallIds: [],
+    marketId: 'C01',
+    marketName: 'Chợ Bến Thành',
+    shopName: 'Sạp Thịt Cô Ba',
+    status: 'da_xac_nhan',
+    paymentMethod: 'tien_mat',
+    paymentStatus: 'chua_thanh_toan',
+    codAmount: 254000,
+    codCollected: false,
+    codSettled: false,
+    deliveryFee: 15000,
+    deliveryAddress: '123 Đường Hai Bà Trưng, Quận 1, TP.HCM',
+    totalAmount: 254000,
+    items: [
+      {
+        ingredientId: 'NL01',
+        stallId: 'GH01',
+        stallName: 'Sạp Thịt Cô Ba',
+        ingredientName: 'Thịt ba chỉ bò Úc',
+        quantity: 1,
+        price: 220000,
+        unit: 'Kg',
+        imageUrl: 'assets/img/catalog/grocery-ba-bo.jpg',
+      },
+      {
+        ingredientId: 'NL04',
+        stallId: 'GH02',
+        stallName: 'Vựa Rau Sạch Chú Bảy',
+        ingredientName: 'Cà chua bi Đà Lạt',
+        quantity: 1,
+        price: 34000,
+        unit: 'Kg',
+        imageUrl: 'assets/img/catalog/pantry-10.jpg',
+      },
+    ],
+    timeline: [
+      {
+        id: 'evt_ord001_placed',
+        kind: 'placed',
+        title: 'Người mua đã đặt đơn',
+        status: 'cho_xac_nhan',
+        actorRole: 'buyer',
+        timestamp: nowIso,
+        note: '',
+      },
+      {
+        id: 'evt_ord001_confirmed',
+        kind: 'confirmed',
+        title: 'Tiểu thương đã xác nhận',
+        status: 'da_xac_nhan',
+        actorRole: 'seller',
+        timestamp: nowIso,
+        note: 'Đang đóng gói nguyên liệu tươi',
+      },
+    ],
+  },
+  {
+    id: 'ORD002',
+    orderId: 'ORD002',
+    buyerId: 'BUYER_001',
+    buyerName: 'Nguyễn Văn Người Mua',
+    buyerPhone: '0912345678',
+    sellerIds: ['SELLER_001'],
+    stallIds: ['GH03'],
+    pickedUpStallIds: ['GH03'],
+    marketId: 'C01',
+    marketName: 'Chợ Bến Thành',
+    shopName: 'Hải Sản Tươi Sống Đại Dương',
+    shipperId: 'SHIPPER_001',
+    shipperName: 'Phạm Vĩnh Tường',
+    shipperPhone: '0907654321',
+    status: 'da_giao',
+    paymentMethod: 'tien_mat',
+    paymentStatus: 'da_thanh_toan',
+    codAmount: 237500,
+    codCollected: true,
+    codSettled: false,
+    deliveryFee: 15000,
+    deliveryAddress: '123 Đường Hai Bà Trưng, Quận 1, TP.HCM',
+    totalAmount: 237500,
+    items: [
+      {
+        ingredientId: 'NL05',
+        stallId: 'GH03',
+        stallName: 'Hải Sản Tươi Sống Đại Dương',
+        ingredientName: 'Tôm sú sống tự nhiên',
+        quantity: 1,
+        price: 237500,
+        unit: 'Kg',
+        imageUrl: 'assets/img/catalog/grocery-nl05.jpg',
+      },
+    ],
+    timeline: [
+      {
+        id: 'evt_ord002_placed',
+        kind: 'placed',
+        title: 'Người mua đã đặt đơn',
+        status: 'cho_xac_nhan',
+        actorRole: 'buyer',
+        timestamp: nowIso,
+        note: '',
+      },
+      {
+        id: 'evt_ord002_delivered',
+        kind: 'delivered',
+        title: 'Đã giao hàng thành công',
+        status: 'da_giao',
+        actorRole: 'shipper',
+        timestamp: nowIso,
+        note: 'Đã thu tiền mặt COD',
+      },
+    ],
+  },
+];
+
+const currentMonth = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
+const taxReceipts = [
+  {
+    id: `HD-${currentMonth.replace('-', '')}-GH01`,
+    receiptId: `HD-${currentMonth.replace('-', '')}-GH01`,
+    stallId: 'GH01',
+    stallCode: 'A-12',
+    stallName: 'Sạp Thịt Cô Ba',
+    ownerName: 'Trần Thị Người Bán',
+    month: currentMonth,
+    amount: 600000,
+    paymentMethod: 'Chuyển khoản',
+    collectorName: 'Ban Quản Lý Chợ Bến Thành',
+    note: 'Thu đúng hạn đầu tháng',
+    createdAt: nowIso,
+  },
+  {
+    id: `HD-${currentMonth.replace('-', '')}-GH04`,
+    receiptId: `HD-${currentMonth.replace('-', '')}-GH04`,
+    stallId: 'GH04',
+    stallCode: 'D-03',
+    stallName: 'Tạp Hóa & Gia Vị Bà Tư',
+    ownerName: 'Phạm Thị Tư',
+    month: currentMonth,
+    amount: 400000,
+    paymentMethod: 'Tiền mặt',
+    collectorName: 'Ban Quản Lý Chợ Bến Thành',
+    note: '',
+    createdAt: nowIso,
+  },
+];
+
+const marketLedger = [
+  {
+    id: 'LED001',
+    title: 'Thu thuế mặt bằng Sạp Thịt Cô Ba',
+    category: 'Thuế mặt bằng',
+    amount: 600000,
+    isIncome: true,
+    note: 'Chuyển khoản',
+    createdBy: 'Ban Quản Lý Chợ Bến Thành',
+    createdAt: nowIso,
+  },
+  {
+    id: 'LED002',
+    title: 'Thu thuế mặt bằng Tạp Hóa Bà Tư',
+    category: 'Thuế mặt bằng',
+    amount: 400000,
+    isIncome: true,
+    note: 'Tiền mặt',
+    createdBy: 'Ban Quản Lý Chợ Bến Thành',
+    createdAt: nowIso,
+  },
+  {
+    id: 'LED003',
+    title: 'Chi phí vệ sinh & điện nước khu A-D',
+    category: 'Vận hành chợ',
+    amount: 350000,
+    isIncome: false,
+    note: 'Định kỳ tuần 1',
+    createdBy: 'Ban Quản Lý Chợ Bến Thành',
+    createdAt: nowIso,
+  },
+];
+
 function validateSeedData() {
+  validateUniqueCatalogImages(path.resolve(__dirname, '..'));
   const counts = {
     users: demoUsers.length,
     markets: markets.length,
     stalls: stalls.length,
     categories: categories.length,
+    dishCategories: dishCategories.length,
     ingredients: ingredients.length,
     dishes: dishes.length,
     reviews: reviews.length,
+    orders: orders.length,
+    taxReceipts: taxReceipts.length,
+    marketLedger: marketLedger.length,
   };
   if (!demoUsers.every((u) => u.uid && u.email && u.role)) {
     throw new Error('Invalid user seed schema');
   }
   if (!ingredients.every((i) => i.id && i.categoryId && i.ten_nguyen_lieu)) {
     throw new Error('Invalid ingredient seed schema');
+  }
+  if (!dishes.every((d) => d.id && d.ten_mon_an && Array.isArray(d.nguyen_lieu))) {
+    throw new Error('Invalid dish seed schema');
   }
   return counts;
 }
@@ -334,13 +376,17 @@ function initAdminApp() {
 }
 
 async function seedCollection(db, collectionName, items) {
-  const batch = db.batch();
-  const now = admin.firestore.FieldValue.serverTimestamp();
-  for (const item of items) {
-    const ref = db.collection(collectionName).doc(item.id);
-    batch.set(ref, { ...item, updatedAt: now, createdAt: now }, { merge: true });
+  const chunkSize = 400;
+  for (let i = 0; i < items.length; i += chunkSize) {
+    const chunk = items.slice(i, i + chunkSize);
+    const batch = db.batch();
+    const now = admin.firestore.FieldValue.serverTimestamp();
+    for (const item of chunk) {
+      const ref = db.collection(collectionName).doc(item.id);
+      batch.set(ref, { ...item, updatedAt: now, createdAt: now }, { merge: true });
+    }
+    await batch.commit();
   }
-  await batch.commit();
 }
 
 async function seedAuthUsers(db) {
@@ -378,7 +424,7 @@ async function seedAuthUsers(db) {
 async function main() {
   const counts = validateSeedData();
   if (isDryRun) {
-    console.log('✅ Dry-run kiểm tra schema dữ liệu mẫu DNGO thành công:', counts);
+    console.log('✅ Dry-run kiểm tra schema & ảnh duy nhất DNGO thành công:', counts);
     return;
   }
 
@@ -388,14 +434,17 @@ async function main() {
   await seedCollection(db, 'markets', markets);
   await seedCollection(db, 'stalls', stalls);
   await seedCollection(db, 'categories', categories);
+  await seedCollection(db, 'dish_categories', dishCategories);
   await seedCollection(db, 'ingredients', ingredients);
   await seedCollection(db, 'dishes', dishes);
   await seedCollection(db, 'reviews', reviews);
+  await seedCollection(db, 'orders', orders);
+  await seedCollection(db, 'tax_receipts', taxReceipts);
+  await seedCollection(db, 'market_ledger', marketLedger);
 
   if (!process.env.FIRESTORE_EMULATOR_HOST || process.env.FIREBASE_AUTH_EMULATOR_HOST) {
     await seedAuthUsers(db);
   } else {
-    // Khi chạy chỉ với Firestore Emulator mà không bật Auth Emulator, vẫn seed hồ sơ users.
     const batch = db.batch();
     const now = admin.firestore.FieldValue.serverTimestamp();
     for (const u of demoUsers) {

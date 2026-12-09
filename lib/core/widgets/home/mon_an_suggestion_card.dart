@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../feature/buyer/home/presentation/cubit/home_state.dart';
+import '../dngo_image.dart';
 
 /// Widget hiển thị card món ăn suggestion từ AI
 class MonAnSuggestionCard extends StatelessWidget {
@@ -33,41 +34,14 @@ class MonAnSuggestionCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Hình ảnh món ăn
-            ClipRRect(
+            // Hình ảnh món ăn (hỗ trợ cả asset local và URL)
+            DngoImage(
+              imagePath: monAn.hinhAnh,
+              width: 120,
+              height: 80,
+              fit: BoxFit.cover,
+              fallbackAsset: 'assets/img/order_dish_image.png',
               borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
-              child: monAn.hinhAnh.isNotEmpty
-                  ? Image.network(
-                      monAn.hinhAnh,
-                      width: 120,
-                      height: 80,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) {
-                        return Container(
-                          width: 120,
-                          height: 80,
-                          color: Colors.grey[300],
-                          child: const Icon(Icons.restaurant, color: Colors.grey),
-                        );
-                      },
-                      loadingBuilder: (context, child, loadingProgress) {
-                        if (loadingProgress == null) return child;
-                        return Container(
-                          width: 120,
-                          height: 80,
-                          color: Colors.grey[200],
-                          child: const Center(
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                        );
-                      },
-                    )
-                  : Container(
-                      width: 120,
-                      height: 80,
-                      color: Colors.grey[300],
-                      child: const Icon(Icons.restaurant, color: Colors.grey),
-                    ),
             ),
             // Tên món ăn
             Padding(

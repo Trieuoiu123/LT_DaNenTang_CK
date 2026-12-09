@@ -1,5 +1,5 @@
 import 'dart:convert';
-import '../config/app_config.dart';
+import '../utils/catalog_image_resolver.dart';
 
 /// Model cho đơn hàng của seller từ API
 class SellerOrderModel {
@@ -219,12 +219,8 @@ class OrderDetailItem {
   }
 
   static String? _parseImageUrl(dynamic value) {
-    if (value == null || value.toString().isEmpty) return null;
-    final path = value.toString();
-    if (path.startsWith('http')) return path;
-    
-    final baseUrl = AppConfig.imageBaseUrl;
-    return '$baseUrl${path.startsWith('/') ? '' : '/'}$path';
+    final resolved = CatalogImageResolver.resolveImagePath(value);
+    return resolved.isEmpty ? null : resolved;
   }
 }
 

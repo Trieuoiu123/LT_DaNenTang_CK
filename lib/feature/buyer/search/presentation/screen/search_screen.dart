@@ -1,4 +1,5 @@
 import 'package:dngo/core/widgets/buyer_loading.dart';
+import 'package:dngo/core/widgets/dngo_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../cubit/search_cubit.dart';
@@ -232,15 +233,13 @@ class _SearchViewState extends State<_SearchView> {
           color: const Color(0xFFF2F2F7),
           borderRadius: BorderRadius.circular(8),
         ),
-        child: ClipRRect(
+        child: DngoImage(
+          imagePath: imageUrl,
+          width: 40,
+          height: 40,
+          fit: BoxFit.cover,
           borderRadius: BorderRadius.circular(8),
-          child: imageUrl != null && imageUrl.isNotEmpty
-              ? Image.network(
-                  imageUrl,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) => Icon(icon, color: const Color(0xFF00B40F), size: 20),
-                )
-              : Icon(icon, color: const Color(0xFF00B40F), size: 20),
+          fallbackWidget: Icon(icon, color: const Color(0xFF00B40F), size: 20),
         ),
       ),
       title: Text(

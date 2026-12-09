@@ -94,12 +94,18 @@ class StatusFormatter {
         return 'Chờ xác nhận';
       case 'da_xac_nhan':
         return 'Đã xác nhận';
+      case 'shipper_da_nhan':
+        return 'Shipper đã nhận đơn';
+      case 'da_lay_hang':
+        return 'Shipper đã lấy hàng';
       case 'dang_xu_ly':
         return 'Đang xử lý';
       case 'dang_giao':
         return 'Đang giao hàng';
       case 'da_giao':
         return 'Đã giao hàng';
+      case 'giao_that_bai':
+        return 'Giao hàng gặp sự cố';
       case 'hoan_thanh':
         return 'Hoàn thành';
       case 'da_huy':

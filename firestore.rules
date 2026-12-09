@@ -28,11 +28,15 @@ service cloud.firestore {
       return userRole() == 'nguoi_ban';
     }
 
+    function isShipper() {
+      return userRole() == 'shipper';
+    }
+
     // Hồ sơ người dùng: chỉ chủ sở hữu đọc/sửa (không tự nâng quyền role) hoặc quản lý chợ
     match /users/{uid} {
       allow read: if isOwner(uid) || isAdmin();
       allow create: if isOwner(uid)
-        && request.resource.data.role in ['nguoi_mua', 'nguoi_ban'];
+        && request.resource.data.role in ['nguoi_mua', 'nguoi_ban', 'shipper'];
       allow update: if (isOwner(uid) && request.resource.data.role == resource.data.role)
         || isAdmin();
       allow delete: if isAdmin();
@@ -75,10 +79,14 @@ service cloud.firestore {
       allow read, write: if isOwner(uid);
     }
 
-    // Đơn hàng: người mua đọc/tạo đơn của mình; người bán đọc/cập nhật trạng thái; admin đọc toàn bộ
+    // Đơn hàng: người mua đọc/tạo đơn của mình; người bán đọc/cập nhật trạng thái; shipper nhận & giao đơn; admin đọc toàn bộ
     match /orders/{orderId} {
       allow read: if isOwner(resource.data.buyerId)
         || (isSeller() && request.auth.uid in resource.data.sellerIds)
+        || (isShipper() && (
+          resource.data.status in ['cho_xac_nhan', 'da_xac_nhan']
+          || resource.data.shipperId == request.auth.uid
+        ))
         || isAdmin();
       allow create: if isSignedIn()
         && request.resource.data.buyerId == request.auth.uid
@@ -88,8 +96,33 @@ service cloud.firestore {
         || (isOwner(resource.data.buyerId)
             && request.resource.data.status == 'da_huy'
             && resource.data.status in ['cho_xac_nhan', 'chua_xac_nhan'])
-        || (isSeller() && request.auth.uid in resource.data.sellerIds);
+        || (isSeller() && request.auth.uid in resource.data.sellerIds)
+        || (isShipper() && (
+          (resource.data.status in ['cho_xac_nhan', 'da_xac_nhan']
+            && request.resource.data.shipperId == request.auth.uid)
+          || resource.data.shipperId == request.auth.uid
+        ));
       allow delete: if isAdmin();
+    }
+
+    // Đối soát COD của Shipper
+    match /cod_settlements/{settlementId} {
+      allow read: if isAdmin()
+        || (isShipper() && resource.data.shipperId == request.auth.uid);
+      allow create: if isShipper()
+        && request.resource.data.shipperId == request.auth.uid;
+      allow update, delete: if isAdmin();
+    }
+
+    // Hóa đơn thu thuế gian hàng
+    match /tax_receipts/{receiptId} {
+      allow read: if isAdmin() || isSeller();
+      allow write: if isAdmin();
+    }
+
+    // Sổ chợ & nhật ký thu chi
+    match /market_ledger/{entryId} {
+      allow read, write: if isAdmin();
     }
 
     // Đánh giá: đọc công khai; người mua tạo cho chính mình với rating 1..5

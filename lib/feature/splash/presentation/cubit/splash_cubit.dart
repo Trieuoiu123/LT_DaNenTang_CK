@@ -98,7 +98,7 @@ class SplashCubit extends Cubit<SplashState> {
       }
 
       final vaiTro = await authService.getUserRole();
-      const allowedRoles = {'nguoi_mua', 'nguoi_ban', 'quan_ly_cho'};
+      const allowedRoles = {'nguoi_mua', 'nguoi_ban', 'quan_ly_cho', 'shipper'};
       if (vaiTro == null || !allowedRoles.contains(vaiTro)) {
         await authService.logout();
         return AuthCheckResult(isAuthenticated: false);

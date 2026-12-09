@@ -1,4 +1,4 @@
-import 'package:dngo/core/config/app_config.dart';
+import 'package:dngo/core/utils/catalog_image_resolver.dart';
 
 /// Model cho món ăn từ API danh sách món ăn
 /// API: GET /api/buyer/mon-an
@@ -28,12 +28,7 @@ class MonAnModel {
   }
 
   static String _parseImageUrl(dynamic value) {
-    if (value == null || value.toString().isEmpty) return '';
-    final path = value.toString();
-    if (path.startsWith('http')) return path;
-    
-    final baseUrl = AppConfig.imageBaseUrl;
-    return '$baseUrl${path.startsWith('/') ? '' : '/'}$path';
+    return CatalogImageResolver.resolveImagePath(value, isDish: true);
   }
 
   /// Convert sang JSON

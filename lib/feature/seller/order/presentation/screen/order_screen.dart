@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../../core/widgets/buyer_loading.dart';
+import '../../../../../core/widgets/order_timeline_widget.dart';
+import '../../../../buyer/order/domain/entities/order_entity.dart';
 import '../cubit/order_cubit.dart';
 import '../cubit/order_state.dart';
 
@@ -373,7 +375,29 @@ class _SellerOrderViewState extends State<SellerOrderView> {
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => _showOrderTimelineSheet(context, order),
+              icon: const Icon(Icons.timeline_rounded, size: 18, color: Color(0xFF2F8000)),
+              label: const Text(
+                'Xem hành trình đơn hàng',
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF2F8000),
+                ),
+              ),
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
           // Actions
           Row(
             children: [
@@ -603,6 +627,58 @@ class _SellerOrderViewState extends State<SellerOrderView> {
       case OrderStatus.completed: return const Color(0xFFD1FAE5);
       case OrderStatus.cancelled: return const Color(0xFFFEE2E2);
     }
+  }
+
+  void _showOrderTimelineSheet(BuildContext context, SellerOrder order) {
+    final statusCode = switch (order.status) {
+      OrderStatus.pending => 'cho_xac_nhan',
+      OrderStatus.confirmed => 'da_xac_nhan',
+      OrderStatus.delivering => 'dang_giao',
+      OrderStatus.completed => 'da_giao',
+      OrderStatus.cancelled => 'da_huy',
+    };
+    final events = OrderTimelineBuilder.normalize(
+      const [],
+      currentStatus: statusCode,
+    );
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFFF8F9FA),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetCtx) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Đơn hàng ${order.orderId}',
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontWeight: FontWeight.w700,
+                    fontSize: 16,
+                    color: Color(0xFF1F2937),
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => Navigator.of(sheetCtx).pop(),
+                  icon: const Icon(Icons.close),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            OrderTimelineWidget(events: events),
+          ],
+        ),
+      ),
+    );
   }
 
   String _formatCurrency(double amount) {

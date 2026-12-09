@@ -401,7 +401,9 @@ class _IngredientViewState extends State<_IngredientView> {
         ),
         itemBuilder: (context, index) {
           final product = state.products[index];
-          final shopName = index < state.shopNames.length ? state.shopNames[index] : '';
+          final shopName = product.shopName.isNotEmpty
+              ? product.shopName
+              : (index < state.shopNames.length ? state.shopNames[index] : '');
           return _buildProductItem(context, product, shopName);
         },
       ),

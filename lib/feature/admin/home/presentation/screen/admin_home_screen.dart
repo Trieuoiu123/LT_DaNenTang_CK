@@ -565,6 +565,24 @@ class AdminHomeView extends StatelessWidget {
         children: [
           _buildUtilityItem(
             context,
+            icon: Icons.receipt_long_outlined,
+            label: 'Thu thuế Gian hàng & Xuất CSV',
+            onTap: () {
+              AppRouter.navigateTo(context, RouteName.adminTaxes);
+            },
+          ),
+          const SizedBox(height: 14),
+          _buildUtilityItem(
+            context,
+            icon: Icons.menu_book_outlined,
+            label: 'Sổ chợ & Nhật ký Thu chi',
+            onTap: () {
+              AppRouter.navigateTo(context, RouteName.adminLedger);
+            },
+          ),
+          const SizedBox(height: 14),
+          _buildUtilityItem(
+            context,
             icon: Icons.store_outlined,
             label: 'Thông tin Chợ',
             onTap: () {

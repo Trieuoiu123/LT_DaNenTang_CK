@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../../core/widgets/buyer_loading.dart';
 import '../../../../../core/widgets/shared_bottom_navigation.dart';
-import '../../../../../core/config/app_config.dart';
+import '../../../../../core/utils/catalog_image_resolver.dart';
 import '../../../../../core/widgets/product_list_item.dart';
 import '../../../../../core/config/route_name.dart';
 import '../../../../../core/router/app_router.dart';
@@ -190,9 +190,10 @@ class _CategoryProductViewState extends State<CategoryProductView> {
 
                 return ProductListItem(
                   productName: monAn.tenMonAn,
-                  imagePath: imageUrl.isNotEmpty
-                      ? (imageUrl.startsWith('http') ? imageUrl : '${AppConfig.imageBaseUrl}${imageUrl.startsWith('/') ? '' : '/'}$imageUrl')
-                      : 'assets/img/mon_an_icon.png',
+                  imagePath: CatalogImageResolver.resolveImagePath(
+                    imageUrl,
+                    isDish: true,
+                  ),
                   servings: monAnWithImage.servings,
                   difficulty: monAnWithImage.difficulty,
                   cookTime: monAnWithImage.cookTime,

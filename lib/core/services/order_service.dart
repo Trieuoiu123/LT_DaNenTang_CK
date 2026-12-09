@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import '../../feature/buyer/order/domain/entities/order_entity.dart';
 import '../dependency/injection.dart';
 import '../utils/status_formatter.dart';
 import 'api_service.dart';
@@ -280,6 +281,10 @@ class OrderDetailData {
   final DateTime? thoiGianGiaoHang;
   final PaymentInfo? thanhToan;
   final List<OrderItemDetail> items;
+  final List<OrderTimelineEventEntity> timeline;
+  final String? shipperName;
+  final String? shipperPhone;
+  final bool codCollected;
 
   OrderDetailData({
     required this.maDonHang,
@@ -291,6 +296,10 @@ class OrderDetailData {
     this.thoiGianGiaoHang,
     this.thanhToan,
     required this.items,
+    this.timeline = const [],
+    this.shipperName,
+    this.shipperPhone,
+    this.codCollected = false,
   });
 
   OrderDetailData copyWith({
@@ -303,6 +312,10 @@ class OrderDetailData {
     DateTime? thoiGianGiaoHang,
     PaymentInfo? thanhToan,
     List<OrderItemDetail>? items,
+    List<OrderTimelineEventEntity>? timeline,
+    String? shipperName,
+    String? shipperPhone,
+    bool? codCollected,
   }) {
     return OrderDetailData(
       maDonHang: maDonHang ?? this.maDonHang,
@@ -314,6 +327,10 @@ class OrderDetailData {
       thoiGianGiaoHang: thoiGianGiaoHang ?? this.thoiGianGiaoHang,
       thanhToan: thanhToan ?? this.thanhToan,
       items: items ?? this.items,
+      timeline: timeline ?? this.timeline,
+      shipperName: shipperName ?? this.shipperName,
+      shipperPhone: shipperPhone ?? this.shipperPhone,
+      codCollected: codCollected ?? this.codCollected,
     );
   }
 
@@ -322,12 +339,25 @@ class OrderDetailData {
     DeliveryAddress? address;
     if (json['dia_chi_giao_hang'] != null) {
       try {
-        final addressJson = jsonDecode(json['dia_chi_giao_hang']);
-        address = DeliveryAddress.fromJson(addressJson);
+        final rawAddr = json['dia_chi_giao_hang'];
+        final addressJson = rawAddr is String ? jsonDecode(rawAddr) : rawAddr;
+        if (addressJson is Map<String, dynamic>) {
+          address = DeliveryAddress.fromJson(addressJson);
+        }
       } catch (e) {
         debugPrint('Error parsing address: $e');
       }
     }
+
+    final status = (json['tinh_trang_don_hang'] ?? '').toString();
+    final createdAt = json['thoi_gian_giao_hang'] != null
+        ? DateTime.tryParse(json['thoi_gian_giao_hang'].toString())
+        : null;
+    final rawTimeline = json['timeline'] as List<dynamic>? ?? const [];
+    final parsedTimeline = rawTimeline
+        .whereType<Map>()
+        .map((e) => OrderTimelineEventEntity.fromMap(Map<String, dynamic>.from(e)))
+        .toList();
 
     return OrderDetailData(
       maDonHang: json['ma_don_hang'] ?? '',
@@ -335,10 +365,8 @@ class OrderDetailData {
       maNguoiMua: json['ma_nguoi_mua'],
       tongTien: _parseToDouble(json['tong_tien']),
       diaChiGiaoHang: address,
-      tinhTrangDonHang: json['tinh_trang_don_hang'] ?? '',
-      thoiGianGiaoHang: json['thoi_gian_giao_hang'] != null
-          ? DateTime.tryParse(json['thoi_gian_giao_hang'])
-          : null,
+      tinhTrangDonHang: status,
+      thoiGianGiaoHang: createdAt,
       thanhToan: json['thanh_toan'] != null
           ? PaymentInfo.fromJson(json['thanh_toan'])
           : null,
@@ -346,6 +374,14 @@ class OrderDetailData {
               ?.map((item) => OrderItemDetail.fromJson(item))
               .toList() ??
           [],
+      timeline: OrderTimelineBuilder.normalize(
+        parsedTimeline,
+        currentStatus: status,
+        createdAt: createdAt,
+      ),
+      shipperName: json['shipper_name']?.toString(),
+      shipperPhone: json['shipper_phone']?.toString(),
+      codCollected: json['cod_collected'] == true,
     );
   }
 

@@ -1,4 +1,4 @@
-import '../config/app_config.dart';
+import '../utils/catalog_image_resolver.dart';
 
 /// Model cho chi tiết nguyên liệu
 class NguyenLieuDetailModel {
@@ -159,8 +159,5 @@ class SellersMeta {
 }
 
 String _parseImageUrl(dynamic value) {
-  if (value == null || value.toString().isEmpty) return '';
-  final path = value.toString();
-  if (path.startsWith('http')) return path;
-  return '${AppConfig.imageBaseUrl}${path.startsWith('/') ? '' : '/'}$path';
+  return CatalogImageResolver.resolveImagePath(value);
 }

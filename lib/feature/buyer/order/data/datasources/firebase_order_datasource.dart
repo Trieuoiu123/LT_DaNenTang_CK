@@ -58,18 +58,55 @@ class FirebaseOrderDataSource {
       );
     }).toList();
 
+    final rawCreatedAt = data['createdAt'];
+    final createdAt = rawCreatedAt is Timestamp
+        ? rawCreatedAt.toDate()
+        : DateTime.tryParse(rawCreatedAt?.toString() ?? '');
+    final status = (data['status'] ?? 'cho_xac_nhan').toString();
+    final rawTimeline = data['timeline'] as List<dynamic>? ?? const [];
+    final parsedTimeline = rawTimeline
+        .whereType<Map>()
+        .map((e) => OrderTimelineEventEntity.fromMap(Map<String, dynamic>.from(e)))
+        .toList();
+
     return OrderDetailEntity(
       orderId: doc.id,
-      status: (data['status'] ?? 'cho_xac_nhan').toString(),
+      status: status,
       totalAmount: (data['totalAmount'] as num?)?.toDouble() ?? 0.0,
       items: items,
+      timeline: OrderTimelineBuilder.normalize(
+        parsedTimeline,
+        currentStatus: status,
+        createdAt: createdAt,
+      ),
+      shipperId: data['shipperId']?.toString(),
+      shipperName: data['shipperName']?.toString(),
+      shipperPhone: data['shipperPhone']?.toString(),
+      deliveryAddress: data['deliveryAddress']?.toString(),
+      paymentMethod: data['paymentMethod']?.toString(),
+      paymentStatus: data['paymentStatus']?.toString(),
+      codAmount: (data['codAmount'] as num?)?.toDouble() ?? 0,
+      codCollected: data['codCollected'] == true,
+      createdAt: createdAt,
     );
   }
 
   Future<void> cancelOrder(String orderId) async {
+    final nowIso = DateTime.now().toIso8601String();
     await _firestore.collection('orders').doc(orderId).update({
       'status': 'da_huy',
       'updatedAt': FieldValue.serverTimestamp(),
+      'timeline': FieldValue.arrayUnion([
+        {
+          'id': 'evt_cancel_${DateTime.now().millisecondsSinceEpoch}',
+          'kind': 'cancelled',
+          'title': 'Đơn hàng đã bị hủy',
+          'status': 'da_huy',
+          'actorRole': 'buyer',
+          'timestamp': nowIso,
+          'note': '',
+        },
+      ]),
     });
   }
 }

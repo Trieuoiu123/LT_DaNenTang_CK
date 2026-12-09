@@ -1,5 +1,7 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../../core/config/firebase_bootstrap.dart';
 import '../../../../../core/dependency/injection.dart';
 import '../../../../../core/services/auth/auth_service.dart';
 import '../../../../../core/services/market_manager_service.dart';
@@ -45,6 +47,8 @@ class AdminHomeCubit extends Cubit<AdminHomeState> {
           ? sellersResponse.pagination.total
           : sellersResponse.sellers.length;
 
+      final ordersTodayCount = await _countOrdersToday();
+
       emit(state.copyWith(
         isLoading: false,
         managerName: (userData?.tenNguoiDung?.isNotEmpty == true)
@@ -52,7 +56,7 @@ class AdminHomeCubit extends Cubit<AdminHomeState> {
             : 'Quản lý chợ',
         marketLocation: marketInfo.data?.tenCho ?? 'Chợ',
         activeSellers: activeCount > 0 ? activeCount : totalSellers,
-        ordersToday: 0,
+        ordersToday: ordersTodayCount,
         lastMapUpdate: _formatDateTime(DateTime.now()),
         isMapUpdated: true,
         lockedSellers: lockedCount,
@@ -63,6 +67,25 @@ class AdminHomeCubit extends Cubit<AdminHomeState> {
         isLoading: false,
         errorMessage: 'Không thể tải dữ liệu: $e',
       ));
+    }
+  }
+
+  Future<int> _countOrdersToday() async {
+    if (!FirebaseBootstrap.isInitialized) return 0;
+    try {
+      final now = DateTime.now();
+      final startOfDay = DateTime(now.year, now.month, now.day);
+      final snap = await FirebaseFirestore.instance
+          .collection('orders')
+          .where(
+            'createdAt',
+            isGreaterThanOrEqualTo: Timestamp.fromDate(startOfDay),
+          )
+          .limit(100)
+          .get();
+      return snap.docs.length;
+    } catch (_) {
+      return 0;
     }
   }
 

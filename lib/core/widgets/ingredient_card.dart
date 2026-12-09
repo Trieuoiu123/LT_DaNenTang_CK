@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'dngo_image.dart';
 
 /// Ingredient Card Widget
 /// Hỗ trợ cả layout ngang (horizontal) và dọc (vertical/grid)
@@ -120,46 +121,16 @@ class IngredientCard extends StatelessWidget {
       return placeholderWidget;
     }
 
-    // Kiểm tra xem có phải URL không
-    final isNetworkImage = imagePath.startsWith('http://') || imagePath.startsWith('https://');
-
-    return ClipRRect(
+    return DngoImage(
+      imagePath: imagePath,
+      width: 140,
+      height: 140,
+      fit: BoxFit.cover,
       borderRadius: const BorderRadius.only(
         topLeft: Radius.circular(12),
         bottomLeft: Radius.circular(12),
       ),
-      child: isNetworkImage
-          ? Image.network(
-              imagePath,
-              width: 140,
-              height: 140,
-              fit: BoxFit.cover,
-              loadingBuilder: (context, child, loadingProgress) {
-                if (loadingProgress == null) return child;
-                return Container(
-                  width: 140,
-                  height: 140,
-                  color: Colors.grey[200],
-                  child: Center(
-                    child: CircularProgressIndicator(
-                      value: loadingProgress.expectedTotalBytes != null
-                          ? loadingProgress.cumulativeBytesLoaded / loadingProgress.expectedTotalBytes!
-                          : null,
-                      strokeWidth: 2,
-                      color: const Color(0xFF00B40F),
-                    ),
-                  ),
-                );
-              },
-              errorBuilder: (context, error, stackTrace) => placeholderWidget,
-            )
-          : Image.asset(
-              imagePath,
-              width: 140,
-              height: 140,
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) => placeholderWidget,
-            ),
+      fallbackWidget: placeholderWidget,
     );
   }
 

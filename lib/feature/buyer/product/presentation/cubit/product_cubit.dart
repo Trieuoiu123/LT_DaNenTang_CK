@@ -6,7 +6,7 @@ import 'package:dngo/core/services/mon_an_service.dart';
 import 'package:dngo/core/services/auth/auth_service.dart';
 import 'package:dngo/core/services/khu_vuc_service.dart';
 import 'package:dngo/core/services/cho_service.dart';
-import 'package:dngo/core/config/app_config.dart';
+import 'package:dngo/core/utils/catalog_image_resolver.dart';
 import 'package:dngo/core/error/exceptions.dart';
 import 'package:dngo/core/models/mon_an_model.dart';
 import 'product_state.dart';
@@ -134,9 +134,7 @@ class ProductCubit extends Cubit<ProductState> {
 
   /// Helper: Tạo URL ảnh đầy đủ từ path
   String _buildImageUrl(String? imagePath) {
-    if (imagePath == null || imagePath.isEmpty) return 'assets/img/mon_an_icon.png';
-    if (imagePath.startsWith('http')) return imagePath;
-    return '${AppConfig.imageBaseUrl}${imagePath.startsWith('/') ? '' : '/'}$imagePath';
+    return CatalogImageResolver.resolveImagePath(imagePath, isDish: true);
   }
 
   /// Fetch chi tiết (ảnh, thời gian nấu, độ khó, khẩu phần) cho danh sách món ăn

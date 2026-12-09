@@ -123,6 +123,18 @@ class OrderRepositoryImpl implements OrderRepository {
                     imageUrl: item.nguyenLieu?.hinhAnh,
                   ))
               .toList(),
+          timeline: OrderTimelineBuilder.normalize(
+            d.timeline,
+            currentStatus: d.tinhTrangDonHang,
+            createdAt: d.thoiGianGiaoHang,
+          ),
+          shipperName: d.shipperName,
+          shipperPhone: d.shipperPhone,
+          deliveryAddress: d.diaChiGiaoHang?.address,
+          paymentMethod: d.thanhToan?.hinhThucThanhToan,
+          paymentStatus: d.thanhToan?.tinhTrangThanhToan,
+          codCollected: d.codCollected,
+          createdAt: d.thoiGianGiaoHang,
         );
       }
       await _cacheOrderDetail(detail);
@@ -142,6 +154,16 @@ class OrderRepositoryImpl implements OrderRepository {
         'orderId': detail.orderId,
         'status': detail.status,
         'totalAmount': detail.totalAmount,
+        'shipperId': detail.shipperId,
+        'shipperName': detail.shipperName,
+        'shipperPhone': detail.shipperPhone,
+        'deliveryAddress': detail.deliveryAddress,
+        'paymentMethod': detail.paymentMethod,
+        'paymentStatus': detail.paymentStatus,
+        'codAmount': detail.codAmount,
+        'codCollected': detail.codCollected,
+        'createdAt': detail.createdAt?.toIso8601String(),
+        'timeline': detail.timeline.map((e) => e.toMap()).toList(),
         'items': detail.items
             .map((item) => {
                   'ingredientId': item.ingredientId,
@@ -173,11 +195,32 @@ class OrderRepositoryImpl implements OrderRepository {
         imageUrl: map['imageUrl']?.toString(),
       );
     }).toList();
+    final status = (raw['status'] ?? 'cho_xac_nhan').toString();
+    final createdAt = DateTime.tryParse(raw['createdAt']?.toString() ?? '');
+    final rawTimeline = raw['timeline'] as List<dynamic>? ?? const [];
+    final parsedTimeline = rawTimeline
+        .whereType<Map>()
+        .map((e) => OrderTimelineEventEntity.fromMap(Map<String, dynamic>.from(e)))
+        .toList();
     return OrderDetailEntity(
       orderId: (raw['orderId'] ?? orderId).toString(),
-      status: (raw['status'] ?? 'cho_xac_nhan').toString(),
+      status: status,
       totalAmount: (raw['totalAmount'] as num?)?.toDouble() ?? 0,
       items: items,
+      timeline: OrderTimelineBuilder.normalize(
+        parsedTimeline,
+        currentStatus: status,
+        createdAt: createdAt,
+      ),
+      shipperId: raw['shipperId']?.toString(),
+      shipperName: raw['shipperName']?.toString(),
+      shipperPhone: raw['shipperPhone']?.toString(),
+      deliveryAddress: raw['deliveryAddress']?.toString(),
+      paymentMethod: raw['paymentMethod']?.toString(),
+      paymentStatus: raw['paymentStatus']?.toString(),
+      codAmount: (raw['codAmount'] as num?)?.toDouble() ?? 0,
+      codCollected: raw['codCollected'] == true,
+      createdAt: createdAt,
     );
   }
 

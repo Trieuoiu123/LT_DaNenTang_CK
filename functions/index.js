@@ -47,11 +47,19 @@ exports.aiChat = onRequest(
           ? conversationIdInput.trim()
           : `conv_${Date.now()}`;
 
-      // RAG: lấy tối đa 50 nguyên liệu hiện có từ Firestore làm ngữ cảnh gợi ý
-      const ingredientsSnap = await db.collection('ingredients').limit(50).get();
+      // RAG: lấy nguyên liệu & món ăn hiện có từ Firestore làm ngữ cảnh gợi ý
+      const [ingredientsSnap, dishesSnap] = await Promise.all([
+        db.collection('ingredients').limit(70).get(),
+        db.collection('dishes').limit(50).get(),
+      ]);
       const catalog = ingredientsSnap.docs.map((doc) => ({
         ma_nguyen_lieu: doc.id,
         ...doc.data(),
+      }));
+      const dishes = dishesSnap.docs.map((doc) => ({
+        ma_mon_an: doc.id,
+        ten_mon_an: doc.data().ten_mon_an || '',
+        hinh_anh: doc.data().hinh_anh || '',
       }));
 
       const apiKey = geminiApiKey.value() || process.env.GEMINI_API_KEY;
@@ -68,8 +76,8 @@ exports.aiChat = onRequest(
         generationConfig: {
           responseMimeType: 'application/json',
         },
-        systemInstruction: `Bạn là trợ lý đi chợ thông minh DNGO.
-Hãy trả lời bằng tiếng Việt ngắn gọn, hữu ích và LUÔN trả về JSON hợp lệ theo schema:
+        systemInstruction: `Bạn là trợ lý đi chợ & đầu bếp thông minh DNGO.
+Hãy trả lời bằng tiếng Việt hữu ích và LUÔN trả về JSON hợp lệ theo schema:
 {
   "response_type": "text" | "suggestions",
   "message": "câu trả lời cho người dùng",
@@ -78,6 +86,8 @@ Hãy trả lời bằng tiếng Việt ngắn gọn, hữu ích và LUÔN trả 
     "nguyen_lieu": [{"ma_nguyen_lieu": "", "ten_nguyen_lieu": "", "don_vi": "", "dinh_luong": ""}]
   }
 }
+Khi người dùng hỏi công thức hoặc cách làm món ăn, trường "message" PHẢI trình bày đầy đủ: Thời gian nấu & khẩu phần, Nguyên liệu & định lượng, Sơ chế, và Các bước nấu chi tiết đánh số (Bước 1, Bước 2, Bước 3...).
+Danh sách món ăn trong DNGO: ${JSON.stringify(dishes)}
 Danh sách nguyên liệu tham khảo trong chợ: ${JSON.stringify(catalog)}`,
       });
 
@@ -160,13 +170,28 @@ Danh sách nguyên liệu tham khảo trong chợ: ${JSON.stringify(catalog)}`,
           })
         : [];
 
+      const enrichedDishes = Array.isArray(rawSuggestions.mon_an)
+        ? rawSuggestions.mon_an.map((d) => {
+            const id = (d && d.ma_mon_an ? d.ma_mon_an : '').toString();
+            const title = (d && d.ten_mon_an ? d.ten_mon_an : '').toString();
+            const matched =
+              dishes.find((m) => m.ma_mon_an === id) ||
+              dishes.find((m) => title && m.ten_mon_an.toLowerCase().includes(title.toLowerCase()));
+            return {
+              ma_mon_an: matched ? matched.ma_mon_an : id,
+              ten_mon_an: matched ? matched.ten_mon_an : title,
+              hinh_anh: (d && d.hinh_anh ? d.hinh_anh : matched ? matched.hinh_anh : '').toString(),
+            };
+          })
+        : [];
+
       return res.status(200).json({
         success: true,
         response_type: parsed.response_type || 'text',
         message: parsed.message || '',
         conversation_id: conversationId,
         suggestions: {
-          mon_an: Array.isArray(rawSuggestions.mon_an) ? rawSuggestions.mon_an : [],
+          mon_an: enrichedDishes,
           nguyen_lieu: enrichedIngredients,
         },
       });

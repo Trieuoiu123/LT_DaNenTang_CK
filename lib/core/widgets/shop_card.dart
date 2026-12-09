@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'dngo_image.dart';
 
 /// Shop Card Widget
 /// Hiển thị thông tin gian hàng dạng card nhỏ
@@ -43,36 +44,13 @@ class ShopCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Shop Image
-            ClipRRect(
+            DngoImage(
+              imagePath: shopImage,
+              width: double.infinity,
+              height: 80,
+              fit: BoxFit.cover,
               borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-              child: shopImage != null && shopImage!.isNotEmpty
-                  ? Image.network(
-                      shopImage!,
-                      width: double.infinity,
-                      height: 80,
-                      fit: BoxFit.cover,
-                      loadingBuilder: (context, child, loadingProgress) {
-                        if (loadingProgress == null) return child;
-                        return Container(
-                          width: double.infinity,
-                          height: 80,
-                          color: Colors.grey[200],
-                          child: Center(
-                            child: CircularProgressIndicator(
-                              value: loadingProgress.expectedTotalBytes != null
-                                  ? loadingProgress.cumulativeBytesLoaded /
-                                      loadingProgress.expectedTotalBytes!
-                                  : null,
-                              strokeWidth: 2,
-                            ),
-                          ),
-                        );
-                      },
-                      errorBuilder: (context, error, stackTrace) {
-                        return _buildPlaceholderImage();
-                      },
-                    )
-                  : _buildPlaceholderImage(),
+              fallbackWidget: _buildPlaceholderImage(),
             ),
             
             // Shop Info

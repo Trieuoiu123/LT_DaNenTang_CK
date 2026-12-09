@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../../core/config/route_name.dart';
 import '../../../../../core/router/app_router.dart';
+import '../../../../../core/widgets/dngo_image.dart';
 import '../cubit/ingredient_cubit.dart';
 import '../cubit/ingredient_state.dart';
 
@@ -367,21 +368,17 @@ class _SellerIngredientView extends StatelessWidget {
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(color: Colors.grey[200]!),
                       ),
-                      child: ClipRRect(
+                      child: DngoImage(
+                        imagePath: ingredient.imageUrl,
+                        width: 80,
+                        height: 80,
+                        fit: BoxFit.cover,
                         borderRadius: BorderRadius.circular(12),
-                        child: Image.network(
-                          ingredient.imageUrl,
+                        fallbackWidget: Container(
                           width: 80,
                           height: 80,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) {
-                            return Container(
-                              width: 80,
-                              height: 80,
-                              color: Colors.grey[100],
-                              child: Icon(Icons.image, size: 32, color: Colors.grey[400]),
-                            );
-                          },
+                          color: Colors.grey[100],
+                          child: Icon(Icons.image, size: 32, color: Colors.grey[400]),
                         ),
                       ),
                     ),

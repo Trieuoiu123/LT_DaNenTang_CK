@@ -1,4 +1,4 @@
-import 'package:dngo/core/config/app_config.dart';
+import 'package:dngo/core/utils/catalog_image_resolver.dart';
 
 /// Model cho Nguyên Liệu
 class NguyenLieuModel {
@@ -42,11 +42,7 @@ class NguyenLieuModel {
   }
 
   static String _parseImageUrl(dynamic value) {
-    if (value == null || value.toString().isEmpty) return '';
-    final path = value.toString();
-    if (path.startsWith('http')) return path;
-    final imageBaseUrl = AppConfig.imageBaseUrl;
-    return '$imageBaseUrl${path.startsWith('/') ? '' : '/'}$path';
+    return CatalogImageResolver.resolveImagePath(value);
   }
 
   Map<String, dynamic> toJson() {

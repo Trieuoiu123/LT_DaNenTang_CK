@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../config/route_name.dart';
+import 'dngo_image.dart';
 
 /// Shared Product Card Widget
 /// Used in both Product Screen and Product Detail Screen
@@ -40,22 +41,13 @@ class ProductCard extends StatelessWidget {
           children: [
             Stack(
               children: [
-                ClipRRect(
+                DngoImage(
+                  imagePath: imagePath,
+                  width: double.infinity,
+                  height: 100,
+                  fit: BoxFit.cover,
+                  fallbackAsset: 'assets/img/order_dish_image.png',
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
-                  child: Image.asset(
-                    imagePath,
-                    width: double.infinity,
-                    height: 100,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) {
-                      return Container(
-                        width: double.infinity,
-                        height: 100,
-                        color: Colors.grey[300],
-                        child: const Icon(Icons.image, size: 40),
-                      );
-                    },
-                  ),
                 ),
                 Positioned(
                   top: 8,

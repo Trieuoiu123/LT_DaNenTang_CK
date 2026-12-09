@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'dngo_image.dart';
 
 /// Widget card cho kết quả tìm kiếm
 class SearchResultCard extends StatelessWidget {
@@ -85,28 +86,13 @@ class SearchResultCard extends StatelessWidget {
   }
 
   Widget _buildImage() {
-    return ClipRRect(
+    return DngoImage(
+      imagePath: imageUrl,
+      width: 60,
+      height: 60,
+      fit: BoxFit.cover,
       borderRadius: BorderRadius.circular(8),
-      child: imageUrl != null && imageUrl!.isNotEmpty
-          ? Image.network(
-              imageUrl!,
-              width: 60,
-              height: 60,
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) => _buildPlaceholder(),
-              loadingBuilder: (context, child, loadingProgress) {
-                if (loadingProgress == null) return child;
-                return Container(
-                  width: 60,
-                  height: 60,
-                  color: Colors.grey[200],
-                  child: const Center(
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                );
-              },
-            )
-          : _buildPlaceholder(),
+      fallbackWidget: _buildPlaceholder(),
     );
   }
 

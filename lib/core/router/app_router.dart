@@ -17,8 +17,11 @@ import '../../feature/admin/map/presentation/screen/admin_map_screen.dart';
 import '../../feature/admin/map/update/presentation/screen/update_stall_screen.dart';
 import '../models/market_map_model.dart';
 import '../../feature/admin/seller/presentation/screen/seller_management_screen.dart';
+import '../../feature/admin/tax_ledger/presentation/screen/admin_ledger_screen.dart';
+import '../../feature/admin/tax_ledger/presentation/screen/admin_tax_screen.dart';
 import '../../feature/admin/user/presentation/screen/admin_user_screen.dart';
 import '../../feature/admin/market/presentation/screen/market_info_screen.dart';
+import '../../feature/shipper/presentation/screen/shipper_main_screen.dart';
 import '../config/route_name.dart';
 import '../../feature/splash/presentation/screen/splash_page.dart';
 import '../../feature/login/presentation/screen/login_page.dart';
@@ -202,6 +205,17 @@ class AppRouter {
 
       case RouteName.adminMarketInfo:
         return _buildRoute(settings, const MarketInfoScreen());
+
+      case RouteName.adminTaxes:
+        return _buildRoute(settings, const AdminTaxScreen());
+
+      case RouteName.adminLedger:
+        return _buildRoute(settings, const AdminLedgerScreen());
+
+      // Shipper Routes
+      case RouteName.shipperMain:
+        final initialTab = settings.arguments as int? ?? 0;
+        return _buildRoute(settings, ShipperMainScreen(initialTab: initialTab));
 
       default:
         return _buildRoute(settings, const _NotFoundScreen());

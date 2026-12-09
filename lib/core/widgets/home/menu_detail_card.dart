@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../feature/buyer/cart/domain/usecases/cart_usecases.dart';
 import '../../../feature/buyer/home/presentation/cubit/home_state.dart';
 import '../cart_badge_icon.dart';
+import '../dngo_image.dart';
 import '../../dependency/injection.dart';
 import '../../router/app_router.dart';
 import '../../config/route_name.dart';
@@ -49,21 +50,19 @@ class MenuDetailCard extends StatelessWidget {
               RouteName.productDetail,
               arguments: monAn.maMonAn,
             ),
-            child: ClipRRect(
+            child: DngoImage(
+              imagePath: monAn.hinhAnh,
+              width: double.infinity,
+              height: 100,
+              fit: BoxFit.cover,
               borderRadius: const BorderRadius.only(
                 topLeft: Radius.circular(12),
                 topRight: Radius.circular(12),
               ),
-              child: Image.network(
-                monAn.hinhAnh,
-                width: double.infinity,
+              fallbackWidget: Container(
                 height: 100,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) => Container(
-                  height: 100,
-                  color: Colors.grey[200],
-                  child: const Icon(Icons.restaurant, size: 40, color: Colors.grey),
-                ),
+                color: Colors.grey[200],
+                child: const Icon(Icons.restaurant, size: 40, color: Colors.grey),
               ),
             ),
           ),

@@ -134,7 +134,7 @@ class AuthRepositoryImpl implements AuthRepository {
     }
 
     final role = await getUserRole();
-    const supportedRoles = {'nguoi_mua', 'nguoi_ban', 'quan_ly_cho'};
+    const supportedRoles = {'nguoi_mua', 'nguoi_ban', 'quan_ly_cho', 'shipper'};
     if (role == null || !supportedRoles.contains(role)) {
       await logout();
       return const AuthSessionStatusEntity(isAuthenticated: false);

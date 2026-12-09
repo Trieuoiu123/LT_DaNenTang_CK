@@ -6,6 +6,7 @@ import '../../../../../../core/services/danh_muc_nguyen_lieu_service.dart';
 import '../../../../../../core/services/nguyen_lieu_service.dart';
 import '../../../../../../core/dependency/injection.dart';
 import '../../../../../../core/utils/app_logger.dart';
+import '../../../../../../core/utils/catalog_image_resolver.dart';
 import '../../../../../../core/utils/price_formatter.dart';
 import '../../../../../../core/widgets/cart_badge_icon.dart';
 import '../../../domain/usecases/get_categories_usecase.dart';
@@ -101,6 +102,7 @@ class IngredientCubit extends Cubit<IngredientState> {
       final ingredientResult = results[1] as Map<String, dynamic>;
       products = ingredientResult['products'] as List<Product>;
       shopNames = ingredientResult['shopNames'] as List<String>;
+      final hasMoreProducts = ingredientResult['hasMore'] as bool? ?? false;
 
       // Parse kết quả shops
       final shopsResult = results[2] as Map<String, dynamic>;
@@ -118,7 +120,7 @@ class IngredientCubit extends Cubit<IngredientState> {
         selectedBottomNavIndex: 3,
         cartItemCount: 0,
         currentPage: 1,
-        hasMoreProducts: true,
+        hasMoreProducts: hasMoreProducts,
         isLoadingMore: false,
         selectedMarketMa: selectedMarketMa,
       ));
@@ -180,7 +182,7 @@ class IngredientCubit extends Cubit<IngredientState> {
     try {
       if (_getIngredientsUseCase != null) {
         final entities = await _getIngredientsUseCase!(
-          GetIngredientsParams(page: 1, limit: 50, marketId: maCho),
+          GetIngredientsParams(page: 1, limit: 100, marketId: maCho),
         );
         final products = entities.map((e) {
           final finalPriceStr = e.finalPrice?.toString();
@@ -196,7 +198,7 @@ class IngredientCubit extends Cubit<IngredientState> {
           );
         }).toList();
         final shopNames = entities.map((e) => e.categoryName).toSet().toList();
-        return {'products': products, 'shopNames': shopNames};
+        return {'products': products, 'shopNames': shopNames, 'hasMore': false};
       }
     } catch (e) {
       AppLogger.warning('⚠️ UseCase getIngredients fallback REST: $e');
@@ -226,12 +228,16 @@ class IngredientCubit extends Cubit<IngredientState> {
             .map((nguyenLieu) => nguyenLieu.tenNhomNguyenLieu)
             .toSet()
             .toList();
-        return {'products': products, 'shopNames': shopNames};
+        return {
+          'products': products,
+          'shopNames': shopNames,
+          'hasMore': response.meta.hasNext,
+        };
       }
     } catch (e) {
       AppLogger.warning('⚠️ Lỗi khi fetch nguyên liệu: $e');
     }
-    return {'products': <Product>[], 'shopNames': <String>[]};
+    return {'products': <Product>[], 'shopNames': <String>[], 'hasMore': false};
   }
 
   /// Fetch shops trang đầu (nhanh, không block)
@@ -571,35 +577,17 @@ class IngredientCubit extends Cubit<IngredientState> {
     return true;
   }
 
-  /// Lấy đường dẫn hình ảnh
-  /// Nếu hinhAnh null hoặc empty, dùng ảnh mặc định
+  /// Lấy đường dẫn hình ảnh (hỗ trợ cả URL mạng và local asset `assets/...`)
   String _getImagePath(String? hinhAnh) {
-    if (hinhAnh == null || hinhAnh.isEmpty || hinhAnh == 'null') {
-      return 'assets/img/ingredient_product_1.png';
-    }
-    
-    // Kiểm tra xem có phải URL hợp lệ không
-    if (hinhAnh.startsWith('http://') || hinhAnh.startsWith('https://')) {
-      return hinhAnh;
-    }
-    
-    // Nếu không phải URL, có thể là đường dẫn local, dùng ảnh mặc định
-    return 'assets/img/ingredient_product_1.png';
+    final resolved = CatalogImageResolver.resolveImagePath(hinhAnh);
+    return resolved.isEmpty ? 'assets/img/ingredient.png' : resolved;
   }
 
   /// Lấy đường dẫn hình ảnh hợp lệ (cho shop/gian hàng)
   /// Trả về null nếu không có ảnh hợp lệ để widget tự hiển thị placeholder
   String? _getValidImagePath(String? hinhAnh) {
-    if (hinhAnh == null || hinhAnh.isEmpty || hinhAnh == 'null') {
-      return null;
-    }
-    
-    // Chỉ trả về nếu là URL hợp lệ
-    if (hinhAnh.startsWith('http://') || hinhAnh.startsWith('https://')) {
-      return hinhAnh;
-    }
-    
-    return null;
+    final resolved = CatalogImageResolver.resolveImagePath(hinhAnh);
+    return resolved.isEmpty ? null : resolved;
   }
 
   /// Tạo badge text dựa trên số gian hàng

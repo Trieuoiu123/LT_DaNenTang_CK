@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../core/models/chat_ai_model.dart';
 import '../../../core/utils/price_formatter.dart';
+import '../dngo_image.dart';
 
 /// Widget hiển thị card nguyên liệu suggestion từ AI
 class NguyenLieuSuggestionCard extends StatelessWidget {
@@ -40,7 +41,7 @@ class NguyenLieuSuggestionCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Hình ảnh nguyên liệu
+            // Hình ảnh nguyên liệu (hỗ trợ cả asset local và URL)
             Container(
               width: 160,
               height: 100,
@@ -48,29 +49,13 @@ class NguyenLieuSuggestionCard extends StatelessWidget {
                 color: Color(0xFFF5F5F5),
                 borderRadius: BorderRadius.vertical(top: Radius.circular(8)),
               ),
-              child: ClipRRect(
+              child: DngoImage(
+                imagePath: nguyenLieu.hinhAnh,
+                width: 160,
+                height: 100,
+                fit: BoxFit.cover,
+                fallbackAsset: 'assets/img/ingredient.png',
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
-                child: nguyenLieu.hinhAnh != null && nguyenLieu.hinhAnh!.isNotEmpty
-                    ? Image.network(
-                        nguyenLieu.hinhAnh!,
-                        width: 160,
-                        height: 100,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) => const Center(
-                          child: Icon(
-                            Icons.shopping_basket,
-                            size: 40,
-                            color: Color(0xFF00B40F),
-                          ),
-                        ),
-                      )
-                    : const Center(
-                        child: Icon(
-                          Icons.shopping_basket,
-                          size: 40,
-                          color: Color(0xFF00B40F),
-                        ),
-                      ),
               ),
             ),
             

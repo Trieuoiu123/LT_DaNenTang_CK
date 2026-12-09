@@ -66,6 +66,8 @@ class _LoginViewState extends State<LoginView> {
             AppRouter.navigateAndRemoveUntil(context, RouteName.adminHome);
           } else if (vaiTro == 'nguoi_ban') {
             AppRouter.navigateAndRemoveUntil(context, RouteName.sellerMain);
+          } else if (vaiTro == 'shipper') {
+            AppRouter.navigateAndRemoveUntil(context, RouteName.shipperMain);
           } else {
             AppRouter.navigateAndRemoveUntil(context, RouteName.main);
           }

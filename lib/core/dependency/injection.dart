@@ -35,6 +35,11 @@ import '../../feature/admin/map/presentation/cubit/admin_map_cubit.dart';
 import '../../feature/admin/map/update/presentation/cubit/update_stall_cubit.dart';
 import '../../feature/admin/market/presentation/cubit/market_info_cubit.dart';
 import '../../feature/admin/seller/presentation/cubit/seller_management_cubit.dart';
+import '../../feature/admin/tax_ledger/data/datasources/firebase_market_finance_datasource.dart';
+import '../../feature/admin/tax_ledger/data/repositories/market_finance_repository_impl.dart';
+import '../../feature/admin/tax_ledger/domain/repositories/market_finance_repository.dart';
+import '../../feature/admin/tax_ledger/domain/usecases/market_finance_usecases.dart';
+import '../../feature/admin/tax_ledger/presentation/cubit/admin_finance_cubit.dart';
 import '../../feature/admin/user/presentation/cubit/admin_user_cubit.dart';
 import '../../feature/auth/data/datasources/firebase_auth_datasource.dart';
 import '../../feature/auth/data/repositories/auth_repository_impl.dart';
@@ -100,6 +105,11 @@ import '../../feature/seller/main/presentation/cubit/seller_main_cubit.dart';
 import '../../feature/seller/order/presentation/cubit/order_cubit.dart';
 import '../../feature/seller/revenue/presentation/cubit/revenue_cubit.dart';
 import '../../feature/seller/user/presentation/cubit/user_cubit.dart';
+import '../../feature/shipper/data/datasources/firebase_shipper_datasource.dart';
+import '../../feature/shipper/data/repositories/shipper_repository_impl.dart';
+import '../../feature/shipper/domain/repositories/shipper_repository.dart';
+import '../../feature/shipper/domain/usecases/shipper_usecases.dart';
+import '../../feature/shipper/presentation/cubit/shipper_cubit.dart';
 import '../../feature/signup/presentation/cubit/signup_cubit.dart';
 import '../../feature/splash/presentation/cubit/splash_cubit.dart';
 import '../../feature/user/presentation/cubit/user_cubit.dart';
@@ -305,6 +315,26 @@ Future<void> initDependencies() async {
     ),
   );
 
+  getIt.registerLazySingleton<ShipperRepository>(
+    () => ShipperRepositoryImpl(
+      firebaseDataSource: FirebaseBootstrap.isInitialized
+          ? FirebaseShipperDataSource()
+          : null,
+      localDb: localDatabaseService,
+      connectivityService: connectivityService,
+    ),
+  );
+
+  getIt.registerLazySingleton<MarketFinanceRepository>(
+    () => MarketFinanceRepositoryImpl(
+      firebaseDataSource: FirebaseBootstrap.isInitialized
+          ? FirebaseMarketFinanceDataSource()
+          : null,
+      localDb: localDatabaseService,
+      connectivityService: connectivityService,
+    ),
+  );
+
   // Đăng ký SyncManager handlers để đồng bộ hàng đợi Offline -> Online với ConflictResolver
   syncManager.registerHandler('cart', (item, resolver) async {
     final model = CartItemModel.fromJson(item.payload);
@@ -437,6 +467,25 @@ Future<void> initDependencies() async {
   getIt.registerLazySingleton(() => ScanShoppingListImageUseCase(getIt<OnDeviceAiRepository>()));
   getIt.registerLazySingleton(() => ParseShoppingListTextUseCase(getIt<OnDeviceAiRepository>()));
   getIt.registerLazySingleton(() => GetAiScanHistoryUseCase(getIt<OnDeviceAiRepository>()));
+
+  // Shipper UseCases
+  getIt.registerLazySingleton(() => GetAvailableShipperOrdersUseCase(getIt<ShipperRepository>()));
+  getIt.registerLazySingleton(() => GetMyActiveShipperOrdersUseCase(getIt<ShipperRepository>()));
+  getIt.registerLazySingleton(() => GetShipperHistoryUseCase(getIt<ShipperRepository>()));
+  getIt.registerLazySingleton(() => AcceptShipperOrderUseCase(getIt<ShipperRepository>()));
+  getIt.registerLazySingleton(() => MarkStallPickedUpUseCase(getIt<ShipperRepository>()));
+  getIt.registerLazySingleton(() => StartShippingUseCase(getIt<ShipperRepository>()));
+  getIt.registerLazySingleton(() => CompleteDeliveryUseCase(getIt<ShipperRepository>()));
+  getIt.registerLazySingleton(() => ReportDeliveryIssueUseCase(getIt<ShipperRepository>()));
+  getIt.registerLazySingleton(() => GetShipperWalletUseCase(getIt<ShipperRepository>()));
+  getIt.registerLazySingleton(() => SubmitCodSettlementUseCase(getIt<ShipperRepository>()));
+
+  // Admin Tax & Ledger UseCases
+  getIt.registerLazySingleton(() => GetTaxOverviewUseCase(getIt<MarketFinanceRepository>()));
+  getIt.registerLazySingleton(() => CollectStallTaxUseCase(getIt<MarketFinanceRepository>()));
+  getIt.registerLazySingleton(() => GetMarketLedgerUseCase(getIt<MarketFinanceRepository>()));
+  getIt.registerLazySingleton(() => AddMarketLedgerEntryUseCase(getIt<MarketFinanceRepository>()));
+  getIt.registerLazySingleton(() => const GenerateTaxCsvUseCase());
 
   // ==================== BLoCs / Cubits (Factories) ====================
   getIt.registerFactory<LoginCubit>(
@@ -611,6 +660,29 @@ Future<void> initDependencies() async {
     () => SellerRevenueCubit(
       revenueService: getIt<RevenueService>(),
       orderService: getIt<SellerOrderService>(),
+    ),
+  );
+  getIt.registerFactory<ShipperCubit>(
+    () => ShipperCubit(
+      getAvailableOrders: getIt<GetAvailableShipperOrdersUseCase>(),
+      getActiveOrders: getIt<GetMyActiveShipperOrdersUseCase>(),
+      getHistory: getIt<GetShipperHistoryUseCase>(),
+      acceptOrder: getIt<AcceptShipperOrderUseCase>(),
+      markStallPickedUp: getIt<MarkStallPickedUpUseCase>(),
+      startShipping: getIt<StartShippingUseCase>(),
+      completeDelivery: getIt<CompleteDeliveryUseCase>(),
+      reportIssue: getIt<ReportDeliveryIssueUseCase>(),
+      getWallet: getIt<GetShipperWalletUseCase>(),
+      submitSettlement: getIt<SubmitCodSettlementUseCase>(),
+    ),
+  );
+  getIt.registerFactory<AdminFinanceCubit>(
+    () => AdminFinanceCubit(
+      getTaxOverview: getIt<GetTaxOverviewUseCase>(),
+      collectTax: getIt<CollectStallTaxUseCase>(),
+      getLedger: getIt<GetMarketLedgerUseCase>(),
+      addLedgerEntry: getIt<AddMarketLedgerEntryUseCase>(),
+      generateTaxCsv: getIt<GenerateTaxCsvUseCase>(),
     ),
   );
 

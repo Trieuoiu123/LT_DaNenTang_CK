@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:intl/intl.dart';
+import 'package:dngo/core/widgets/dngo_image.dart';
 import '../../../../../seller/ingredient/presentation/cubit/ingredient_state.dart';
 import '../cubit/update_ingredient_cubit.dart';
 import '../cubit/update_ingredient_state.dart';
@@ -341,19 +342,16 @@ class _UpdateIngredientViewState extends State<_UpdateIngredientView> {
             borderRadius: BorderRadius.circular(12),
             child: localFile != null
                 ? Image.file(localFile, fit: BoxFit.cover)
-                : (networkUrl != null && networkUrl.isNotEmpty)
-                    ? Image.network(
-                        networkUrl,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => Container(
-                          color: Colors.grey[200],
-                          child: const Icon(Icons.image, color: Colors.grey),
-                        ),
-                      )
-                    : Container(
-                        color: Colors.grey[200],
-                        child: const Icon(Icons.image, color: Colors.grey),
-                      ),
+                : DngoImage(
+                    imagePath: networkUrl,
+                    width: 80,
+                    height: 80,
+                    fit: BoxFit.cover,
+                    fallbackWidget: Container(
+                      color: Colors.grey[200],
+                      child: const Icon(Icons.image, color: Colors.grey),
+                    ),
+                  ),
           ),
         ),
         if (onRemove != null)

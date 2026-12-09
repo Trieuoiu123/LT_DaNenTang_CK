@@ -181,6 +181,13 @@ class SplashView extends StatelessWidget {
             context,
             RouteName.sellerMain,
           );
+        } else if (role == 'shipper') {
+          // Shipper -> Shipper Home
+          debugPrint('[SPLASH_PAGE] ➡️ Navigating to SHIPPER home (RouteName.shipperMain)');
+          AppRouter.navigateAndRemoveUntil(
+            context,
+            RouteName.shipperMain,
+          );
         } else if (role == 'nguoi_mua') {
           // Người mua -> Buyer Home
           debugPrint('[SPLASH_PAGE] ➡️ Navigating to BUYER home (RouteName.main)');

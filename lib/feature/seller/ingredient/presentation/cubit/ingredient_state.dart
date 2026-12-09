@@ -1,5 +1,5 @@
 import 'package:equatable/equatable.dart';
-import 'package:dngo/core/config/app_config.dart';
+import 'package:dngo/core/utils/catalog_image_resolver.dart';
 
 /// Model đại diện cho một nguyên liệu/sản phẩm của người bán
 class SellerIngredient extends Equatable {
@@ -43,12 +43,7 @@ class SellerIngredient extends Equatable {
   }
 
   static String _parseImageUrl(dynamic value) {
-    if (value == null || value.toString().isEmpty) return '';
-    final path = value.toString();
-    if (path.startsWith('http')) return path;
-    
-    final baseUrl = AppConfig.imageBaseUrl;
-    return '$baseUrl${path.startsWith('/') ? '' : '/'}$path';
+    return CatalogImageResolver.resolveImagePath(value);
   }
 
   /// Format giá tiền

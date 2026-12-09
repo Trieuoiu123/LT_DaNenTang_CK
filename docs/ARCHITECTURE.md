@@ -89,3 +89,11 @@ flowchart TD
 - **Đa nền tảng an toàn (`dart.library.io` conditional import):**
   - `mlkit_vision_engine_io.dart` chạy Google ML Kit native trên Android/iOS (không cần API key, hoạt động 100% offline).
   - `mlkit_vision_engine_stub.dart` đảm bảo `flutter build web` và unit test trên Desktop chạy sạch không bị lỗi thư viện C++/native.
+
+---
+
+## 4. Vòng đời 4 Vai trò, Order Activity Timeline & Tài chính Quản lý Chợ
+
+- **Order Activity Timeline (`OrderTimelineBuilder` & `OrderTimelineWidget`):** Chuẩn hóa chuỗi sự kiện `placed → confirmed → shipper_accepted → picked_up → shipping → delivered / cancelled / delivery_failed` xuyên suốt giữa **Người mua**, **Tiểu thương** và **Shipper**, tự động tổng hợp các mốc tối thiểu cho đơn hàng cũ chưa có mảng `timeline`.
+- **Module Shipper (`lib/feature/shipper/`):** Triển khai Clean Architecture đầy đủ (Domain/Data/Presentation) cho phép lọc đơn theo chợ, nhận đơn, tick lấy hàng từng sạp, mở chỉ đường Google Maps, xác nhận thu COD, báo sự cố và đối soát COD (`cod_settlements`).
+- **Module Thu thuế & Sổ chợ (`lib/feature/admin/tax_ledger/`):** Theo dõi trạng thái thu thuế gian hàng theo tháng (`tax_receipts`), tự động hạch toán vào sổ chợ (`market_ledger`), thêm bút toán thu/chi và xuất báo cáo CSV chuẩn RFC-4180 kèm UTF-8 BOM (`csv_exporter_io.dart` / `csv_exporter_stub.dart`).
