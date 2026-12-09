@@ -1,16 +1,88 @@
-# DNGO
+# DNGO — Ứng dụng Đi Chợ Online Đa Nền Tảng (Flutter + Firebase + On-Device AI)
 
-A new Flutter project.
+**DNGO** là ứng dụng đi chợ trực tuyến đa nền tảng (Android / iOS / Web / Windows) kết nối **Người mua**, **Tiểu thương / Gian hàng** và **Ban quản lý chợ truyền thống**, tích hợp **Trợ lý AI nấu ăn (Gemini 2.5 Flash)**, **Nhận diện nguyên liệu & Quét danh sách đi chợ On-Device AI (Google ML Kit)** và cơ chế **Offline-First Sync**.
 
-## Getting Started
+---
 
-This project is a starting point for a Flutter application.
+## Tài liệu & Interactive Prototype (M1–M3)
 
-A few resources to get you started if this is your first Flutter project:
+| Hạng mục | Mô tả | Liên kết |
+| --- | --- | --- |
+| **Interactive Prototype** | Bản mẫu giao diện tương tác trực tiếp trên trình duyệt (HTML/CSS/JS thuần, đầy đủ các màn hình Buyer / AI Scanner / Seller / Admin & bộ mô phỏng Offline Sync) | [Mở Prototype tương tác (`docs/prototype/index.html`)](docs/prototype/index.html) |
+| **Báo cáo M1** | Đề xuất dự án, Phân tích bài toán, User Stories, Yêu cầu chức năng/phi chức năng, User Flow & ERD Firestore | [`docs/REPORT_M1_PROPOSAL.md`](docs/REPORT_M1_PROPOSAL.md) |
+| **Kiến trúc hệ thống (M2–M3)** | Clean Architecture, Dependency Rule, GetIt DI, On-Device ML Kit Pipeline & Offline Sync Engine | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) |
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+---
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## 1. Đề xuất dự án & Yêu cầu nghiệp vụ (Report 1 - M1)
+
+### 1.1 Bài toán thực tế & Giải pháp
+- **Vấn đề:** Người tiêu dùng hiện đại gặp khó khăn khi cân đối thời gian đi chợ truyền thống, thiếu thông tin minh bạch về giá tại từng sạp và thường mất thời gian lên thực đơn theo ngày. Tiểu thương chợ truyền thống chưa có công cụ quản lý tồn kho và nhận đơn trực tuyến gọn nhẹ.
+- **Giải pháp DNGO:** Số hóa khu chợ địa phương theo từng **Khu vực → Chợ → Sạp hàng → Nguyên liệu**, kết hợp hai lớp AI:
+  1. **On-Device AI (Google ML Kit):** Nhận diện nguyên liệu qua ảnh (`google_mlkit_image_labeling`) và bóc tách danh sách đi chợ viết tay/ảnh chụp hóa đơn (`google_mlkit_text_recognition`) hoàn toàn offline ngay trên thiết bị, không cần API key.
+  2. **Trợ lý AI Nấu ăn:** Tư vấn thực đơn và gợi ý combo nguyên liệu bán trực tiếp tại các gian hàng trong chợ.
+
+### 1.2 Phân quyền nghiệp vụ (3 vai trò)
+1. **Người mua (`nguoi_mua`):**
+   - Đăng nhập / Đăng ký (Firebase Auth), tự động điều hướng theo vai trò.
+   - Chọn khu vực / chợ, tìm kiếm & lọc nguyên liệu theo danh mục hoặc sạp hàng.
+   - Sử dụng Trợ lý AI nấu ăn và Quét AI On-Device để tự động tìm nguyên liệu khớp & thêm vào giỏ.
+   - Quản lý giỏ hàng (kể cả khi ngoại tuyến), đặt hàng, thanh toán COD / VNPay, theo dõi & hủy đơn hàng, đánh giá gian hàng, chat realtime với tiểu thương.
+2. **Người bán (`nguoi_ban`):**
+   - Xem Dashboard KPI doanh thu, đơn hàng mới, cảnh báo nguyên liệu sắp hết hàng (`< 10`).
+   - Thêm / sửa / cập nhật tồn kho nguyên liệu tại gian hàng của mình.
+   - Xác nhận / cập nhật trạng thái đơn hàng và theo dõi thống kê doanh thu.
+3. **Quản lý chợ (`quan_ly_cho`):**
+   - Giám sát tổng quan số sạp hàng, người bán và trạng thái chợ.
+   - Quản lý sơ đồ mặt bằng chợ tương tác (`flutter_map`), cấp phát / chỉnh sửa vị trí sạp.
+   - Quản lý danh sách tiểu thương & thông tin hồ sơ.
+
+---
+
+## 2. Kiến trúc hệ thống & Cơ sở dữ liệu (Report 2 - M2)
+
+### 2.1 Clean Architecture & Dependency Injection (`get_it`)
+Mỗi module tính năng (`auth`, `buyer/cart`, `buyer/ingredient`, `buyer/order`, `buyer/review`, `buyer/home`, `buyer/ai_scanner`, `chat`) được tổ chức tách biệt thành 3 tầng:
+- **`domain/`**: Thuần Dart (`entities`, `repositories` interface, `usecases`), **không** phụ thuộc `flutter`, `cloud_firestore`, `firebase_auth`, `sqflite` hay `dio`.
+- **`data/`**: `datasources` (Firebase / ML Kit / Local SQLite / REST fallback), `models` (DTO chuyển đổi Firestore/JSON), và `repositories` implementation.
+- **`presentation/`**: `screen` / `widgets` và `cubit` (`flutter_bloc`), chỉ tương tác thông qua Domain UseCases và Entities.
+- Toàn bộ phụ thuộc được đăng ký tập trung tại `lib/core/dependency/injection.dart` bằng `GetIt`.
+
+### 2.2 Firebase Authentication & Cloud Firestore
+- **Project ID:** `dngo-market-app` (`lib/firebase_options.dart`, `android/app/google-services.json`).
+- **Firestore Collections:** `users`, `markets`, `stalls`, `categories`, `ingredients` (35+ nguyên liệu thực tế), `dishes`, `carts/{uid}/items`, `orders`, `reviews`, `chat_sessions/{id}/messages`, `chat_rooms/{roomId}/messages`.
+- **Bảo mật (`firestore.rules`):** Áp dụng RBAC chặt chẽ theo `users/{uid}.role` (`isOwner`, `isSeller`, `isAdmin`) và deploy Firestore Composite Indexes (`firestore.indexes.json`).
+
+---
+
+## 3. AI On-Device, Offline Sync & Automated Tests (Report 3 - M3)
+
+### 3.1 On-Device AI (`lib/feature/buyer/ai_scanner/`)
+- Tích hợp **Google ML Kit** (`google_mlkit_image_labeling` + `google_mlkit_text_recognition`) qua nền tảng trừu tượng `MlKitVisionEngine` (conditional import `io` / `stub` đảm bảo biên dịch sạch trên Android, iOS, Desktop và Flutter Web).
+- Kết hợp `IngredientSemanticMatcher` (từ điển ngữ nghĩa thực phẩm Anh–Việt + chuẩn hóa dấu tiếng Việt + bóc tách số lượng/đơn vị OCR) đối chiếu trực tiếp với kho nguyên liệu trong `IngredientRepository` (cả online lẫn offline cache).
+
+### 3.2 Cơ chế Offline-First Sync (`lib/core/offline/`)
+- **Lưu trữ cục bộ:** `LocalDatabaseService` sử dụng SQLite (`sqflite`) với 3 bảng `cache_records`, `cart_local`, `sync_queue` trên Mobile/Desktop và `SharedPreferences` trên Web; kết hợp Cloud Firestore Offline Persistence (`persistenceEnabled: true`).
+- **Giám sát mạng & Đồng bộ tự động:** `ConnectivityServiceImpl` (`connectivity_plus`) kích hoạt `SyncManager` tự động đẩy hàng đợi `sync_queue` (hỗ trợ `cart`, `review`, `order_cancel`, `chat_message`, tối đa 3 lần retry) và giải quyết xung đột bằng `ConflictResolver` (`lastWriteWins` / `serverWins` / `clientWins`).
+- **UI phản hồi:** `OfflineStatusBanner` hiển thị realtime trạng thái ngoại tuyến, số thao tác chờ đồng bộ và nút đồng bộ thủ công ngay trên thanh đầu ứng dụng.
+
+---
+
+## 4. Hướng dẫn cài đặt, kiểm thử & build
+
+```bash
+# 1. Cài đặt dependencies
+flutter pub get
+
+# 2. Kiểm tra phân tích tĩnh (0 errors, 0 warnings)
+flutter analyze
+
+# 3. Chạy toàn bộ Automated Tests (Unit + Widget + Integration E2E)
+flutter test
+
+# 4. Chạy ứng dụng trên Web / Chrome
+flutter run -d chrome --web-port=5555
+
+# 5. Build bản Web production
+flutter build web --no-tree-shake-icons
+```

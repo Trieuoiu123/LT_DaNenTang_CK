@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DNGO — Interactive Prototype (M1–M3)</title>
+  <style>
+    :root {
+      --primary: #00B40F;
+      --primary-light: #2CCE75;
+      --primary-dark: #008A0B;
+      --mint: #DCF9E4;
+      --blue: #0272BA;
+      --olive: #517907;
+      --bg: #F3F4F6;
+      --card: #FFFFFF;
+      --text: #111827;
+      --muted: #6B7280;
+      --border: #E5E7EB;
+      --danger: #EF4444;
+      --warning: #F59E0B;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      gap: 20px;
+      padding: 20px;
+      justify-content: center;
+      align-items: flex-start;
+      flex-wrap: wrap;
+    }
+
+    /* Sidebar control panel for reviewers */
+    .control-panel {
+      width: 340px;
+      background: var(--card);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+      border: 1px solid var(--border);
+    }
+
+    .control-panel h1 {
+      font-size: 18px;
+      color: var(--olive);
+      margin-bottom: 6px;
+    }
+    .control-panel p.subtitle {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 16px;
+      line-height: 1.4;
+    }
+
+    .section-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      font-weight: 700;
+      margin: 14px 0 8px;
+    }
+
+    .nav-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .nav-btn {
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      background: #FAFAFA;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.15s ease;
+    }
+    .nav-btn:hover { border-color: var(--primary); color: var(--primary); }
+    .nav-btn.active {
+      background: var(--mint);
+      border-color: var(--primary);
+      color: var(--primary-dark);
+    }
+
+    .sim-box {
+      background: #F9FAFB;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .toggle-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 600;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-weight: 600;
+      font-size: 12px;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    .btn:hover { opacity: 0.9; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-outline { background: #fff; color: var(--primary); border: 1px solid var(--primary); }
+    .btn-warning { background: var(--warning); color: #fff; }
+
+    /* Phone Viewport */
+    .phone-frame {
+      width: 390px;
+      height: 780px;
+      background: #fff;
+      border-radius: 32px;
+      border: 8px solid #1F2937;
+      box-shadow: 0 20px 48px rgba(0, 0, 0, 0.14);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .status-bar {
+      height: 28px;
+      background: #fff;
+      padding: 0 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      border-bottom: 1px solid #F3F4F6;
+      flex-shrink: 0;
+    }
+
+    .offline-banner {
+      padding: 7px 12px;
+      font-size: 11px;
+      font-weight: 600;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .offline-banner.offline { display: flex; background: #FEF3C7; color: #92400E; }
+    .offline-banner.syncing { display: flex; background: #DBEAFE; color: #1E40AF; }
+    .offline-banner.synced { display: flex; background: #DCFCE7; color: #166534; }
+
+    .screen-body {
+      flex: 1;
+      overflow-y: auto;
+      background: #fff;
+      position: relative;
+    }
+
+    .bottom-nav {
+      height: 62px;
+      border-top: 1px solid var(--border);
+      background: #fff;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      align-items: center;
+      flex-shrink: 0;
+    }
+    .bottom-nav.hidden { display: none; }
+
+    .bnav-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      font-size: 10px;
+      color: var(--muted);
+      cursor: pointer;
+      background: none;
+      border: none;
+      padding: 4px 0;
+      position: relative;
+    }
+    .bnav-item.active { color: var(--primary); font-weight: 700; }
+    .badge {
+      position: absolute;
+      top: 0;
+      right: 16px;
+      background: var(--danger);
+      color: #fff;
+      border-radius: 99px;
+      padding: 1px 5px;
+      font-size: 9px;
+      font-weight: 700;
+    }
+
+    /* App UI utility classes */
+    .pad { padding: 16px; }
+    .app-header {
+      padding: 14px 16px;
+      background: #fff;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      position: sticky;
+      top: 0;
+      z-index: 5;
+    }
+    .app-header h2 { font-size: 16px; font-weight: 700; }
+
+    .chat-box {
+      margin: 14px;
+      border: 1.5px solid var(--blue);
+      background: rgba(220, 249, 228, 0.5);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      min-height: calc(100% - 28px);
+    }
+    .chat-title {
+      text-align: center;
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--olive);
+      margin-bottom: 12px;
+    }
+    .msg {
+      max-width: 86%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-size: 13px;
+      line-height: 1.4;
+      margin-bottom: 8px;
+    }
+    .msg.bot { background: #fff; align-self: flex-start; border: 1px solid #E5E7EB; }
+    .msg.user { background: var(--blue); color: #fff; align-self: flex-end; }
+    .chat-input-row {
+      margin-top: auto;
+      display: flex;
+      gap: 8px;
+      padding-top: 10px;
+    }
+    .input {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 13px;
+      outline: none;
+    }
+    .input:focus { border-color: var(--primary); }
+
+    .card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+    .chip {
+      background: var(--mint);
+      color: var(--primary-dark);
+      border: 1px solid #A7F3D0;
+      padding: 4px 10px;
+      border-radius: 99px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .pill {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 99px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .pill-green { background: #DCFCE7; color: #166534; }
+    .pill-blue { background: #DBEAFE; color: #1E40AF; }
+    .pill-amber { background: #FEF3C7; color: #92400E; }
+
+    .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .kpi { background: #F9FAFB; border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+    .kpi .val { font-size: 18px; font-weight: 800; color: var(--primary-dark); margin-top: 4px; }
+    .kpi .lbl { font-size: 11px; color: var(--muted); }
+
+    .toast {
+      position: absolute;
+      bottom: 74px;
+      left: 16px;
+      right: 16px;
+      background: #111827;
+      color: #fff;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 12px;
+      text-align: center;
+      display: none;
+      z-index: 20;
+    }
+    .toast.show { display: block; }
+  </style>
+</head>
+<body>
+  <aside class="control-panel">
+    <h1>DNGO Interactive Prototype</h1>
+    <p class="subtitle">Bản mẫu tương tác cho 3 mốc báo cáo M1–M3 (Clean Architecture, Firebase, On-Device ML Kit AI & Offline Sync).</p>
+
+    <div class="section-title">1. Điều hướng nhanh màn hình</div>
+    <div class="nav-grid" id="screen-nav">
+      <button class="nav-btn" onclick="go('splash')">Splash Screen</button>
+      <button class="nav-btn" onclick="go('login')">Đăng nhập (3 Role)</button>
+      <button class="nav-btn active" onclick="go('home')">Trang chủ AI</button>
+      <button class="nav-btn" onclick="go('scanner')">Quét AI On-Device</button>
+      <button class="nav-btn" onclick="go('ingredients')">Nguyên liệu</button>
+      <button class="nav-btn" onclick="go('detail')">Chi tiết SP</button>
+      <button class="nav-btn" onclick="go('cart')">Giỏ hàng</button>
+      <button class="nav-btn" onclick="go('orders')">Đơn hàng</button>
+      <button class="nav-btn" onclick="go('chat')">Chat Tiểu thương</button>
+      <button class="nav-btn" onclick="go('seller')">Kênh Người bán</button>
+      <button class="nav-btn" onclick="go('admin')">Quản lý Chợ</button>
+    </div>
+
+    <div class="section-title">2. Giả lập Offline Sync (M3)</div>
+    <div class="sim-box">
+      <div class="toggle-row">
+        <span>Trạng thái mạng</span>
+        <button id="net-toggle" class="btn btn-primary" onclick="toggleNetwork()">Online</button>
+      </div>
+      <div style="font-size:12px; color:var(--muted);">
+        Hàng đợi đồng bộ (<code style="font-size:11px;">sync_queue</code>): <strong id="queue-count">0</strong> tác vụ
+      </div>
+      <div style="font-size:12px; color:var(--muted);">
+        Số món trong giỏ: <strong id="cart-count-panel">1</strong>
+      </div>
+      <button class="btn btn-outline" onclick="triggerSync()">Đồng bộ thủ công ngay</button>
+    </div>
+
+    <div class="section-title">3. Nhật ký tương tác</div>
+    <div id="event-log" style="font-size:11px; color:var(--muted); max-height:130px; overflow-y:auto; line-height:1.5;">
+      • Khởi tạo Prototype DNGO sẵn sàng.
+    </div>
+  </aside>
+
+  <main class="phone-frame">
+    <div class="status-bar">
+      <span>9:41</span>
+      <span id="role-badge" class="pill pill-green" style="font-size:10px;">Người mua</span>
+      <span id="status-net">5G • 100%</span>
+    </div>
+
+    <div id="offline-banner" class="offline-banner">
+      <span id="offline-banner-text">Đang ngoại tuyến</span>
+      <button class="btn btn-warning" style="padding:3px 8px; font-size:10px;" onclick="toggleNetwork()">Bật mạng</button>
+    </div>
+
+    <div id="screen-body" class="screen-body"></div>
+
+    <nav id="bottom-nav" class="bottom-nav">
+      <button class="bnav-item active" data-screen="home" onclick="go('home')"><span>🏠</span><span>Trang chủ</span></button>
+      <button class="bnav-item" data-screen="scanner" onclick="go('scanner')"><span>📷</span><span>Quét AI</span></button>
+      <button class="bnav-item" data-screen="cart" onclick="go('cart')">
+        <span>🛒</span><span>Giỏ hàng</span>
+        <span class="badge" id="cart-badge">1</span>
+      </button>
+      <button class="bnav-item" data-screen="ingredients" onclick="go('ingredients')"><span>🥬</span><span>Nguyên liệu</span></button>
+      <button class="bnav-item" data-screen="orders" onclick="go('orders')"><span>📦</span><span>Đơn hàng</span></button>
+    </nav>
+
+    <div id="toast" class="toast"></div>
+  </main>
+
+  <script>
+    const catalog = [
+      { id: 'NL01', name: 'Thịt ba chỉ bò Úc', cat: 'Thịt tươi sống', price: 220000, unit: '500g', stall: 'Sạp Thịt Cô Ba', tags: ['thit', 'bo', 'beef', 'meat'] },
+      { id: 'NL02', name: 'Cà chua Đà Lạt', cat: 'Rau củ quả', price: 25000, unit: '500g', stall: 'Vựa Rau Chú Bảy', tags: ['ca chua', 'tomato', 'vegetable', 'rau'] },
+      { id: 'NL03', name: 'Rau muống sạch', cat: 'Rau củ quả', price: 15000, unit: '1 bó', stall: 'Vựa Rau Chú Bảy', tags: ['rau muong', 'rau', 'vegetable', 'leaf'] },
+      { id: 'NL04', name: 'Tôm sú tươi sống', cat: 'Hải sản tươi sống', price: 185000, unit: '500g', stall: 'Hải Sản Đại Dương', tags: ['tom', 'shrimp', 'seafood'] },
+      { id: 'NL05', name: 'Trứng gà ta', cat: 'Trứng & Đậu', price: 38000, unit: '10 quả', stall: 'Sạp Thịt Cô Ba', tags: ['trung', 'egg'] },
+      { id: 'NL06', name: 'Thịt heo ba rọi', cat: 'Thịt tươi sống', price: 135000, unit: '500g', stall: 'Sạp Thịt Cô Ba', tags: ['thit heo', 'pork', 'meat'] }
+    ];
+
+    const state = {
+      screen: 'home',
+      role: 'nguoi_mua',
+      isOnline: true,
+      syncQueue: [],
+      cart: [{ ...catalog[0], qty: 1 }],
+      orders: [{ id: 'ORD-2026-01', total: 245000, status: 'cho_xac_nhan', items: 'Thịt ba chỉ bò Úc, Cà chua Đà Lạt' }],
+      selectedItem: catalog[0],
+      searchQuery: '',
+      aiMessages: [
+        { bot: true, text: 'Chào buổi sáng nguoimua, bạn muốn nấu món gì hôm nay?' }
+      ],
+      mlResult: null,
+      chatMessages: [
+        { me: false, text: 'Chào bạn, Sạp Thịt Cô Ba hôm nay có ba chỉ bò và sườn non rất tươi ạ!' }
+      ]
+    };
+
+    function logEvent(msg) {
+      const el = document.getElementById('event-log');
+      el.innerHTML = `<div>• ${msg}</div>` + el.innerHTML;
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2200);
+    }
+
+    function formatPrice(v) {
+      return v.toLocaleString('vi-VN') + 'đ';
+    }
+
+    function updateCounters() {
+      const totalQty = state.cart.reduce((s, x) => s + x.qty, 0);
+      document.getElementById('cart-badge').textContent = totalQty;
+      document.getElementById('cart-count-panel').textContent = totalQty;
+      document.getElementById('queue-count').textContent = state.syncQueue.length;
+      document.getElementById('status-net').textContent = state.isOnline ? '5G • 100%' : 'OFFLINE';
+      const netBtn = document.getElementById('net-toggle');
+      netBtn.textContent = state.isOnline ? 'Online' : 'Offline';
+      netBtn.className = state.isOnline ? 'btn btn-primary' : 'btn btn-warning';
+
+      const banner = document.getElementById('offline-banner');
+      const bText = document.getElementById('offline-banner-text');
+      banner.className = 'offline-banner';
+      if (!state.isOnline) {
+        banner.classList.add('offline');
+        bText.textContent = `Đang ngoại tuyến • ${state.syncQueue.length} thay đổi chờ đồng bộ`;
+      }
+    }
+
+    function toggleNetwork() {
+      state.isOnline = !state.isOnline;
+      logEvent(state.isOnline ? 'Kết nối mạng đã khôi phục.' : 'Chuyển sang chế độ Offline.');
+      updateCounters();
+      if (state.isOnline && state.syncQueue.length > 0) {
+        triggerSync();
+      } else {
+        render();
+      }
+    }
+
+    function triggerSync() {
+      if (!state.isOnline) {
+        showToast('Đang offline — chưa thể đồng bộ lên Firestore');
+        return;
+      }
+      if (state.syncQueue.length === 0) {
+        showToast('Tất cả dữ liệu đã đồng bộ');
+        return;
+      }
+      const banner = document.getElementById('offline-banner');
+      const bText = document.getElementById('offline-banner-text');
+      banner.className = 'offline-banner syncing';
+      bText.textContent = `Đang đồng bộ ${state.syncQueue.length} tác vụ (Last-Write-Wins)...`;
+
+      setTimeout(() => {
+        const count = state.syncQueue.length;
+        state.syncQueue = [];
+        updateCounters();
+        banner.className = 'offline-banner synced';
+        bText.textContent = `Đã đồng bộ thành công ${count} tác vụ lên Firestore`;
+        logEvent(`SyncManager hoàn tất đồng bộ ${count} mục trong sync_queue.`);
+        setTimeout(() => {
+          banner.className = 'offline-banner';
+        }, 2000);
+        render();
+      }, 700);
+    }
+
+    function addToCart(id) {
+      const prod = catalog.find(p => p.id === id);
+      if (!prod) return;
+      const existing = state.cart.find(c => c.id === id);
+      if (existing) existing.qty += 1;
+      else state.cart.push({ ...prod, qty: 1 });
+
+      if (!state.isOnline) {
+        state.syncQueue.push(`cart:upsert:${id}`);
+        logEvent(`Offline Write: lưu ${prod.name} vào cart_local & sync_queue.`);
+        showToast(`Đã lưu ${prod.name} vào bộ nhớ Offline`);
+      } else {
+        logEvent(`Đã thêm ${prod.name} vào giỏ (Firestore).`);
+        showToast(`Đã thêm ${prod.name} vào giỏ hàng`);
+      }
+      updateCounters();
+      render();
+    }
+
+    function go(screen) {
+      state.screen = screen;
+      document.querySelectorAll('#screen-nav .nav-btn').forEach(b => {
+        b.classList.toggle('active', b.getAttribute('onclick').includes(`'${screen}'`));
+      });
+      document.querySelectorAll('.bnav-item').forEach(b => {
+        b.classList.toggle('active', b.dataset.screen === screen);
+      });
+      const hideBnav = ['splash', 'login', 'seller', 'admin'].includes(screen);
+      document.getElementById('bottom-nav').classList.toggle('hidden', hideBnav);
+      render();
+    }
+
+    function sendAiChat() {
+      const inp = document.getElementById('ai-chat-input');
+      const q = (inp.value || '').trim();
+      if (!q) return;
+      state.aiMessages.push({ bot: false, text: q });
+      inp.value = '';
+      if (!state.isOnline) {
+        state.aiMessages.push({ bot: true, text: 'Bạn đang ngoại tuyến. Hãy dùng tab "Quét AI" On-Device ML Kit (hoạt động 100% không cần mạng) nhé!' });
+      } else {
+        state.aiMessages.push({
+          bot: true,
+          text: `Gợi ý cho "${q}": Thịt heo ba rọi kho trứng gà ta hoặc Canh rau muống tôm sú.`,
+          suggestIds: ['NL06', 'NL05', 'NL04']
+        });
+      }
+      render();
+    }
+
+    function runMlKitSample(mode, input) {
+      if (mode === 'image') {
+        const labels = input === 'tomato'
+          ? [{ name: 'Tomato', vi: 'Cà chua', conf: 0.94 }, { name: 'Vegetable', vi: 'Rau củ', conf: 0.89 }]
+          : [{ name: 'Beef', vi: 'Thịt bò', conf: 0.92 }, { name: 'Meat', vi: 'Thịt tươi sống', conf: 0.88 }];
+        const matched = catalog.filter(c => labels.some(l => c.tags.some(t => l.name.toLowerCase().includes(t) || l.vi.toLowerCase().includes(t))));
+        state.mlResult = { mode: 'ML Kit Image Labeling (On-Device)', labels, lines: [], matched };
+        logEvent(`On-Device ML Kit nhận diện ảnh "${input}" (${matched.length} SP khớp).`);
+      } else {
+        const raw = document.getElementById('ocr-input')?.value || input;
+        const lines = raw.split(/[\n,;]+/).map(s => s.trim()).filter(Boolean);
+        const matched = catalog.filter(c => lines.some(line => c.tags.some(t => line.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(t))));
+        state.mlResult = { mode: 'ML Kit Text Recognition OCR (On-Device)', labels: [], lines, matched };
+        logEvent(`On-Device OCR bóc tách ${lines.length} dòng ghi chú đi chợ.`);
+      }
+      render();
+    }
+
+    function render() {
+      const root = document.getElementById('screen-body');
+      const roleLabels = { nguoi_mua: 'Người mua', nguoi_ban: 'Người bán', quan_ly_cho: 'Quản lý chợ' };
+      document.getElementById('role-badge').textContent = roleLabels[state.role];
+
+      switch (state.screen) {
+        case 'splash':
+          root.innerHTML = `
+            <div style="height:100%; background:linear-gradient(160deg,#00B40F,#517907); color:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px; text-align:center;">
+              <div style="font-size:48px; margin-bottom:12px;">🛒</div>
+              <h1 style="font-size:32px; letter-spacing:2px;">DNGO</h1>
+              <p style="opacity:0.9; margin:8px 0 24px;">Đi chợ thông minh — Chuẩn vị mỗi ngày</p>
+              <button class="btn" style="background:#fff; color:#008A0B; padding:12px 24px;" onclick="go('login')">Bắt đầu ngay</button>
+            </div>`;
+          break;
+
+        case 'login':
+          root.innerHTML = `
+            <div class="pad">
+              <h2 style="font-size:22px; color:var(--primary-dark); margin:16px 0 6px;">Đăng nhập DNGO</h2>
+              <p style="font-size:13px; color:var(--muted); margin-bottom:20px;">Chọn vai trò demo (Firebase Auth RBAC)</p>
+              <input class="input" value="nguoimua@dngo.local" style="margin-bottom:10px;" />
+              <input class="input" type="password" value="123456" style="margin-bottom:16px;" />
+              <button class="btn btn-primary" style="width:100%; padding:12px; margin-bottom:10px;" onclick="state.role='nguoi_mua'; go('home')">Đăng nhập Người mua</button>
+              <button class="btn btn-outline" style="width:100%; padding:10px; margin-bottom:10px;" onclick="state.role='nguoi_ban'; go('seller')">Đăng nhập Người bán (Tiểu thương)</button>
+              <button class="btn btn-outline" style="width:100%; padding:10px;" onclick="state.role='quan_ly_cho'; go('admin')">Đăng nhập Quản lý chợ (Admin)</button>
+            </div>`;
+          break;
+
+        case 'home':
+          root.innerHTML = `
+            <div class="chat-box">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                <span class="chat-title" style="margin:0;">DNGO Xin chào!</span>
+                <button class="chip" onclick="go('scanner')">📷 Quét AI</button>
+              </div>
+              <div style="display:flex; flex-direction:column; flex:1;">
+                ${state.aiMessages.map(m => `
+                  <div class="msg ${m.bot ? 'bot' : 'user'}">
+                    <div>${m.text}</div>
+                    ${m.suggestIds ? `<div class="chip-row">${m.suggestIds.map(id => {
+                      const it = catalog.find(x => x.id === id);
+                      return `<button class="chip" onclick="addToCart('${id}')">+ ${it.name}</button>`;
+                    }).join('')}</div>` : ''}
+                  </div>
+                `).join('')}
+              </div>
+              <div class="chip-row">
+                <button class="chip" onclick="document.getElementById('ai-chat-input').value='Nấu thịt kho trứng'; sendAiChat();">Nấu thịt kho</button>
+                <button class="chip" onclick="document.getElementById('ai-chat-input').value='Canh chua tôm'; sendAiChat();">Canh chua tôm</button>
+              </div>
+              <div class="chat-input-row">
+                <input id="ai-chat-input" class="input" placeholder="Nhập câu hỏi ..." onkeydown="if(event.key==='Enter') sendAiChat();" />
+                <button class="btn btn-primary" onclick="sendAiChat()">Gửi</button>
+              </div>
+            </div>`;
+          break;
+
+        case 'scanner':
+          root.innerHTML = `
+            <div class="app-header">
+              <h2>Quét AI On-Device</h2>
+              <span class="pill pill-green">ML Kit Offline</span>
+            </div>
+            <div class="pad">
+              <div class="card" style="background:var(--mint); border-color:var(--primary);">
+                <div style="font-weight:700; font-size:13px; color:var(--primary-dark);">100% On-Device AI (Không cần API Key)</div>
+                <div style="font-size:12px; color:#374151; margin-top:4px;">Nhận diện ảnh nguyên liệu (Image Labeling) & bóc tách ghi chú đi chợ (Text Recognition OCR).</div>
+              </div>
+
+              <div style="font-weight:700; font-size:13px; margin:10px 0 6px;">Thử nghiệm Image Labeling (Ảnh mẫu):</div>
+              <div class="chip-row">
+                <button class="btn btn-primary" onclick="runMlKitSample('image','tomato')">📷 Quét ảnh Cà chua</button>
+                <button class="btn btn-outline" onclick="runMlKitSample('image','beef')">📷 Quét ảnh Thịt bò</button>
+              </div>
+
+              <div style="font-weight:700; font-size:13px; margin:12px 0 6px;">Quét danh sách đi chợ (OCR):</div>
+              <textarea id="ocr-input" class="input" rows="3">500g thịt ba chỉ bò&#10;1 bó rau muống&#10;2 quả cà chua</textarea>
+              <button class="btn btn-primary" style="width:100%; margin-top:8px;" onclick="runMlKitSample('ocr')">Phân tích OCR & Tìm nguyên liệu</button>
+
+              ${state.mlResult ? `
+                <div class="card" style="margin-top:14px;">
+                  <div style="font-size:12px; font-weight:700; color:var(--blue); margin-bottom:6px;">${state.mlResult.mode}</div>
+                  ${state.mlResult.labels.map(l => `
+                    <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:4px;">
+                      <span>${l.name} (${l.vi})</span>
+                      <strong>${Math.round(l.conf * 100)}%</strong>
+                    </div>
+                  `).join('')}
+                  ${state.mlResult.lines.map(line => `<div class="chip" style="margin:2px;">${line}</div>`).join('')}
+                  <div style="font-weight:700; font-size:12px; margin:10px 0 6px;">Nguyên liệu khớp trên DNGO:</div>
+                  ${state.mlResult.matched.map(it => `
+                    <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-top:1px solid var(--border);">
+                      <div>
+                        <div style="font-size:13px; font-weight:600;">${it.name}</div>
+                        <div style="font-size:11px; color:var(--muted);">${it.stall} • ${formatPrice(it.price)}</div>
+                      </div>
+                      <button class="btn btn-primary" onclick="addToCart('${it.id}')">Thêm giỏ</button>
+                    </div>
+                  `).join('')}
+                </div>
+              ` : ''}
+            </div>`;
+          break;
+
+        case 'ingredients':
+          const filtered = catalog.filter(c => c.name.toLowerCase().includes(state.searchQuery.toLowerCase()));
+          root.innerHTML = `
+            <div class="app-header">
+              <h2>Nguyên liệu chợ</h2>
+              <button class="chip" onclick="go('scanner')">📷 Quét AI</button>
+            </div>
+            <div class="pad">
+              <input class="input" placeholder="Tìm nguyên liệu..." value="${state.searchQuery}" oninput="state.searchQuery=this.value; render();" style="margin-bottom:12px;" />
+              ${filtered.map(it => `
+                <div class="card" style="display:flex; justify-content:space-between; align-items:center;">
+                  <div onclick="state.selectedItem=catalog.find(x=>x.id==='${it.id}'); go('detail');" style="cursor:pointer; flex:1;">
+                    <div style="font-size:11px; color:var(--primary-dark); font-weight:600;">${it.cat}</div>
+                    <div style="font-size:14px; font-weight:700;">${it.name}</div>
+                    <div style="font-size:12px; color:var(--muted);">${it.stall} • ${it.unit}</div>
+                    <div style="font-size:14px; font-weight:800; color:var(--danger); margin-top:4px;">${formatPrice(it.price)}</div>
+                  </div>
+                  <button class="btn btn-primary" onclick="addToCart('${it.id}')">+ Giỏ</button>
+                </div>
+              `).join('')}
+            </div>`;
+          break;
+
+        case 'detail':
+          const item = state.selectedItem;
+          root.innerHTML = `
+            <div class="app-header">
+              <button class="btn btn-outline" onclick="go('ingredients')">←</button>
+              <h2>${item.name}</h2>
+              <span></span>
+            </div>
+            <div class="pad">
+              <div style="height:160px; border-radius:14px; background:var(--mint); display:flex; align-items:center; justify-content:center; font-size:56px; margin-bottom:14px;">🥗</div>
+              <span class="pill pill-green">${item.cat}</span>
+              <h3 style="margin:8px 0 4px;">${item.name}</h3>
+              <div style="font-size:20px; font-weight:800; color:var(--danger);">${formatPrice(item.price)} <span style="font-size:13px; color:var(--muted); font-weight:400;">/ ${item.unit}</span></div>
+              <div class="card" style="margin-top:12px;">
+                <div style="font-weight:700; font-size:13px;">🏪 ${item.stall}</div>
+                <div style="font-size:12px; color:var(--muted); margin-top:4px;">Đảm bảo tươi mỗi ngày • Có thể nhắn tin trực tiếp với sạp.</div>
+                <button class="btn btn-outline" style="margin-top:8px;" onclick="go('chat')">Nhắn tin với sạp</button>
+              </div>
+              <button class="btn btn-primary" style="width:100%; padding:12px;" onclick="addToCart('${item.id}')">Thêm vào giỏ hàng</button>
+            </div>`;
+          break;
+
+        case 'cart':
+          const total = state.cart.reduce((s, c) => s + c.price * c.qty, 0);
+          root.innerHTML = `
+            <div class="app-header">
+              <h2>Giỏ hàng (${state.cart.length})</h2>
+              <span class="pill ${state.isOnline ? 'pill-green' : 'pill-amber'}">${state.isOnline ? 'Firestore Live' : 'Local SQLite'}</span>
+            </div>
+            <div class="pad">
+              ${state.cart.length === 0 ? '<p style="text-align:center; color:var(--muted); margin:40px 0;">Giỏ hàng đang trống.</p>' : state.cart.map(c => `
+                <div class="card" style="display:flex; justify-content:space-between; align-items:center;">
+                  <div>
+                    <div style="font-weight:700; font-size:14px;">${c.name}</div>
+                    <div style="font-size:12px; color:var(--muted);">${formatPrice(c.price)} x ${c.qty}</div>
+                  </div>
+                  <div style="display:flex; gap:6px; align-items:center;">
+                    <button class="btn btn-outline" onclick="cQty('${c.id}', -1)">-</button>
+                    <strong>${c.qty}</strong>
+                    <button class="btn btn-outline" onclick="cQty('${c.id}', 1)">+</button>
+                  </div>
+                </div>
+              `).join('')}
+              <div class="card" style="margin-top:16px; background:#F9FAFB;">
+                <div style="display:flex; justify-content:space-between; font-size:15px; font-weight:700;">
+                  <span>Tổng thanh toán</span>
+                  <span style="color:var(--danger);">${formatPrice(total)}</span>
+                </div>
+                <button class="btn btn-primary" style="width:100%; padding:12px; margin-top:12px;" onclick="checkout()">Đặt hàng ngay (COD / VNPay)</button>
+              </div>
+            </div>`;
+          break;
+
+        case 'orders':
+          root.innerHTML = `
+            <div class="app-header"><h2>Đơn hàng của tôi</h2></div>
+            <div class="pad">
+              ${state.orders.map(o => `
+                <div class="card">
+                  <div style="display:flex; justify-content:space-between;">
+                    <strong>${o.id}</strong>
+                    <span class="pill ${o.status === 'da_huy' ? 'pill-amber' : 'pill-blue'}">${o.status}</span>
+                  </div>
+                  <div style="font-size:12px; color:var(--muted); margin:6px 0;">${o.items}</div>
+                  <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <strong>${formatPrice(o.total)}</strong>
+                    ${o.status === 'cho_xac_nhan' ? `<button class="btn btn-outline" onclick="cancelOrder('${o.id}')">Hủy đơn</button>` : ''}
+                  </div>
+                </div>
+              `).join('')}
+            </div>`;
+          break;
+
+        case 'chat':
+          root.innerHTML = `
+            <div class="app-header">
+              <button class="btn btn-outline" onclick="go('home')">←</button>
+              <h2>Sạp Thịt Cô Ba</h2>
+              <span class="pill pill-green">Realtime</span>
+            </div>
+            <div class="pad" style="display:flex; flex-direction:column; min-height:calc(100% - 56px);">
+              <div style="display:flex; flex-direction:column; flex:1;">
+                ${state.chatMessages.map(m => `<div class="msg ${m.me ? 'user' : 'bot'}">${m.text}</div>`).join('')}
+              </div>
+              <div class="chat-input-row">
+                <input id="peer-chat-input" class="input" placeholder="Nhắn cho tiểu thương..." />
+                <button class="btn btn-primary" onclick="sendPeerMsg()">Gửi</button>
+              </div>
+            </div>`;
+          break;
+
+        case 'seller':
+          root.innerHTML = `
+            <div class="app-header">
+              <h2>Kênh Người bán</h2>
+              <button class="btn btn-outline" onclick="state.role='nguoi_mua'; go('home')">Về Người mua</button>
+            </div>
+            <div class="pad">
+              <div class="kpi-grid">
+                <div class="kpi"><div class="lbl">Doanh thu tháng</div><div class="val">12.450.000đ</div></div>
+                <div class="kpi"><div class="lbl">Đơn chờ xử lý</div><div class="val">4</div></div>
+                <div class="kpi"><div class="lbl">Sản phẩm đang bán</div><div class="val">18</div></div>
+                <div class="kpi"><div class="lbl">Sắp hết hàng</div><div class="val" style="color:var(--warning);">2</div></div>
+              </div>
+              <div class="card" style="margin-top:14px;">
+                <div style="font-weight:700; margin-bottom:6px;">Cảnh báo tồn kho</div>
+                <div style="font-size:12px;">• Thịt ba chỉ bò Úc — Còn 5kg</div>
+                <div style="font-size:12px;">• Tôm sú tươi sống — Còn 4kg</div>
+              </div>
+            </div>`;
+          break;
+
+        case 'admin':
+          root.innerHTML = `
+            <div class="app-header">
+              <h2>Quản lý Chợ Trung Tâm</h2>
+              <button class="btn btn-outline" onclick="state.role='nguoi_mua'; go('home')">Về Người mua</button>
+            </div>
+            <div class="pad">
+              <div class="kpi-grid">
+                <div class="kpi"><div class="lbl">Tổng gian hàng</div><div class="val">24</div></div>
+                <div class="kpi"><div class="lbl">Tiểu thương hoạt động</div><div class="val">21</div></div>
+              </div>
+              <div class="card" style="margin-top:14px; background:#E0F2FE; border-color:#7DD3FC;">
+                <div style="font-weight:700; color:#0369A1;">🗺️ Sơ đồ chợ trực quan (flutter_map)</div>
+                <div style="font-size:12px; margin-top:6px;">Khu A: Sạp Thịt (8/8) • Khu B: Rau củ (7/8) • Khu C: Hải sản (6/8)</div>
+              </div>
+            </div>`;
+          break;
+      }
+    }
+
+    function cQty(id, delta) {
+      const idx = state.cart.findIndex(x => x.id === id);
+      if (idx === -1) return;
+      state.cart[idx].qty += delta;
+      if (state.cart[idx].qty <= 0) state.cart.splice(idx, 1);
+      if (!state.isOnline) state.syncQueue.push(`cart:update:${id}`);
+      updateCounters();
+      render();
+    }
+
+    function checkout() {
+      if (!state.isOnline) {
+        showToast('Cần kết nối mạng để xác nhận thanh toán đơn hàng');
+        return;
+      }
+      if (state.cart.length === 0) return;
+      const total = state.cart.reduce((s, c) => s + c.price * c.qty, 0);
+      const id = 'ORD-2026-0' + (state.orders.length + 1);
+      state.orders.unshift({
+        id,
+        total,
+        status: 'cho_xac_nhan',
+        items: state.cart.map(c => c.name).join(', ')
+      });
+      state.cart = [];
+      updateCounters();
+      logEvent(`Đặt đơn ${id} thành công (${formatPrice(total)}).`);
+      go('orders');
+    }
+
+    function cancelOrder(id) {
+      const ord = state.orders.find(o => o.id === id);
+      if (!ord) return;
+      ord.status = 'da_huy';
+      if (!state.isOnline) {
+        state.syncQueue.push(`order_cancel:${id}`);
+        logEvent(`Offline: Xếp hàng hủy đơn ${id} vào sync_queue.`);
+        showToast('Đã hủy tạm cục bộ, sẽ đồng bộ khi có mạng');
+      } else {
+        logEvent(`Đã hủy đơn ${id} trên Firestore.`);
+        showToast('Đã hủy đơn hàng');
+      }
+      updateCounters();
+      render();
+    }
+
+    function sendPeerMsg() {
+      const inp = document.getElementById('peer-chat-input');
+      const txt = (inp.value || '').trim();
+      if (!txt) return;
+      state.chatMessages.push({ me: true, text: txt });
+      inp.value = '';
+      if (!state.isOnline) {
+        state.syncQueue.push(`chat_message:${Date.now()}`);
+        logEvent('Offline: Tin nhắn được xếp hàng chờ SyncManager.');
+        showToast('Tin nhắn sẽ tự gửi khi có mạng lại');
+      }
+      updateCounters();
+      render();
+    }
+
+    updateCounters();
+    render();
+  </script>
+</body>
+</html>
