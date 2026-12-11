@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../cubit/signup_cubit.dart';
 import '../../../../core/dependency/injection.dart';
-import '../../../../core/services/auth/auth_service.dart';
 
 /// Màn hình đăng ký
 /// 
@@ -19,7 +18,9 @@ class SignUpPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (context) => SignUpCubit(authService: getIt<AuthService>()),
+      create: (context) => isDependencyRegistered<SignUpCubit>()
+          ? getIt<SignUpCubit>()
+          : SignUpCubit(),
       child: const SignUpView(),
     );
   }
@@ -62,7 +63,10 @@ class _SignUpViewState extends State<SignUpView> {
               backgroundColor: Colors.green,
             ),
           );
-          Navigator.of(context).pushReplacementNamed('/login');
+          Navigator.of(context).pushReplacementNamed(
+            '/login',
+            arguments: state.registeredEmail,
+          );
         } else if (state is SignUpFailure) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -143,7 +147,7 @@ class _SignUpViewState extends State<SignUpView> {
             const SizedBox(height: 30),
             _buildInputField(
               controller: _nameController,
-              hintText: 'Tên*',
+              hintText: 'Họ và tên*',
               icon: Icons.person_outline,
               validator: (value) => context.read<SignUpCubit>().validateName(value),
             ),
@@ -154,7 +158,7 @@ class _SignUpViewState extends State<SignUpView> {
             const SizedBox(height: 15),
             _buildInputField(
               controller: _emailController,
-              hintText: 'Email*',
+              hintText: 'Email hoặc tên đăng nhập*',
               icon: Icons.email_outlined,
               keyboardType: TextInputType.emailAddress,
               validator: (value) => context.read<SignUpCubit>().validateEmail(value),
@@ -330,11 +334,13 @@ class _SignUpViewState extends State<SignUpView> {
           buildWhen: (prev, curr) => curr is SignUpRoleChanged,
           builder: (context, state) {
             final selectedRole = context.read<SignUpCubit>().selectedRole;
-            return Row(
+            return Wrap(
+              spacing: 16,
+              runSpacing: 10,
               children: [
                 _buildRoleOption('nguoi_mua', 'Người Mua', selectedRole == 'nguoi_mua'),
-                const SizedBox(width: 20),
                 _buildRoleOption('nguoi_ban', 'Người Bán', selectedRole == 'nguoi_ban'),
+                _buildRoleOption('shipper', 'Shipper', selectedRole == 'shipper'),
               ],
             );
           },
@@ -347,6 +353,7 @@ class _SignUpViewState extends State<SignUpView> {
     return GestureDetector(
       onTap: () => context.read<SignUpCubit>().setRole(role),
       child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
           Container(
             width: 20,

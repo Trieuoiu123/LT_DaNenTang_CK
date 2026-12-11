@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
+import '../../../../../../core/widgets/local_image_preview.dart';
 import '../cubit/add_ingredient_cubit.dart';
 import '../cubit/add_ingredient_state.dart';
 
@@ -301,13 +303,13 @@ class _AddIngredientViewState extends State<_AddIngredientView> {
     );
   }
 
-  Widget _buildImageItem(BuildContext context, dynamic image, int index) {
+  Widget _buildImageItem(BuildContext context, XFile image, int index) {
     return Stack(
       children: [
         ClipRRect(
           borderRadius: BorderRadius.circular(8),
-          child: Image.file(
-            image,
+          child: LocalImagePreview(
+            path: image.path,
             width: double.infinity,
             height: double.infinity,
             fit: BoxFit.cover,

@@ -24,6 +24,26 @@ class DefaultFirebaseOptions {
 
   static const String _envApiKey = String.fromEnvironment('FIREBASE_API_KEY');
   static const String _envAppId = String.fromEnvironment('FIREBASE_APP_ID');
+  static const String _envIosApiKey =
+      String.fromEnvironment('FIREBASE_IOS_API_KEY');
+  static const String _envIosAppId =
+      String.fromEnvironment('FIREBASE_IOS_APP_ID');
+  static const String _envIosBundleId = String.fromEnvironment(
+    'FIREBASE_IOS_BUNDLE_ID',
+    defaultValue: 'com.dngo.app',
+  );
+  static const String _envMacosApiKey =
+      String.fromEnvironment('FIREBASE_MACOS_API_KEY');
+  static const String _envMacosAppId =
+      String.fromEnvironment('FIREBASE_MACOS_APP_ID');
+  static const String _envMacosBundleId = String.fromEnvironment(
+    'FIREBASE_MACOS_BUNDLE_ID',
+    defaultValue: 'com.dngo.app',
+  );
+  static const String _envWindowsApiKey =
+      String.fromEnvironment('FIREBASE_WINDOWS_API_KEY');
+  static const String _envWindowsAppId =
+      String.fromEnvironment('FIREBASE_WINDOWS_APP_ID');
   static const String _envMessagingSenderId =
       String.fromEnvironment('FIREBASE_MESSAGING_SENDER_ID',
           defaultValue: _defaultMessagingSenderId);
@@ -100,7 +120,61 @@ class DefaultFirebaseOptions {
         storageBucket: _envStorageBucket,
       );
 
-  static FirebaseOptions get ios => web;
-  static FirebaseOptions get macos => web;
-  static FirebaseOptions get windows => web;
+  static FirebaseOptions get ios => FirebaseOptions(
+        apiKey: _firstNonEmpty([
+          _envIosApiKey,
+          _envApiKey,
+          _defaultWebApiKey,
+        ]),
+        appId: _firstNonEmpty([
+          _envIosAppId,
+          _envAppId,
+          _defaultWebAppId,
+        ]),
+        messagingSenderId: _envMessagingSenderId,
+        projectId: _envProjectId,
+        storageBucket: _envStorageBucket,
+        iosBundleId: _envIosBundleId,
+      );
+
+  static FirebaseOptions get macos => FirebaseOptions(
+        apiKey: _firstNonEmpty([
+          _envMacosApiKey,
+          _envApiKey,
+          _defaultWebApiKey,
+        ]),
+        appId: _firstNonEmpty([
+          _envMacosAppId,
+          _envAppId,
+          _defaultWebAppId,
+        ]),
+        messagingSenderId: _envMessagingSenderId,
+        projectId: _envProjectId,
+        storageBucket: _envStorageBucket,
+        iosBundleId: _envMacosBundleId,
+      );
+
+  static FirebaseOptions get windows => FirebaseOptions(
+        apiKey: _firstNonEmpty([
+          _envWindowsApiKey,
+          _envApiKey,
+          _defaultWebApiKey,
+        ]),
+        appId: _firstNonEmpty([
+          _envWindowsAppId,
+          _envAppId,
+          _defaultWebAppId,
+        ]),
+        messagingSenderId: _envMessagingSenderId,
+        projectId: _envProjectId,
+        storageBucket: _envStorageBucket,
+        authDomain: _envAuthDomain,
+      );
+
+  static String _firstNonEmpty(List<String> candidates) {
+    for (final value in candidates) {
+      if (value.isNotEmpty) return value;
+    }
+    return '';
+  }
 }

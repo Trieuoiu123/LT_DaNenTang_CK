@@ -1,8 +1,8 @@
-import 'dart:io';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:image_picker/image_picker.dart';
 import '../../../../../../core/services/nhom_nguyen_lieu_service.dart';
+import '../../../../../../core/utils/platform_image_source.dart';
 import '../../../../../seller/ingredient/presentation/cubit/ingredient_state.dart';
 import 'update_ingredient_state.dart';
 
@@ -38,7 +38,7 @@ class UpdateIngredientCubit extends Cubit<UpdateIngredientState> {
       );
 
       if (pickedFile != null) {
-        emit(state.copyWith(newImages: [File(pickedFile.path)]));
+        emit(state.copyWith(newImages: [pickedFile]));
       }
     } catch (e) {
       emit(state.copyWith(
@@ -51,14 +51,14 @@ class UpdateIngredientCubit extends Cubit<UpdateIngredientState> {
   Future<void> takePhoto() async {
     try {
       final XFile? photo = await _imagePicker.pickImage(
-        source: ImageSource.camera,
+        source: resolveSupportedImageSource(ImageSource.camera),
         imageQuality: 80,
         maxWidth: 1080,
         maxHeight: 1080,
       );
 
       if (photo != null) {
-        emit(state.copyWith(newImages: [File(photo.path)]));
+        emit(state.copyWith(newImages: [photo]));
       }
     } catch (e) {
       emit(state.copyWith(

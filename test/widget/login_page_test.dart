@@ -78,5 +78,20 @@ void main() {
       expect(find.byType(SnackBar), findsOneWidget);
       await cubit.close();
     });
+
+    testWidgets('prefills email field when initialEmail is provided',
+        (tester) async {
+      getIt.registerFactory<LoginCubit>(
+        () => LoginCubit(authService: mockAuthService),
+      );
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: LoginPage(initialEmail: 'trieuoiuoiu@gmail.com'),
+        ),
+      );
+
+      expect(find.text('trieuoiuoiu@gmail.com'), findsOneWidget);
+    });
   });
 }

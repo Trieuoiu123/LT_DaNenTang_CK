@@ -122,6 +122,30 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<AuthSessionStatusEntity> checkSession() async {
+    if (_useFirebase) {
+      final fbUser = await _firebaseAuthDataSource!.getCurrentUser();
+      if (fbUser != null) {
+        const supportedRoles = {
+          'nguoi_mua',
+          'nguoi_ban',
+          'quan_ly_cho',
+          'shipper',
+        };
+        if (supportedRoles.contains(fbUser.role)) {
+          return AuthSessionStatusEntity(
+            isAuthenticated: true,
+            role: fbUser.role,
+          );
+        }
+        await logout();
+        return const AuthSessionStatusEntity(isAuthenticated: false);
+      }
+      if (await _restAuthService.isLoggedIn()) {
+        await _restAuthService.logout();
+      }
+      return const AuthSessionStatusEntity(isAuthenticated: false);
+    }
+
     final loggedIn = await _restAuthService.isLoggedIn();
     if (!loggedIn) {
       return const AuthSessionStatusEntity(isAuthenticated: false);

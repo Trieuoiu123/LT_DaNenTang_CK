@@ -1,8 +1,8 @@
-import 'dart:io';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:image_picker/image_picker.dart';
 import '../../../../../../core/services/nhom_nguyen_lieu_service.dart';
+import '../../../../../../core/utils/platform_image_source.dart';
 import 'add_ingredient_state.dart';
 
 class AddIngredientCubit extends Cubit<AddIngredientState> {
@@ -69,7 +69,7 @@ class AddIngredientCubit extends Cubit<AddIngredientState> {
         
         final newImages = [
           ...state.selectedImages,
-          ...filesToAdd.map((xFile) => File(xFile.path)),
+          ...filesToAdd,
         ];
 
         emit(state.copyWith(selectedImages: newImages));
@@ -92,14 +92,14 @@ class AddIngredientCubit extends Cubit<AddIngredientState> {
 
     try {
       final XFile? photo = await _imagePicker.pickImage(
-        source: ImageSource.camera,
+        source: resolveSupportedImageSource(ImageSource.camera),
         imageQuality: 80,
         maxWidth: 1080,
         maxHeight: 1080,
       );
 
       if (photo != null) {
-        final newImages = [...state.selectedImages, File(photo.path)];
+        final newImages = [...state.selectedImages, photo];
         emit(state.copyWith(selectedImages: newImages));
       }
     } catch (e) {
@@ -112,7 +112,7 @@ class AddIngredientCubit extends Cubit<AddIngredientState> {
   /// Xóa ảnh
   void removeImage(int index) {
     if (index >= 0 && index < state.selectedImages.length) {
-      final newImages = List<File>.from(state.selectedImages);
+      final newImages = List<XFile>.from(state.selectedImages);
       newImages.removeAt(index);
       emit(state.copyWith(selectedImages: newImages));
     }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../../../core/dependency/injection.dart';
+import '../../../../../core/utils/platform_image_source.dart';
 import '../../../../../core/utils/price_formatter.dart';
 import '../../../../../core/widgets/cart_badge_icon.dart';
 import '../../domain/entities/ai_scan_result_entity.dart';
@@ -41,7 +42,7 @@ class _AiScannerViewState extends State<AiScannerView> {
     final cubit = context.read<AiScannerCubit>();
     try {
       final file = await _imagePicker.pickImage(
-        source: source,
+        source: resolveSupportedImageSource(source),
         maxWidth: 1280,
         imageQuality: 85,
       );

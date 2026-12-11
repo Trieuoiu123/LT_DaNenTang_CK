@@ -203,10 +203,118 @@ const monAnCategories = catalogDishCategories.map((c) => ({ ...c }));
 const monAnList = catalogDishes.map((d) => ({ ...d }));
 
 const sellersList = [
-  { ma_nguoi_ban: 'SELLER_001', ten_nguoi_dung: 'Trần Thị Người Bán', ten_gian_hang: 'Sạp Thịt Cô Ba', ma_gian_hang: 'GH01', trang_thai: 'dang_hoat_dong', ngay_dang_ky: '2022-01-15', so_dien_thoai: '0901234567' },
-  { ma_nguoi_ban: 'SELLER_002', ten_nguoi_dung: 'Lê Văn Bảy', ten_gian_hang: 'Vựa Rau Sạch Chú Bảy', ma_gian_hang: 'GH02', trang_thai: 'dang_hoat_dong', ngay_dang_ky: '2021-06-20', so_dien_thoai: '0902345678' },
-  { ma_nguoi_ban: 'SELLER_003', ten_nguoi_dung: 'Phạm Thị Đại Dương', ten_gian_hang: 'Hải Sản Tươi Sống Đại Dương', ma_gian_hang: 'GH03', trang_thai: 'dang_hoat_dong', ngay_dang_ky: '2023-03-01', so_dien_thoai: '0903456789' },
+  { ma_nguoi_ban: 'SELLER_001', ma_nguoi_dung: 'SELLER_001', ten_nguoi_dung: 'Trần Thị Người Bán', ten_gian_hang: 'Sạp Thịt Cô Ba', ma_gian_hang: 'GH01', vi_tri: 'Khu A - Số 12', trang_thai: 'dang_hoat_dong', tinh_trang: false, ngay_dang_ky: '2022-01-15', so_dien_thoai: '0901234567', sdt: '0901234567', dia_chi: 'Kiot A12 - Chợ Bến Thành' },
+  { ma_nguoi_ban: 'SELLER_002', ma_nguoi_dung: 'SELLER_002', ten_nguoi_dung: 'Nguyễn Văn Bảy', ten_gian_hang: 'Vựa Rau Sạch Chú Bảy', ma_gian_hang: 'GH02', vi_tri: 'Khu B - Số 05', trang_thai: 'dang_hoat_dong', tinh_trang: false, ngay_dang_ky: '2021-06-20', so_dien_thoai: '0902345678', sdt: '0902345678', dia_chi: 'Kiot B05 - Chợ Bến Thành' },
+  { ma_nguoi_ban: 'SELLER_003', ma_nguoi_dung: 'SELLER_003', ten_nguoi_dung: 'Lê Minh Hải', ten_gian_hang: 'Hải Sản Tươi Sống Đại Dương', ma_gian_hang: 'GH03', vi_tri: 'Khu C - Số 01', trang_thai: 'dang_hoat_dong', tinh_trang: false, ngay_dang_ky: '2023-03-01', so_dien_thoai: '0903456789', sdt: '0903456789', dia_chi: 'Kiot C01 - Chợ Bến Thành' },
 ];
+
+const khuVucList = [
+  {
+    ma_khu_vuc: 'KV01',
+    id: 'KV01',
+    phuong: 'Quận 1, TP. Hồ Chí Minh',
+    district_name: 'Quận 1, TP. Hồ Chí Minh',
+    latitude: 10.7720,
+    longitude: 106.6983,
+    so_cho: 1,
+    market_count: 1,
+  },
+  {
+    ma_khu_vuc: 'KV02',
+    id: 'KV02',
+    phuong: 'Quận Hải Châu, Đà Nẵng',
+    district_name: 'Quận Hải Châu, Đà Nẵng',
+    latitude: 16.0680,
+    longitude: 108.2244,
+    so_cho: 1,
+    market_count: 1,
+  },
+  {
+    ma_khu_vuc: 'KV03',
+    id: 'KV03',
+    phuong: 'Quận Ngũ Hành Sơn, Đà Nẵng',
+    district_name: 'Quận Ngũ Hành Sơn, Đà Nẵng',
+    latitude: 16.0467,
+    longitude: 108.2430,
+    so_cho: 1,
+    market_count: 1,
+  },
+];
+
+const choList = [
+  {
+    ma_cho: 'C01',
+    id: 'C01',
+    ten_cho: 'Chợ Bến Thành',
+    market_name: 'Chợ Bến Thành',
+    ma_khu_vuc: 'KV01',
+    district_id: 'KV01',
+    ten_khu_vuc: 'Quận 1, TP. Hồ Chí Minh',
+    district_name: 'Quận 1, TP. Hồ Chí Minh',
+    dia_chi: 'Phường Bến Thành, Quận 1, TP. Hồ Chí Minh',
+    address: 'Phường Bến Thành, Quận 1, TP. Hồ Chí Minh',
+    hinh_anh: 'assets/img/shop_seller_1.png',
+    so_gian_hang: stalls.filter((s) => s.ma_cho === 'C01').length,
+  },
+  {
+    ma_cho: 'DN01',
+    id: 'DN01',
+    ten_cho: 'Chợ Hàn',
+    market_name: 'Chợ Hàn',
+    ma_khu_vuc: 'KV02',
+    district_id: 'KV02',
+    ten_khu_vuc: 'Quận Hải Châu, Đà Nẵng',
+    district_name: 'Quận Hải Châu, Đà Nẵng',
+    dia_chi: '119 Trần Phú, Hải Châu, Đà Nẵng',
+    address: '119 Trần Phú, Hải Châu, Đà Nẵng',
+    hinh_anh: 'assets/img/shop_seller_2.png',
+    so_gian_hang: stalls.filter((s) => s.ma_cho === 'DN01').length,
+  },
+  {
+    ma_cho: 'DN02',
+    id: 'DN02',
+    ten_cho: 'Chợ Bắc Mỹ An',
+    market_name: 'Chợ Bắc Mỹ An',
+    ma_khu_vuc: 'KV03',
+    district_id: 'KV03',
+    ten_khu_vuc: 'Quận Ngũ Hành Sơn, Đà Nẵng',
+    district_name: 'Quận Ngũ Hành Sơn, Đà Nẵng',
+    dia_chi: 'Ngũ Hành Sơn, Đà Nẵng',
+    address: 'Ngũ Hành Sơn, Đà Nẵng',
+    hinh_anh: 'assets/img/ingredient_category_trai_cay-2bc751.png',
+    so_gian_hang: stalls.filter((s) => s.ma_cho === 'DN02').length,
+  },
+];
+
+const storeReviews = {
+  GH01: [
+    {
+      ma_danh_gia: 'DG001',
+      ma_don_hang: 'DH001',
+      ma_nguyen_lieu: 'NL01',
+      rating: 5,
+      binh_luan: 'Thịt tươi ngon, đóng gói sạch sẽ!',
+      ngay_danh_gia: '2026-10-20T08:30:00.000Z',
+      nguoi_danh_gia: { ma_nguoi_mua: 'BUYER_001', ten_hien_thi: 'Nguyễn Văn Người Mua' },
+    },
+    {
+      ma_danh_gia: 'DG002',
+      ma_don_hang: 'DH002',
+      ma_nguyen_lieu: 'NL02',
+      rating: 4,
+      binh_luan: 'Giao hàng nhanh, đúng khối lượng.',
+      ngay_danh_gia: '2026-10-18T10:15:00.000Z',
+      nguoi_danh_gia: { ma_nguoi_mua: 'BUYER_002', ten_hien_thi: 'Trần Thị Khách Hàng' },
+    },
+  ],
+};
+
+let marketGridConfig = {
+  grid_cell_width: 100,
+  grid_cell_height: 100,
+  grid_columns: 10,
+  grid_rows: 10,
+};
 
 // ============================================================
 // SERVER & AI HELPERS
@@ -589,6 +697,28 @@ const server = http.createServer((req, res) => {
     }
 
     // ─── BUYER: CATEGORIES ──────────────────────────────────────
+    if (pathname === '/api/buyer/khu-vuc' && req.method === 'GET') {
+      const page = parseInt(q.page) || 1;
+      const limit = parseInt(q.limit) || 12;
+      return sendJson(res, 200, {
+        data: paginateList(khuVucList, page, limit),
+        meta: meta(khuVucList, page, limit),
+      });
+    }
+
+    if (pathname === '/api/buyer/cho' && req.method === 'GET') {
+      let list = [...choList];
+      if (q.ma_khu_vuc) {
+        list = list.filter((c) => c.ma_khu_vuc === q.ma_khu_vuc);
+      }
+      const page = parseInt(q.page) || 1;
+      const limit = parseInt(q.limit) || 12;
+      return sendJson(res, 200, {
+        data: paginateList(list, page, limit),
+        meta: meta(list, page, limit),
+      });
+    }
+
     if (pathname === '/api/buyer/danh-muc-nguyen-lieu') {
       return sendJson(res, 200, { data: categories, meta: meta(categories) });
     }
@@ -600,6 +730,14 @@ const server = http.createServer((req, res) => {
     // ─── BUYER: INGREDIENTS ─────────────────────────────────────
     if (pathname === '/api/buyer/nguyen-lieu' && req.method === 'GET') {
       let list = [...ingredients];
+      if (q.ma_cho) {
+        const choStallIds = new Set(stalls.filter((s) => s.ma_cho === q.ma_cho).map((s) => s.ma_gian_hang));
+        list = list.filter((i) => choStallIds.has(i.ma_gian_hang));
+      } else if (q.ma_khu_vuc) {
+        const choIds = new Set(choList.filter((c) => c.ma_khu_vuc === q.ma_khu_vuc).map((c) => c.ma_cho));
+        const choStallIds = new Set(stalls.filter((s) => choIds.has(s.ma_cho)).map((s) => s.ma_gian_hang));
+        list = list.filter((i) => choStallIds.has(i.ma_gian_hang));
+      }
       if (q.ma_nhom_nguyen_lieu) list = list.filter(i => i.ma_nhom_nguyen_lieu === q.ma_nhom_nguyen_lieu);
       if (q.search) {
         const normSearch = stripDiacritics(q.search);
@@ -674,9 +812,50 @@ const server = http.createServer((req, res) => {
       });
     }
 
-    // ─── BUYER: STALLS ──────────────────────────────────────────
+    // ─── BUYER: STALLS & SHOPS ───────────────────────────────────
     if (pathname === '/api/buyer/gian-hang' && req.method === 'GET') {
-      return sendJson(res, 200, { data: stalls, meta: meta(stalls, 1, 30) });
+      let list = [...stalls];
+      if (q.ma_cho) {
+        list = list.filter((s) => s.ma_cho === q.ma_cho);
+      } else if (q.ma_khu_vuc) {
+        const choIds = new Set(choList.filter((c) => c.ma_khu_vuc === q.ma_khu_vuc).map((c) => c.ma_cho));
+        list = list.filter((s) => choIds.has(s.ma_cho));
+      }
+      const page = parseInt(q.page) || 1;
+      const limit = parseInt(q.limit) || 30;
+      return sendJson(res, 200, { data: paginateList(list, page, limit), meta: meta(list, page, limit) });
+    }
+
+    const shopProductsMatch = pathname.match(/^\/api\/buyer\/shops\/([^\/]+)\/products$/);
+    if (shopProductsMatch && req.method === 'GET') {
+      const id = shopProductsMatch[1];
+      const stall = stalls.find((s) => s.ma_gian_hang === id) || stalls[0];
+      const products = (stallIngredients[stall.ma_gian_hang] || []).map((p) => ({
+        ma_nguyen_lieu: p.ma_nguyen_lieu,
+        ten_nguyen_lieu: p.ten_nguyen_lieu,
+        gia_cuoi: p.gia_cuoi,
+        hinh_anh: p.hinh_anh,
+        ma_gian_hang: stall.ma_gian_hang,
+      }));
+      return sendJson(res, 200, { success: true, products });
+    }
+
+    const shopDetailMatch = pathname.match(/^\/api\/buyer\/shops\/([^\/]+)$/);
+    if (shopDetailMatch && req.method === 'GET') {
+      const id = shopDetailMatch[1];
+      const stall = stalls.find((s) => s.ma_gian_hang === id) || stalls[0];
+      return sendJson(res, 200, {
+        success: true,
+        shop: {
+          ma_gian_hang: stall.ma_gian_hang,
+          ten_gian_hang: stall.ten_gian_hang,
+          hinh_anh: stall.hinh_anh,
+          danh_gia: stall.danh_gia,
+          so_mat_hang_ban: stall.so_san_pham,
+          so_don_hang_ban: stall.so_danh_gia,
+          dia_chi: stall.dia_chi || stall.vi_tri,
+        },
+      });
     }
 
     const stallDetailMatch = pathname.match(/^\/api\/buyer\/gian-hang\/([^\/]+)$/);
@@ -747,6 +926,59 @@ const server = http.createServer((req, res) => {
         });
       }
       return sendJson(res, 200, { success: true, message: 'Thêm vào giỏ hàng thành công!' });
+    }
+
+    if (pathname === '/api/buyer/cart/dishes' && req.method === 'POST') {
+      const dishId = j.dish_id;
+      const dish = monAnList.find((d) => d.ma_mon_an === dishId) || monAnList[0];
+      const dishIngredients = Array.isArray(dish?.nguyen_lieu) ? dish.nguyen_lieu : [];
+      let addedCount = 0;
+      for (const di of dishIngredients) {
+        const matched = ingredients.find((i) => i.ma_nguyen_lieu === di.ma_nguyen_lieu);
+        if (!matched) continue;
+        const stall = stallMap[matched.ma_gian_hang] || stalls[0];
+        const existing = cartItems.find(
+          (c) => c.ingredient_id === matched.ma_nguyen_lieu && c.stall_id === stall.ma_gian_hang
+        );
+        if (existing) {
+          existing.cart_quantity += 1;
+          existing.line_total = existing.price * existing.cart_quantity;
+        } else {
+          cartItems.push({
+            cart_item_id: `CI_${Date.now()}_${addedCount}`,
+            ingredient_id: matched.ma_nguyen_lieu,
+            ingredient_name: matched.ten_nguyen_lieu,
+            stall_id: stall.ma_gian_hang,
+            stall_name: stall.ten_gian_hang,
+            ma_cho: stall.ma_cho || 'C01',
+            cart_quantity: 1,
+            price: Number(matched.gia_cuoi) || matched.gia_goc,
+            line_total: Number(matched.gia_cuoi) || matched.gia_goc,
+            hinh_anh: matched.hinh_anh,
+          });
+        }
+        addedCount++;
+      }
+      if (addedCount === 0 && ingredients.length > 0) {
+        const fallbackIng = ingredients[0];
+        const stall = stallMap[fallbackIng.ma_gian_hang] || stalls[0];
+        cartItems.push({
+          cart_item_id: `CI_${Date.now()}`,
+          ingredient_id: fallbackIng.ma_nguyen_lieu,
+          ingredient_name: fallbackIng.ten_nguyen_lieu,
+          stall_id: stall.ma_gian_hang,
+          stall_name: stall.ten_gian_hang,
+          ma_cho: stall.ma_cho || 'C01',
+          cart_quantity: 1,
+          price: Number(fallbackIng.gia_cuoi) || fallbackIng.gia_goc,
+          line_total: Number(fallbackIng.gia_cuoi) || fallbackIng.gia_goc,
+          hinh_anh: fallbackIng.hinh_anh,
+        });
+      }
+      return sendJson(res, 200, {
+        success: true,
+        message: 'Đã thêm nguyên liệu món ăn vào giỏ hàng',
+      });
     }
 
     if (pathname === '/api/buyer/cart/checkout' && req.method === 'POST') {
@@ -904,7 +1136,19 @@ const server = http.createServer((req, res) => {
     // ─── BUYER: ORDERS ──────────────────────────────────────────
     if (pathname === '/api/buyer/orders' || pathname === '/api/orders') {
       if (req.method === 'GET') {
-        return sendJson(res, 200, { success: true, data: orders, meta: meta(orders, 1, 10) });
+        const page = parseInt(q.page) || 1;
+        const limit = parseInt(q.limit) || 12;
+        const paged = paginateList(orders, page, limit);
+        return sendJson(res, 200, {
+          success: true,
+          items: paged,
+          data: paged,
+          total: orders.length,
+          page,
+          limit,
+          totalPages: Math.max(1, Math.ceil(orders.length / limit)),
+          meta: meta(orders, page, limit),
+        });
       }
     }
 
@@ -1237,6 +1481,50 @@ const server = http.createServer((req, res) => {
       });
     }
 
+    // ─── REVIEWS (STORE / BUYER) ────────────────────────────────
+    const storeReviewsMatch = pathname.match(/^\/api\/review\/stores\/([^\/]+)\/reviews$/);
+    if (storeReviewsMatch && req.method === 'GET') {
+      const storeId = storeReviewsMatch[1];
+      const items = storeReviews[storeId] || [];
+      const total = items.length;
+      const avg = total > 0
+        ? Number((items.reduce((sum, r) => sum + (Number(r.rating) || 0), 0) / total).toFixed(1))
+        : 5.0;
+      return sendJson(res, 200, {
+        success: true,
+        total,
+        avg,
+        items,
+      });
+    }
+
+    if (pathname === '/api/review/reviews' && req.method === 'POST') {
+      const storeId = (j.ma_gian_hang || 'GH01').toString();
+      const rating = Number(j.rating) || 5;
+      const newReview = {
+        ma_danh_gia: `DG_${Date.now()}`,
+        ma_don_hang: (j.ma_don_hang || '').toString(),
+        ma_nguyen_lieu: (j.ma_nguyen_lieu || '').toString(),
+        rating,
+        binh_luan: (j.binh_luan || '').toString(),
+        ngay_danh_gia: new Date().toISOString(),
+        nguoi_danh_gia: {
+          ma_nguoi_mua: 'BUYER_001',
+          ten_hien_thi: 'Nguyễn Văn Người Mua',
+        },
+      };
+      if (!storeReviews[storeId]) storeReviews[storeId] = [];
+      storeReviews[storeId].unshift(newReview);
+      const items = storeReviews[storeId];
+      const avg = Number((items.reduce((sum, r) => sum + (Number(r.rating) || 0), 0) / items.length).toFixed(1));
+      return sendJson(res, 200, {
+        success: true,
+        review: newReview,
+        danh_gia_tb: avg,
+        message: 'Đánh giá thành công',
+      });
+    }
+
     // ─── MARKET MANAGER ENDPOINTS ────────────────────────────────
     if (pathname === '/api/market-manager/market') {
       return sendJson(res, 200, {
@@ -1244,8 +1532,14 @@ const server = http.createServer((req, res) => {
         data: {
           market_id: 'C01', ma_cho: 'C01',
           market_name: 'Chợ Bến Thành', ten_cho: 'Chợ Bến Thành',
+          ma_khu_vuc: 'KV01', khu_vuc: 'Quận 1, TP. Hồ Chí Minh',
           address: 'Phường Bến Thành, Quận 1, TP. Hồ Chí Minh',
           dia_chi: 'Phường Bến Thành, Quận 1, TP. Hồ Chí Minh',
+          hinh_anh: 'assets/img/shop_seller_1.png',
+          grid_cell_width: marketGridConfig.grid_cell_width,
+          grid_cell_height: marketGridConfig.grid_cell_height,
+          grid_columns: marketGridConfig.grid_columns,
+          grid_rows: marketGridConfig.grid_rows,
           total_stalls: 120, so_gian_hang: 120,
           active_stalls: 98, so_gian_hang_hoat_dong: 98,
           manager_name: 'Ban Quản Lý Chợ Bến Thành',
@@ -1255,22 +1549,119 @@ const server = http.createServer((req, res) => {
       });
     }
 
-    if (pathname === '/api/market-manager/map') {
+    if (pathname === '/api/market-manager/map' && req.method === 'GET') {
       return sendJson(res, 200, {
         success: true,
         data: {
-          market_id: 'C01', ma_cho: 'C01',
-          zones: [
-            { zone_id: 'A', ma_khu_vuc: 'A', zone_name: 'Khu A - Thịt tươi', ten_khu_vuc: 'Khu A - Thịt tươi', total_stalls: 30, stalls: stalls.slice(0,1) },
-            { zone_id: 'B', ma_khu_vuc: 'B', zone_name: 'Khu B - Rau củ quả', ten_khu_vuc: 'Khu B - Rau củ quả', total_stalls: 40, stalls: stalls.slice(1,2) },
-            { zone_id: 'C', ma_khu_vuc: 'C', zone_name: 'Khu C - Hải sản', ten_khu_vuc: 'Khu C - Hải sản', total_stalls: 30, stalls: stalls.slice(2,3) }
-          ]
-        }
+          market: {
+            ma_cho: 'C01',
+            ten_cho: 'Chợ Bến Thành',
+            dia_chi: 'Phường Bến Thành, Quận 1, TP. Hồ Chí Minh',
+            hinh_anh: 'assets/img/shop_seller_1.png',
+            grid_rows: marketGridConfig.grid_rows,
+            grid_columns: marketGridConfig.grid_columns,
+          },
+          grid: {
+            cell_width: marketGridConfig.grid_cell_width,
+            cell_height: marketGridConfig.grid_cell_height,
+            rows: marketGridConfig.grid_rows,
+            columns: marketGridConfig.grid_columns,
+          },
+          stores: stalls.map((s) => ({
+            ma_gian_hang: s.ma_gian_hang,
+            ten_gian_hang: s.ten_gian_hang,
+            vi_tri: s.vi_tri,
+            grid_row: s.grid_row,
+            grid_col: s.grid_col,
+            grid_floor: s.grid_floor,
+            hinh_anh: s.hinh_anh,
+            danh_gia_tb: s.danh_gia,
+            nguoi_dung: {
+              ma_nguoi_dung: s.ownerId || 'SELLER_001',
+              ten_nguoi_dung: s.ownerName || 'Tiểu thương',
+              sdt: s.so_dien_thoai || '0901234567',
+            },
+          })),
+        },
       });
     }
 
+    if (pathname === '/api/market-manager/grid-config' && req.method === 'PUT') {
+      marketGridConfig = {
+        grid_cell_width: Number(j.grid_cell_width) || marketGridConfig.grid_cell_width,
+        grid_cell_height: Number(j.grid_cell_height) || marketGridConfig.grid_cell_height,
+        grid_columns: Number(j.grid_columns) || marketGridConfig.grid_columns,
+        grid_rows: Number(j.grid_rows) || marketGridConfig.grid_rows,
+      };
+      return sendJson(res, 200, { success: true, message: 'Cập nhật lưới thành công' });
+    }
+
+    const managerMapMatch = pathname.match(/^\/api\/market-manager\/map\/([^\/]+)$/);
+    if (managerMapMatch && req.method === 'PUT') {
+      const id = managerMapMatch[1];
+      const targetStall = stalls.find((s) => s.ma_gian_hang === id);
+      if (targetStall) {
+        if (j.grid_row !== undefined) targetStall.grid_row = Number(j.grid_row);
+        if (j.grid_col !== undefined) targetStall.grid_col = Number(j.grid_col);
+        if (j.grid_floor !== undefined) targetStall.grid_floor = Number(j.grid_floor);
+      }
+      return sendJson(res, 200, { success: true, message: 'Cập nhật vị trí gian hàng thành công' });
+    }
+
     if (pathname === '/api/market-manager/sellers') {
-      return sendJson(res, 200, { data: sellersList, meta: meta(sellersList) });
+      if (req.method === 'POST') {
+        const newSellerId = `SELLER_${Date.now()}`;
+        const newStallId = `GH_${Date.now()}`;
+        sellersList.push({
+          ma_nguoi_ban: newSellerId,
+          ma_nguoi_dung: newSellerId,
+          ten_nguoi_dung: (j.ten_nguoi_dung || 'Tiểu thương mới').toString(),
+          ten_gian_hang: (j.ten_gian_hang || 'Gian hàng mới').toString(),
+          ma_gian_hang: newStallId,
+          vi_tri: (j.vi_tri || 'Khu A').toString(),
+          trang_thai: 'dang_hoat_dong',
+          tinh_trang: false,
+          ngay_dang_ky: new Date().toISOString().split('T')[0],
+          so_dien_thoai: (j.sdt || '0900000000').toString(),
+          sdt: (j.sdt || '0900000000').toString(),
+          dia_chi: (j.dia_chi || 'Chợ Bến Thành').toString(),
+        });
+        return sendJson(res, 200, { success: true, message: 'Thêm tiểu thương thành công' });
+      }
+
+      const page = parseInt(q.page) || 1;
+      const limit = parseInt(q.limit) || 10;
+      const formattedSellers = paginateList(sellersList, page, limit).map((s) => {
+        const matchedStall = stalls.find((st) => st.ma_gian_hang === s.ma_gian_hang);
+        return {
+          ma_nguoi_dung: s.ma_nguoi_dung || s.ma_nguoi_ban,
+          ten_nguoi_dung: s.ten_nguoi_dung,
+          sdt: s.sdt || s.so_dien_thoai,
+          dia_chi: s.dia_chi || 'Chợ Bến Thành',
+          tinh_trang: Boolean(s.tinh_trang),
+          gian_hang: [
+            {
+              ma_gian_hang: s.ma_gian_hang,
+              ten_gian_hang: s.ten_gian_hang,
+              vi_tri: s.vi_tri || matchedStall?.vi_tri || 'Khu A',
+              ngay_dang_ky: s.ngay_dang_ky,
+              grid_row: matchedStall?.grid_row ?? null,
+              grid_col: matchedStall?.grid_col ?? null,
+              grid_floor: matchedStall?.grid_floor ?? 1,
+            },
+          ],
+        };
+      });
+      return sendJson(res, 200, {
+        success: true,
+        data: formattedSellers,
+        pagination: {
+          page,
+          limit,
+          total: sellersList.length,
+          totalPages: Math.max(1, Math.ceil(sellersList.length / limit)),
+        },
+      });
     }
 
     if (pathname === '/api/market-manager/users') {
@@ -1282,10 +1673,55 @@ const server = http.createServer((req, res) => {
     }
 
     // ─── SEARCH ──────────────────────────────────────────────────
+    if (pathname === '/api/search' && req.method === 'GET') {
+      const keyword = stripDiacritics(q.q || q.keyword || q.search || '');
+      const matchedStalls = stalls
+        .filter((s) => !keyword || stripDiacritics(s.ten_gian_hang).includes(keyword))
+        .map((s) => ({
+          id: s.ma_gian_hang,
+          ma_gian_hang: s.ma_gian_hang,
+          name: s.ten_gian_hang,
+          ten_gian_hang: s.ten_gian_hang,
+          type: 'stall',
+          image: s.hinh_anh,
+          hinh_anh: s.hinh_anh,
+        }));
+      const matchedDishes = monAnList
+        .filter((d) => !keyword || stripDiacritics(d.ten_mon_an).includes(keyword))
+        .map((d) => ({
+          id: d.ma_mon_an,
+          ma_mon_an: d.ma_mon_an,
+          name: d.ten_mon_an,
+          ten_mon_an: d.ten_mon_an,
+          type: 'dish',
+          image: d.hinh_anh,
+          hinh_anh: d.hinh_anh,
+        }));
+      const matchedIngredients = ingredients
+        .filter((i) => !keyword || stripDiacritics(i.ten_nguyen_lieu).includes(keyword))
+        .map((i) => ({
+          id: i.ma_nguyen_lieu,
+          ma_nguyen_lieu: i.ma_nguyen_lieu,
+          name: i.ten_nguyen_lieu,
+          ten_nguyen_lieu: i.ten_nguyen_lieu,
+          type: 'ingredient',
+          image: i.hinh_anh,
+          hinh_anh: i.hinh_anh,
+        }));
+      return sendJson(res, 200, {
+        success: true,
+        data: {
+          stalls: matchedStalls,
+          dishes: matchedDishes,
+          ingredients: matchedIngredients,
+        },
+      });
+    }
+
     if (pathname === '/api/buyer/search') {
-      const keyword = q.q || q.keyword || q.search || '';
-      const ingResults = ingredients.filter(i => i.ten_nguyen_lieu.toLowerCase().includes(keyword.toLowerCase()));
-      const stallResults = stalls.filter(s => s.ten_gian_hang.toLowerCase().includes(keyword.toLowerCase()));
+      const keyword = stripDiacritics(q.q || q.keyword || q.search || '');
+      const ingResults = ingredients.filter((i) => stripDiacritics(i.ten_nguyen_lieu).includes(keyword));
+      const stallResults = stalls.filter((s) => stripDiacritics(s.ten_gian_hang).includes(keyword));
       return sendJson(res, 200, { success: true, nguyen_lieu: ingResults, gian_hang: stallResults });
     }
 

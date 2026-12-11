@@ -1,7 +1,11 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import '../config/firebase_bootstrap.dart';
 import '../dependency/injection.dart';
 import '../utils/app_logger.dart';
 import 'api_service.dart';
 import 'auth/auth_service.dart';
+import 'local_storage_service.dart';
 
 /// Service để quản lý thông tin user profile
 class UserProfileService {
@@ -15,6 +19,33 @@ class UserProfileService {
   /// Lấy thông tin user hiện tại
   Future<UserProfileResponse> getProfile() async {
     try {
+      if (FirebaseBootstrap.isInitialized) {
+        final fbUser = FirebaseAuth.instance.currentUser;
+        if (fbUser != null) {
+          final doc = await FirebaseFirestore.instance
+              .collection('users')
+              .doc(fbUser.uid)
+              .get();
+          final data = doc.data() ?? <String, dynamic>{};
+          return UserProfileResponse(
+            data: UserProfileData(
+              maNguoiDung: fbUser.uid,
+              tenDangNhap:
+                  (data['username'] ?? fbUser.email ?? fbUser.uid).toString(),
+              tenNguoiDung: (data['fullName'] ??
+                      fbUser.displayName ??
+                      fbUser.email ??
+                      'Người dùng')
+                  .toString(),
+              vaiTro: (data['role'] ?? 'nguoi_mua').toString(),
+              gioiTinh: data['gender']?.toString(),
+              sdt: data['phone']?.toString(),
+              diaChi: data['address']?.toString(),
+            ),
+          );
+        }
+      }
+
       final token = await _authService.getToken();
       if (token == null) {
         throw Exception('User not logged in');
@@ -42,6 +73,54 @@ class UserProfileService {
     double? chieuCao,
   }) async {
     try {
+      if (FirebaseBootstrap.isInitialized) {
+        final fbUser = FirebaseAuth.instance.currentUser;
+        if (fbUser != null) {
+          final trimmedName = tenNguoiDung.trim();
+          final updates = <String, dynamic>{
+            if (trimmedName.isNotEmpty) 'fullName': trimmedName,
+            if (gioiTinh != null) 'gender': gioiTinh.trim(),
+            if (sdt != null) 'phone': sdt.trim(),
+            if (diaChi != null) 'address': diaChi.trim(),
+            'updatedAt': FieldValue.serverTimestamp(),
+          };
+          final userRef =
+              FirebaseFirestore.instance.collection('users').doc(fbUser.uid);
+          await userRef.update(updates);
+          if (trimmedName.isNotEmpty) {
+            await fbUser.updateDisplayName(trimmedName);
+          }
+          final snap = await userRef.get();
+          final data = snap.data() ?? <String, dynamic>{};
+          final profileData = UserProfileData(
+            maNguoiDung: fbUser.uid,
+            tenDangNhap:
+                (data['username'] ?? fbUser.email ?? fbUser.uid).toString(),
+            tenNguoiDung: (data['fullName'] ?? trimmedName).toString(),
+            vaiTro: (data['role'] ?? 'nguoi_mua').toString(),
+            gioiTinh: data['gender']?.toString(),
+            sdt: data['phone']?.toString(),
+            diaChi: data['address']?.toString(),
+          );
+          if (isDependencyRegistered<LocalStorageService>()) {
+            await getIt<LocalStorageService>().saveUserData({
+              'sub': profileData.maNguoiDung,
+              'ma_nguoi_dung': profileData.maNguoiDung,
+              'buyer_id': profileData.maNguoiDung,
+              'ten_dang_nhap': profileData.tenDangNhap,
+              'ten_nguoi_dung': profileData.tenNguoiDung,
+              'vai_tro': profileData.vaiTro,
+              'role': profileData.vaiTro,
+              if (profileData.gioiTinh != null)
+                'gioi_tinh': profileData.gioiTinh,
+              if (profileData.sdt != null) 'sdt': profileData.sdt,
+              if (profileData.diaChi != null) 'dia_chi': profileData.diaChi,
+            });
+          }
+          return UserProfileResponse(data: profileData);
+        }
+      }
+
       final token = await _authService.getToken();
       if (token == null) {
         throw Exception('User not logged in');

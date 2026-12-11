@@ -17,11 +17,15 @@ class SignUpLoading extends SignUpState {}
 /// State đăng ký thành công
 class SignUpSuccess extends SignUpState {
   final String message;
+  final String? registeredEmail;
 
-  const SignUpSuccess({this.message = 'Đăng ký thành công!'});
+  const SignUpSuccess({
+    this.message = 'Đăng ký thành công!',
+    this.registeredEmail,
+  });
 
   @override
-  List<Object?> get props => [message];
+  List<Object?> get props => [message, registeredEmail];
 }
 
 /// State đăng ký thất bại

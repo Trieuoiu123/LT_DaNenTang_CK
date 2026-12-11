@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Online Market App</string>
+	<string>DNGO</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -45,5 +45,19 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>DNGO cần quyền truy cập camera để chụp ảnh nguyên liệu, hóa đơn và cập nhật ảnh sản phẩm.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>DNGO cần quyền truy cập thư viện ảnh để chọn ảnh nguyên liệu, đánh giá gian hàng và ảnh đại diện.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>DNGO cần quyền truy cập micro khi quay video hoặc nhập liệu bằng giọng nói.</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>https</string>
+		<string>http</string>
+		<string>tel</string>
+		<string>mailto</string>
+		<string>geo</string>
+	</array>
 </dict>
 </plist>

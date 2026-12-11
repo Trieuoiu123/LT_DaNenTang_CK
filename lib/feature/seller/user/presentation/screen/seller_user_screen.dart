@@ -1,7 +1,7 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../../../../core/utils/platform_image_source.dart';
 import '../../../../../core/widgets/buyer_loading.dart';
 import '../../../../../core/config/route_name.dart';
 import '../cubit/user_cubit.dart';
@@ -512,10 +512,12 @@ class _SellerUserView extends StatelessWidget {
 
   Future<void> _pickImage(BuildContext context, ImageSource source) async {
     final picker = ImagePicker();
-    final pickedFile = await picker.pickImage(source: source);
+    final pickedFile = await picker.pickImage(
+      source: resolveSupportedImageSource(source),
+    );
     if (pickedFile != null) {
       if (context.mounted) {
-        context.read<SellerUserCubit>().updateShopAvatar(File(pickedFile.path));
+        context.read<SellerUserCubit>().updateShopAvatar(pickedFile);
       }
     }
   }

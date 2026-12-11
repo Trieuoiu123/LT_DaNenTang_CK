@@ -1,6 +1,6 @@
 # DNGO — Ứng dụng Đi Chợ Online Đa Nền Tảng (Flutter + Firebase + On-Device AI)
 
-**DNGO** là ứng dụng đi chợ trực tuyến đa nền tảng (Android / iOS / Web / Windows) kết nối **Người mua**, **Tiểu thương / Gian hàng**, **Shipper giao hàng** và **Ban quản lý chợ truyền thống**, tích hợp **Trợ lý AI nấu ăn (Gemini 2.5 Flash)**, **Nhận diện nguyên liệu & Quét danh sách đi chợ On-Device AI (Google ML Kit)** và cơ chế **Offline-First Sync**.
+**DNGO** là ứng dụng đi chợ trực tuyến đa nền tảng (**Android / iOS / Web / Windows / macOS / Linux**) kết nối **Người mua**, **Tiểu thương / Gian hàng**, **Shipper giao hàng** và **Ban quản lý chợ truyền thống**, tích hợp **Trợ lý AI nấu ăn (Gemini 2.5 Flash)**, **Nhận diện nguyên liệu & Quét danh sách đi chợ On-Device AI (Google ML Kit)** và cơ chế **Offline-First Sync**.
 
 ---
 
@@ -84,9 +84,21 @@ flutter analyze
 # 3. Chạy toàn bộ Automated Tests (Unit + Widget + Integration E2E)
 flutter test
 
-# 4. Chạy ứng dụng trên Web / Chrome
-flutter run -d chrome --web-port=5555
+# 4. Chạy ứng dụng trên các nền tảng
+flutter run -d chrome --web-port=5555   # Web
+flutter run -d windows                  # Windows (cần Visual Studio Desktop C++)
+flutter run -d macos                    # macOS (chạy trên macOS + Xcode)
+flutter run -d linux                    # Linux (chạy trên Linux + GTK3/SQLite3/libsecret)
+flutter run -d android                  # Android
+flutter run -d ios                      # iOS (chạy trên macOS + Xcode)
 
-# 5. Build bản Web production
+# 5. Build production
 flutter build web --no-tree-shake-icons
+flutter build windows
+flutter build apk --release
 ```
+
+### Lưu ý cấu hình theo từng nền tảng
+- **Windows:** Yêu cầu cài Visual Studio kèm workload **Desktop development with C++**. `LocalDatabaseService` tự động khởi tạo `sqflite_common_ffi`.
+- **Linux:** Cài thư viện hệ thống `sudo apt-get install -y libsecret-1-dev libjsoncpp-dev libsqlite3-dev` trước khi build. Firebase native SDK chưa hỗ trợ Linux nên app tự động chạy ở chế độ REST/Offline fallback.
+- **iOS / macOS:** Bundle ID thống nhất là `com.dngo.app` (iOS deployment target `15.5`, macOS `12.0`). Nếu cần cấu hình Firebase native riêng bằng file `GoogleService-Info.plist`, chạy `flutterfire configure` trên máy macOS.

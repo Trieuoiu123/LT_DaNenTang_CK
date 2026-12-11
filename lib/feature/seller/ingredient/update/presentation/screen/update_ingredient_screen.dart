@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:dngo/core/widgets/dngo_image.dart';
+import 'package:dngo/core/widgets/local_image_preview.dart';
 import '../../../../../seller/ingredient/presentation/cubit/ingredient_state.dart';
 import '../cubit/update_ingredient_cubit.dart';
 import '../cubit/update_ingredient_state.dart';
@@ -326,7 +328,7 @@ class _UpdateIngredientViewState extends State<_UpdateIngredientView> {
   Widget _buildImagePreview(
     BuildContext context,
     String? networkUrl,
-    dynamic localFile, {
+    XFile? localFile, {
     VoidCallback? onRemove,
   }) {
     return Stack(
@@ -341,7 +343,7 @@ class _UpdateIngredientViewState extends State<_UpdateIngredientView> {
           child: ClipRRect(
             borderRadius: BorderRadius.circular(12),
             child: localFile != null
-                ? Image.file(localFile, fit: BoxFit.cover)
+                ? LocalImagePreview(path: localFile.path, fit: BoxFit.cover)
                 : DngoImage(
                     imagePath: networkUrl,
                     width: 80,

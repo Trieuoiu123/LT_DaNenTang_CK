@@ -27,6 +27,7 @@ void main() {
       expect(cubit.validateEmail('buyer_1'), isNull);
       expect(cubit.validateEmail('bad@email'), isNotNull);
       expect(cubit.validateEmail('user@example.com'), isNull);
+      expect(cubit.validateEmail(' trieuoiuoiu@gmail.com '), isNull);
     });
 
     test('login emits LoginValidationError when inputs are invalid', () async {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'core/config/app_config.dart';
+import 'core/config/firebase_bootstrap.dart';
 import 'core/dependency/injection.dart';
 import 'core/router/app_router.dart';
 import 'core/router/navigation_observer.dart';
@@ -18,6 +19,8 @@ void main() async {
     DeviceOrientation.portraitUp,
     DeviceOrientation.portraitDown,
   ]);
+
+  await FirebaseBootstrap.initialize();
 
   await initDependencies();
 

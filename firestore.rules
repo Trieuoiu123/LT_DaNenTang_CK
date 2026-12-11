@@ -10,13 +10,22 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == uid;
     }
 
+    function userExists() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
     function userDoc() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid));
     }
 
     function userRole() {
-      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        ? userDoc().data.role
+      return userExists() ? userDoc().data.role : '';
+    }
+
+    function userStallId() {
+      return userExists() && ('stallId' in userDoc().data) && userDoc().data.stallId is string
+        ? userDoc().data.stallId
         : '';
     }
 
@@ -32,13 +41,59 @@ service cloud.firestore {
       return userRole() == 'shipper';
     }
 
-    // Hồ sơ người dùng: chỉ chủ sở hữu đọc/sửa (không tự nâng quyền role) hoặc quản lý chợ
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() > 0 && val.size() <= maxLen;
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data)
+        || data[key] == null
+        || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function hasOnlyAllowedKeys(allowed) {
+      return request.resource.data.keys().hasOnly(allowed);
+    }
+
+    function changedKeysOnly(allowed) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(allowed);
+    }
+
+    // Hồ sơ người dùng: chỉ chủ sở hữu đọc/sửa thông tin cơ bản (cấm tự nâng role/uid/stallId) hoặc quản lý chợ
     match /users/{uid} {
       allow read: if isOwner(uid) || isAdmin();
       allow create: if isOwner(uid)
-        && request.resource.data.role in ['nguoi_mua', 'nguoi_ban', 'shipper'];
-      allow update: if (isOwner(uid) && request.resource.data.role == resource.data.role)
-        || isAdmin();
+        && hasOnlyAllowedKeys([
+          'uid',
+          'username',
+          'email',
+          'fullName',
+          'role',
+          'gender',
+          'phone',
+          'address',
+          'avatarUrl',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.uid == uid
+        && request.resource.data.role in ['nguoi_mua', 'nguoi_ban', 'shipper']
+        && isNonEmptyString(request.resource.data.username, 120)
+        && isNonEmptyString(request.resource.data.email, 254)
+        && isNonEmptyString(request.resource.data.fullName, 120)
+        && isOptionalString(request.resource.data, 'phone', 30)
+        && isOptionalString(request.resource.data, 'address', 300)
+        && isOptionalString(request.resource.data, 'gender', 20)
+        && isOptionalString(request.resource.data, 'avatarUrl', 1000);
+      allow update: if isAdmin()
+        || (isOwner(uid)
+            && changedKeysOnly(['fullName', 'phone', 'address', 'gender', 'avatarUrl', 'updatedAt'])
+            && (!('fullName' in request.resource.data.diff(resource.data).affectedKeys())
+                || isNonEmptyString(request.resource.data.fullName, 120))
+            && isOptionalString(request.resource.data, 'phone', 30)
+            && isOptionalString(request.resource.data, 'address', 300)
+            && isOptionalString(request.resource.data, 'gender', 20)
+            && isOptionalString(request.resource.data, 'avatarUrl', 1000));
       allow delete: if isAdmin();
     }
 
@@ -48,25 +103,31 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // Gian hàng: đọc công khai, admin quản lý, chủ gian hàng được sửa thông tin gian hàng của mình
+    // Gian hàng: đọc công khai, admin quản lý; chủ gian hàng chỉ sửa thông tin hiển thị (không đổi ownerId/thuế/mã gian hàng)
     match /stalls/{stallId} {
       allow read: if true;
       allow create, delete: if isAdmin();
       allow update: if isAdmin()
-        || (isSeller() && resource.data.ownerId == request.auth.uid);
+        || (isSeller()
+            && resource.data.ownerId == request.auth.uid
+            && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+              'ownerId',
+              'monthly_tax',
+              'ma_gian_hang',
+              'stall_code',
+              'ma_cho'
+            ]));
     }
 
-    // Danh mục, nguyên liệu, món ăn: đọc công khai; người bán & quản lý chợ ghi
+    // Danh mục nguyên liệu, danh mục món ăn, món ăn: đọc công khai; chỉ quản lý chợ được ghi
     match /categories/{categoryId} {
       allow read: if true;
-      allow write: if isSeller() || isAdmin();
+      allow write: if isAdmin();
     }
 
-    match /ingredients/{ingredientId} {
+    match /dish_categories/{categoryId} {
       allow read: if true;
-      allow create: if isSeller() || isAdmin();
-      allow update, delete: if isAdmin()
-        || (isSeller() && resource.data.sellerId == request.auth.uid);
+      allow write: if isAdmin();
     }
 
     match /dishes/{dishId} {
@@ -74,12 +135,33 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // Giỏ hàng: chỉ chủ sở hữu
-    match /carts/{uid}/items/{itemId} {
-      allow read, write: if isOwner(uid);
+    // Nguyên liệu: đọc công khai; người bán chỉ được tạo/sửa/xóa nguyên liệu thuộc sellerId của mình
+    match /ingredients/{ingredientId} {
+      allow read: if true;
+      allow create: if isAdmin()
+        || (isSeller() && request.resource.data.sellerId == request.auth.uid);
+      allow update: if isAdmin()
+        || (isSeller()
+            && resource.data.sellerId == request.auth.uid
+            && request.resource.data.sellerId == resource.data.sellerId);
+      allow delete: if isAdmin()
+        || (isSeller() && resource.data.sellerId == request.auth.uid);
     }
 
-    // Đơn hàng: người mua đọc/tạo đơn của mình; người bán đọc/cập nhật trạng thái; shipper nhận & giao đơn; admin đọc toàn bộ
+    // Giỏ hàng: chỉ chủ sở hữu; kiểm tra số lượng và giá hợp lệ
+    match /carts/{uid}/items/{itemId} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && (!('quantity' in request.resource.data)
+            || (request.resource.data.quantity is number
+                && request.resource.data.quantity > 0
+                && request.resource.data.quantity <= 999))
+        && (!('price' in request.resource.data)
+            || (request.resource.data.price is number
+                && request.resource.data.price >= 0));
+    }
+
+    // Đơn hàng: phân quyền theo vai trò và giới hạn trường được phép cập nhật
     match /orders/{orderId} {
       allow read: if isOwner(resource.data.buyerId)
         || (isSeller() && request.auth.uid in resource.data.sellerIds)
@@ -90,18 +172,54 @@ service cloud.firestore {
         || isAdmin();
       allow create: if isSignedIn()
         && request.resource.data.buyerId == request.auth.uid
+        && request.resource.data.status == 'cho_xac_nhan'
+        && request.resource.data.paymentStatus in ['chua_thanh_toan', 'cho_thanh_toan']
+        && request.resource.data.codCollected == false
+        && (!('shipperId' in request.resource.data)
+            || request.resource.data.shipperId == null
+            || request.resource.data.shipperId == '')
         && request.resource.data.totalAmount is number
-        && request.resource.data.totalAmount >= 0;
+        && request.resource.data.totalAmount >= 0
+        && request.resource.data.items is list
+        && request.resource.data.items.size() > 0
+        && request.resource.data.items.size() <= 100;
       allow update: if isAdmin()
         || (isOwner(resource.data.buyerId)
+            && resource.data.status in ['cho_xac_nhan', 'chua_xac_nhan']
             && request.resource.data.status == 'da_huy'
-            && resource.data.status in ['cho_xac_nhan', 'chua_xac_nhan'])
-        || (isSeller() && request.auth.uid in resource.data.sellerIds)
-        || (isShipper() && (
-          (resource.data.status in ['cho_xac_nhan', 'da_xac_nhan']
-            && request.resource.data.shipperId == request.auth.uid)
-          || resource.data.shipperId == request.auth.uid
-        ));
+            && changedKeysOnly(['status', 'updatedAt', 'timeline']))
+        || (isSeller()
+            && request.auth.uid in resource.data.sellerIds
+            && changedKeysOnly(['status', 'updatedAt', 'timeline'])
+            && request.resource.data.status in ['da_xac_nhan', 'dang_chuan_bi', 'da_huy'])
+        || (isShipper()
+            && resource.data.status in ['cho_xac_nhan', 'da_xac_nhan']
+            && (!('shipperId' in resource.data)
+                || resource.data.shipperId == null
+                || resource.data.shipperId == '')
+            && request.resource.data.shipperId == request.auth.uid
+            && request.resource.data.status == 'shipper_da_nhan'
+            && changedKeysOnly(['status', 'shipperId', 'shipperName', 'shipperPhone', 'updatedAt', 'timeline']))
+        || (isShipper()
+            && resource.data.shipperId == request.auth.uid
+            && changedKeysOnly([
+              'status',
+              'pickedUpStallIds',
+              'codCollected',
+              'codSettled',
+              'paymentStatus',
+              'deliveryNote',
+              'updatedAt',
+              'timeline'
+            ])
+            && (request.resource.data.status == resource.data.status
+                || request.resource.data.status in [
+                  'shipper_da_nhan',
+                  'da_lay_hang',
+                  'dang_giao',
+                  'da_giao',
+                  'giao_that_bai'
+                ]));
       allow delete: if isAdmin();
     }
 
@@ -110,54 +228,109 @@ service cloud.firestore {
       allow read: if isAdmin()
         || (isShipper() && resource.data.shipperId == request.auth.uid);
       allow create: if isShipper()
-        && request.resource.data.shipperId == request.auth.uid;
+        && request.resource.data.shipperId == request.auth.uid
+        && request.resource.data.amount is number
+        && request.resource.data.amount > 0
+        && request.resource.data.orderIds is list
+        && request.resource.data.orderIds.size() > 0
+        && request.resource.data.orderIds.size() <= 100
+        && request.resource.data.status in ['cho_duyet', 'da_doi_soat'];
       allow update, delete: if isAdmin();
     }
 
-    // Hóa đơn thu thuế gian hàng
+    // Hóa đơn thu thuế gian hàng: người bán chỉ xem được hóa đơn của chính gian hàng mình
     match /tax_receipts/{receiptId} {
-      allow read: if isAdmin() || isSeller();
-      allow write: if isAdmin();
+      allow read: if isAdmin()
+        || (isSeller() && userStallId() != '' && resource.data.stallId == userStallId());
+      allow create, update: if isAdmin()
+        && request.resource.data.amount is number
+        && request.resource.data.amount >= 0;
+      allow delete: if isAdmin();
     }
 
     // Sổ chợ & nhật ký thu chi
     match /market_ledger/{entryId} {
-      allow read, write: if isAdmin();
+      allow read, delete: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.amount is number
+        && request.resource.data.amount >= 0
+        && request.resource.data.isIncome is bool
+        && isNonEmptyString(request.resource.data.title, 200);
     }
 
-    // Đánh giá: đọc công khai; người mua tạo cho chính mình với rating 1..5
+    // Đánh giá: đọc công khai; người mua tạo/sửa đánh giá của chính mình với rating 1..5
     match /reviews/{reviewId} {
       allow read: if true;
       allow create: if isSignedIn()
         && request.resource.data.buyerId == request.auth.uid
+        && isNonEmptyString(request.resource.data.shopId, 100)
         && request.resource.data.rating is number
         && request.resource.data.rating >= 1
-        && request.resource.data.rating <= 5;
-      allow update, delete: if isOwner(resource.data.buyerId) || isAdmin();
+        && request.resource.data.rating <= 5
+        && request.resource.data.comment is string
+        && request.resource.data.comment.size() <= 2000
+        && (!('images' in request.resource.data)
+            || (request.resource.data.images is list && request.resource.data.images.size() <= 10));
+      allow update: if isAdmin()
+        || (isOwner(resource.data.buyerId)
+            && request.resource.data.buyerId == resource.data.buyerId
+            && request.resource.data.shopId == resource.data.shopId
+            && request.resource.data.rating is number
+            && request.resource.data.rating >= 1
+            && request.resource.data.rating <= 5
+            && request.resource.data.comment is string
+            && request.resource.data.comment.size() <= 2000);
+      allow delete: if isOwner(resource.data.buyerId) || isAdmin();
     }
 
     // Phiên chat AI: chỉ chủ sở hữu mới được tạo và đọc/ghi/xóa
     match /chat_sessions/{sessionId} {
       allow create: if isSignedIn()
         && request.resource.data.userId == request.auth.uid;
-      allow read, update, delete: if isSignedIn()
+      allow read, delete: if isSignedIn()
         && resource.data.userId == request.auth.uid;
+      allow update: if isSignedIn()
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == resource.data.userId;
       match /messages/{messageId} {
-        allow read, write: if isSignedIn()
+        allow read, delete: if isSignedIn()
           && get(/databases/$(database)/documents/chat_sessions/$(sessionId)).data.userId == request.auth.uid;
+        allow create, update: if isSignedIn()
+          && get(/databases/$(database)/documents/chat_sessions/$(sessionId)).data.userId == request.auth.uid
+          && (!('text' in request.resource.data)
+              || (request.resource.data.text is string && request.resource.data.text.size() <= 8000));
       }
     }
 
     // Phòng chat giữa người mua và người bán
     match /chat_rooms/{roomId} {
-      allow read, write: if isSignedIn()
+      allow read: if isSignedIn()
         && request.auth.uid in resource.data.participants;
       allow create: if isSignedIn()
+        && request.resource.data.participants is list
+        && request.resource.data.participants.size() >= 2
+        && request.resource.data.participants.size() <= 10
         && request.auth.uid in request.resource.data.participants;
+      allow update: if isSignedIn()
+        && request.auth.uid in resource.data.participants
+        && request.resource.data.participants == resource.data.participants
+        && changedKeysOnly(['lastMessage', 'updatedAt', 'peerName', 'stallName']);
+      allow delete: if isAdmin();
       match /messages/{messageId} {
-        allow read, write: if isSignedIn()
+        allow read: if isSignedIn()
           && request.auth.uid in get(/databases/$(database)/documents/chat_rooms/$(roomId)).data.participants;
+        allow create: if isSignedIn()
+          && request.auth.uid in get(/databases/$(database)/documents/chat_rooms/$(roomId)).data.participants
+          && request.resource.data.senderId == request.auth.uid
+          && isNonEmptyString(request.resource.data.text, 4000);
+        allow update: if false;
+        allow delete: if isAdmin();
       }
+    }
+
+    // Mặc định từ chối mọi collection không được khai báo
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

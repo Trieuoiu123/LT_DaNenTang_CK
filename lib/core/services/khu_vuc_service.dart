@@ -9,6 +9,30 @@ import 'auth/auth_service.dart';
 class KhuVucService {
   final ApiService _apiService;
 
+  static final List<KhuVucModel> _fallbackRegions = [
+    KhuVucModel(
+      maKhuVuc: 'KV01',
+      phuong: 'Quận 1, TP. Hồ Chí Minh',
+      longitude: 106.6983,
+      latitude: 10.7720,
+      soCho: 1,
+    ),
+    KhuVucModel(
+      maKhuVuc: 'KV02',
+      phuong: 'Quận Hải Châu, Đà Nẵng',
+      longitude: 108.2244,
+      latitude: 16.0680,
+      soCho: 1,
+    ),
+    KhuVucModel(
+      maKhuVuc: 'KV03',
+      phuong: 'Quận Ngũ Hành Sơn, Đà Nẵng',
+      longitude: 108.2430,
+      latitude: 16.0467,
+      soCho: 1,
+    ),
+  ];
+
   KhuVucService([AuthService? _, ApiService? apiService])
       : _apiService = apiService ?? getIt<ApiService>();
 
@@ -40,15 +64,22 @@ class KhuVucService {
       if (AppConfig.enableApiLogging) {
         AppLogger.info('🔍 [KhuVucService] Parsed ${khuVucResponse.data.length} khu vuc');
       }
-      return khuVucResponse.data;
+      if (khuVucResponse.data.isNotEmpty) {
+        return khuVucResponse.data;
+      }
+      return List<KhuVucModel>.from(_fallbackRegions);
     } on DioException catch (e) {
       if (AppConfig.enableApiLogging) {
-        AppLogger.error('❌ [KhuVucService] DioException: ${e.type} - ${e.message}');
+        AppLogger.warning(
+          '⚠️ [KhuVucService] DioException (${e.type}), dùng danh sách khu vực mặc định: ${e.message}',
+        );
       }
-      rethrow;
+      return List<KhuVucModel>.from(_fallbackRegions);
     } catch (e, stackTrace) {
-      AppLogger.error('❌ [KhuVucService] Error', e, stackTrace);
-      rethrow;
+      AppLogger.warning(
+        '⚠️ [KhuVucService] Lỗi tải khu vực, dùng danh sách mặc định: $e\n$stackTrace',
+      );
+      return List<KhuVucModel>.from(_fallbackRegions);
     }
   }
 }

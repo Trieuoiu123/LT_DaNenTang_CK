@@ -191,6 +191,37 @@ class ApiService {
     }
   }
 
+  /// Upload file từ bytes (tương thích Web / Desktop / Mobile)
+  Future<NetworkResponse<T>> uploadBytes<T>(
+    String endpoint, {
+    required List<int> bytes,
+    required String filename,
+    required String fieldName,
+    Map<String, dynamic>? data,
+    T Function(dynamic)? fromJson,
+    ProgressCallback? onSendProgress,
+  }) async {
+    try {
+      final formData = FormData.fromMap({
+        fieldName: MultipartFile.fromBytes(bytes, filename: filename),
+        if (data != null) ...data,
+      });
+
+      final response = await _dio.post(
+        endpoint,
+        data: formData,
+        onSendProgress: onSendProgress,
+      );
+
+      return _handleResponse<T>(response, fromJson);
+    } on DioException catch (e) {
+      throw _handleDioError(e);
+    } catch (e) {
+      AppLogger.error('Upload bytes error', e);
+      throw AppException(message: 'Đã xảy ra lỗi khi upload file: $e');
+    }
+  }
+
   /// Download file
   Future<void> downloadFile(
     String url,

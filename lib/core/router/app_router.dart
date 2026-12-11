@@ -63,7 +63,9 @@ class AppRouter {
         return _buildRoute(settings, const MainScreen(initialIndex: 0));
 
       case RouteName.login:
-        return _buildRoute(settings, const LoginPage());
+        final initialEmail =
+            settings.arguments is String ? settings.arguments as String : null;
+        return _buildRoute(settings, LoginPage(initialEmail: initialEmail));
 
       case RouteName.ingredient:
         return _buildRoute(settings, const MainScreen(initialIndex: 3));

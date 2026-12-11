@@ -1,6 +1,9 @@
 import 'dart:async';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:dio/dio.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import '../../config/app_config.dart';
+import '../../config/firebase_bootstrap.dart';
 import '../../dependency/injection.dart';
 import '../../error/app_exception.dart';
 import '../../models/user_model.dart';
@@ -297,8 +300,53 @@ class AuthService {
     return false;
   }
 
-  /// Lấy thông tin user hiện tại từ API
+  /// Lấy thông tin user hiện tại (ưu tiên Firebase Auth + Firestore khi đã khởi tạo)
   Future<UserModel> getCurrentUser() async {
+    if (FirebaseBootstrap.isInitialized) {
+      final fbUser = FirebaseAuth.instance.currentUser;
+      if (fbUser != null) {
+        try {
+          final doc = await FirebaseFirestore.instance
+              .collection('users')
+              .doc(fbUser.uid)
+              .get();
+          final data = doc.data();
+          final model = UserModel(
+            maNguoiDung: fbUser.uid,
+            tenDangNhap:
+                (data?['username'] ?? fbUser.email ?? fbUser.uid).toString(),
+            tenNguoiDung: (data?['fullName'] ??
+                    fbUser.displayName ??
+                    fbUser.email ??
+                    'Người dùng')
+                .toString(),
+            vaiTro: (data?['role'] ?? 'nguoi_mua').toString(),
+            gioiTinh: data?['gender']?.toString(),
+            sdt: data?['phone']?.toString(),
+            diaChi: data?['address']?.toString(),
+          );
+          await _localStorage.saveUserData({
+            ...model.toJson(),
+            'sub': model.maNguoiDung,
+            'buyer_id': model.maNguoiDung,
+            'role': model.vaiTro,
+          });
+          return model;
+        } catch (e) {
+          final cached = await getUserData();
+          if (cached != null) {
+            return UserModel(
+              maNguoiDung: cached.maNguoiDung,
+              tenDangNhap: cached.tenDangNhap,
+              tenNguoiDung: cached.tenNguoiDung ?? cached.tenDangNhap,
+              vaiTro: cached.vaiTro,
+            );
+          }
+          throw ServerException(message: 'Không thể tải hồ sơ Firebase: $e');
+        }
+      }
+    }
+
     final token = await getToken();
     if (token == null) {
       throw UnauthorizedException(message: 'Token không tồn tại');
@@ -320,16 +368,20 @@ class AuthService {
     }
   }
 
-  /// Đăng xuất - gọi API /auth/logout và xóa toàn bộ dữ liệu authentication
+  /// Đăng xuất - sign out Firebase (nếu bật) hoặc gọi API /auth/logout và xóa toàn bộ dữ liệu authentication
   Future<void> logout() async {
     if (AppConfig.enableApiLogging) {
       AppLogger.info('🚪 [AUTH] Đang đăng xuất...');
     }
 
     try {
-      final token = await getToken();
-      if (token != null && token.isNotEmpty) {
-        await _apiService.dio.post('/auth${AppConfig.authLogoutEndpoint}');
+      if (FirebaseBootstrap.isInitialized) {
+        await FirebaseAuth.instance.signOut();
+      } else {
+        final token = await getToken();
+        if (token != null && token.isNotEmpty) {
+          await _apiService.dio.post('/auth${AppConfig.authLogoutEndpoint}');
+        }
       }
     } catch (e) {
       if (AppConfig.enableApiLogging) {

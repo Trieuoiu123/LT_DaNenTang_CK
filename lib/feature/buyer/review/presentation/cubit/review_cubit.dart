@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../../../../core/config/app_config.dart';
 import '../../../../../core/dependency/injection.dart';
 import '../../../../../core/utils/app_logger.dart';
+import '../../../../../core/utils/platform_image_source.dart';
 import '../../domain/usecases/review_usecases.dart';
 
 part 'review_state.dart';
@@ -183,11 +184,11 @@ class ReviewCubit extends Cubit<ReviewState> {
     }
   }
 
-  /// Chọn ảnh từ camera
+  /// Chọn ảnh từ camera (trên Desktop chuyển sang thư viện)
   Future<void> pickImageFromCamera() async {
     try {
       final XFile? image = await _imagePicker.pickImage(
-        source: ImageSource.camera,
+        source: resolveSupportedImageSource(ImageSource.camera),
       );
       if (image != null) {
         _selectedImages.add(image.path);

@@ -1,11 +1,13 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'core/config/app_config.dart';
 import 'core/config/firebase_bootstrap.dart';
 import 'core/config/route_name.dart';
 import 'core/dependency/injection.dart';
+import 'core/offline/desktop_sqflite_initializer.dart';
 import 'core/offline/sync_manager.dart';
 import 'core/router/app_router.dart';
 import 'core/router/navigation_observer.dart';
@@ -19,11 +21,19 @@ void main() async {
   // Ensure Flutter bindings are initialized
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Set preferred orientations
-  await SystemChrome.setPreferredOrientations([
-    DeviceOrientation.portraitUp,
-    DeviceOrientation.portraitDown,
-  ]);
+  // Khóa hướng dọc chỉ áp dụng trên thiết bị di động (Android / iOS)
+  final isMobile = !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+  if (isMobile) {
+    await SystemChrome.setPreferredOrientations([
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.portraitDown,
+    ]);
+  }
+
+  // Khởi tạo SQLite FFI cho Desktop (Windows / Linux) trước khi mở DB cục bộ
+  initDesktopSqfliteIfNeeded();
 
   // Initialize Firebase & Firestore Offline Persistence
   await FirebaseBootstrap.initialize();
@@ -126,7 +136,12 @@ class _MyAppState extends State<MyApp> {
               )
             : content;
 
-        if (!kIsWeb) {
+        final isWebOrDesktop = kIsWeb ||
+            defaultTargetPlatform == TargetPlatform.windows ||
+            defaultTargetPlatform == TargetPlatform.macOS ||
+            defaultTargetPlatform == TargetPlatform.linux;
+
+        if (!isWebOrDesktop) {
           return appBody;
         }
 

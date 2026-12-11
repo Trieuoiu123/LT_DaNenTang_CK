@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
+import 'desktop_sqflite_initializer.dart';
 
 /// Một mục thao tác chờ đồng bộ trong bảng `sync_queue`.
 class SyncQueueItem {
@@ -91,9 +92,10 @@ class LocalDatabaseService {
 
   final DatabaseFactory? _databaseFactory;
   final String _dbPath;
+  final bool _fallbackActive;
   Database? _db;
 
-  // Bộ nhớ tạm + SharedPreferences bền vững cho Flutter Web (do sqflite chưa hỗ trợ Web)
+  // Bộ nhớ tạm + SharedPreferences bền vững cho Flutter Web hoặc khi FFI không khả dụng
   static const String _webCacheKey = 'dngo_web_cache';
   static const String _webCartKey = 'dngo_web_cart';
   static const String _webSyncQueueKey = 'dngo_web_sync_queue';
@@ -104,13 +106,18 @@ class LocalDatabaseService {
   int _nextSyncId = 1;
   bool _webHydrated = false;
 
-  bool get _useMemoryFallback => kIsWeb && _databaseFactory == null;
+  bool get _useMemoryFallback =>
+      (kIsWeb || _fallbackActive) && _databaseFactory == null;
+
+  bool get isUsingMemoryFallback => _useMemoryFallback;
 
   LocalDatabaseService({
     DatabaseFactory? databaseFactory,
     String dbPath = defaultDbName,
+    bool forceMemoryFallback = false,
   })  : _databaseFactory = databaseFactory,
-        _dbPath = dbPath;
+        _dbPath = dbPath,
+        _fallbackActive = forceMemoryFallback;
 
   Future<void> _ensureWebHydrated() async {
     if (_webHydrated) return;
@@ -255,12 +262,19 @@ class LocalDatabaseService {
   }
 
   Future<Database> _open() async {
+    if (_databaseFactory == null) {
+      final ready = initDesktopSqfliteIfNeeded();
+      if (!ready) {
+        throw StateError('Desktop SQLite FFI unavailable');
+      }
+    }
     final factory = _databaseFactory ?? databaseFactory;
     final String resolvedPath;
     if (_dbPath == inMemoryDatabasePath || p.isAbsolute(_dbPath)) {
       resolvedPath = _dbPath;
     } else {
-      final basePath = await factory.getDatabasesPath();
+      final desktopDir = await resolveDesktopDatabaseDirectory();
+      final basePath = desktopDir ?? await factory.getDatabasesPath();
       resolvedPath = p.join(basePath, _dbPath);
     }
 

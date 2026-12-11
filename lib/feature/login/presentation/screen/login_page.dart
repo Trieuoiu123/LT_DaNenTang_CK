@@ -14,22 +14,28 @@ import '../cubit/login_cubit.dart';
 /// - Chuyển sang màn hình đăng ký
 /// - Hiển thị/ẩn mật khẩu
 class LoginPage extends StatelessWidget {
-  const LoginPage({super.key});
+  final String? initialEmail;
+
+  const LoginPage({super.key, this.initialEmail});
 
   static const String routeName = '/login';
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (context) => LoginCubit(),
-      child: const LoginView(),
+      create: (context) => isDependencyRegistered<LoginCubit>()
+          ? getIt<LoginCubit>()
+          : LoginCubit(),
+      child: LoginView(initialEmail: initialEmail),
     );
   }
 }
 
 /// View của màn hình đăng nhập
 class LoginView extends StatefulWidget {
-  const LoginView({super.key});
+  final String? initialEmail;
+
+  const LoginView({super.key, this.initialEmail});
 
   @override
   State<LoginView> createState() => _LoginViewState();
@@ -39,6 +45,14 @@ class _LoginViewState extends State<LoginView> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialEmail != null && widget.initialEmail!.isNotEmpty) {
+      _emailController.text = widget.initialEmail!;
+    }
+  }
 
   @override
   void dispose() {
@@ -268,7 +282,7 @@ class _LoginViewState extends State<LoginView> {
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
                   decoration: const InputDecoration(
-                    hintText: 'Tên đăng nhập hoặc Email',
+                    hintText: 'Email đã đăng ký (hoặc username)',
                     hintStyle: TextStyle(
                       fontFamily: 'Inter',
                       fontSize: 17,

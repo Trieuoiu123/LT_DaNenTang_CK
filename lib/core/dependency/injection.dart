@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:get_it/get_it.dart';
 import '../config/firebase_bootstrap.dart';
 import '../offline/conflict_resolver.dart';
 import '../offline/connectivity_service.dart';
+import '../offline/desktop_sqflite_initializer.dart';
 import '../offline/local_database_service.dart';
 import '../offline/sync_manager.dart';
 import '../services/api_service.dart';
@@ -130,7 +132,10 @@ Future<void> initDependencies() async {
   final connectivityService = ConnectivityServiceImpl();
   getIt.registerSingleton<ConnectivityService>(connectivityService);
 
-  final localDatabaseService = LocalDatabaseService();
+  final desktopSqfliteReady = kIsWeb ? false : initDesktopSqfliteIfNeeded();
+  final localDatabaseService = LocalDatabaseService(
+    forceMemoryFallback: !kIsWeb && !desktopSqfliteReady,
+  );
   getIt.registerSingleton<LocalDatabaseService>(localDatabaseService);
 
   const conflictResolver = ConflictResolver();
@@ -601,6 +606,7 @@ Future<void> initDependencies() async {
     () => UserCubit(
       authService: authService,
       orderService: getIt<OrderService>(),
+      getOrdersUseCase: getIt<GetOrdersUseCase>(),
     ),
   );
   getIt.registerFactory<EditProfileCubit>(

@@ -1,5 +1,5 @@
 import 'package:equatable/equatable.dart';
-import 'dart:io';
+import 'package:image_picker/image_picker.dart';
 import '../../../../../../core/models/nhom_nguyen_lieu_model.dart';
 export '../../../../../../core/models/nhom_nguyen_lieu_model.dart';
 
@@ -34,7 +34,7 @@ class IngredientCategory extends Equatable {
 /// State cho Add Ingredient
 class AddIngredientState extends Equatable {
   // Images
-  final List<File> selectedImages;
+  final List<XFile> selectedImages;
   
   // Form fields - theo API
   final String tenNguyenLieu;            // ten_nguyen_lieu (nhập tay)
@@ -118,7 +118,7 @@ class AddIngredientState extends Equatable {
   bool get canAddMoreImages => selectedImages.length < 5;
 
   AddIngredientState copyWith({
-    List<File>? selectedImages,
+    List<XFile>? selectedImages,
     String? tenNguyenLieu,
     Ingredient? selectedIngredient,
     List<Ingredient>? ingredients,

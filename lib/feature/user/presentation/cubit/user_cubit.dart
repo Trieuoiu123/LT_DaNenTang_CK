@@ -6,15 +6,18 @@ import '../../../../core/services/order_service.dart';
 import '../../../../core/services/home_state_service.dart';
 import '../../../../core/error/app_exception.dart';
 import '../../../../core/utils/app_logger.dart';
+import '../../../buyer/order/domain/usecases/order_usecases.dart';
 
 /// Cubit quản lý state cho User/Account Screen
 class UserCubit extends Cubit<UserState> {
   final AuthService _authService;
   final OrderService? _orderService;
+  final GetOrdersUseCase? _getOrdersUseCase;
 
   UserCubit({
     AuthService? authService,
     OrderService? orderService,
+    GetOrdersUseCase? getOrdersUseCase,
   })  : _authService = authService ??
             (isDependencyRegistered<AuthService>()
                 ? getIt<AuthService>()
@@ -22,6 +25,10 @@ class UserCubit extends Cubit<UserState> {
         _orderService = orderService ??
             (isDependencyRegistered<OrderService>()
                 ? getIt<OrderService>()
+                : null),
+        _getOrdersUseCase = getOrdersUseCase ??
+            (isDependencyRegistered<GetOrdersUseCase>()
+                ? getIt<GetOrdersUseCase>()
                 : null),
         super(const UserState());
 
@@ -42,15 +49,25 @@ class UserCubit extends Cubit<UserState> {
       int shipping = shippingOrders ?? 0;
       int completed = completedOrders ?? 0;
 
-      if (_orderService != null &&
+      if ((_getOrdersUseCase != null || _orderService != null) &&
           pendingOrders == null &&
           processingOrders == null &&
           shippingOrders == null &&
           completedOrders == null) {
         try {
-          final ordersRes = await _orderService.getOrders(page: 1, limit: 50);
-          for (final order in ordersRes.items) {
-            switch (order.tinhTrangDonHang) {
+          final Iterable<String> statuses;
+          if (_getOrdersUseCase != null) {
+            final orders = await _getOrdersUseCase(
+              const GetOrdersParams(page: 1, limit: 50),
+            );
+            statuses = orders.map((o) => o.status);
+          } else {
+            final ordersRes = await _orderService!.getOrders(page: 1, limit: 50);
+            statuses = ordersRes.items.map((o) => o.tinhTrangDonHang);
+          }
+
+          for (final status in statuses) {
+            switch (status) {
               case 'cho_xac_nhan':
               case 'chua_xac_nhan':
                 pending++;

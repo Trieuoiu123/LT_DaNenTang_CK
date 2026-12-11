@@ -47,7 +47,8 @@ class LoginCubit extends Cubit<LoginState> {
 
   /// Validate email hoặc username
   String? validateEmail(String? email) {
-    if (email == null || email.isEmpty) {
+    final trimmed = email?.trim() ?? '';
+    if (trimmed.isEmpty) {
       return 'Vui lòng nhập tên đăng nhập hoặc email';
     }
     
@@ -55,13 +56,13 @@ class LoginCubit extends Cubit<LoginState> {
     // Username: chỉ chứa chữ cái, số, dấu gạch dưới, dấu chấm
     // Email: phải có @ và domain hợp lệ
     
-    if (email.contains('@')) {
+    if (trimmed.contains('@')) {
       // Nếu có @ thì validate như email
       final emailRegex = RegExp(
         r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$',
       );
       
-      if (!emailRegex.hasMatch(email)) {
+      if (!emailRegex.hasMatch(trimmed)) {
         return 'Email không hợp lệ';
       }
     } else {
@@ -70,7 +71,7 @@ class LoginCubit extends Cubit<LoginState> {
         r'^[a-zA-Z0-9._]{3,}$',
       );
       
-      if (!usernameRegex.hasMatch(email)) {
+      if (!usernameRegex.hasMatch(trimmed)) {
         return 'Tên đăng nhập phải có ít nhất 3 ký tự (chữ cái, số, dấu chấm, gạch dưới)';
       }
     }

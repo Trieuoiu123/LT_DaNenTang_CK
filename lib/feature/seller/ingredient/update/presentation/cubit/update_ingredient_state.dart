@@ -1,5 +1,5 @@
 import 'package:equatable/equatable.dart';
-import 'dart:io';
+import 'package:image_picker/image_picker.dart';
 
 /// State cho Update Ingredient
 class UpdateIngredientState extends Equatable {
@@ -9,7 +9,7 @@ class UpdateIngredientState extends Equatable {
   final String currentImageUrl;
   
   // Images
-  final List<File> newImages;
+  final List<XFile> newImages;
   
   // Form fields
   final String giaGoc;
@@ -68,7 +68,7 @@ class UpdateIngredientState extends Equatable {
     String? maNguyenLieu,
     String? tenNguyenLieu,
     String? currentImageUrl,
-    List<File>? newImages,
+    List<XFile>? newImages,
     String? giaGoc,
     String? soLuongBan,
     String? donViBan,

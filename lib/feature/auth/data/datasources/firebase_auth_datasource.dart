@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../../../core/error/app_exception.dart';
 import '../../../../core/services/local_storage_service.dart';
+import '../../../../core/utils/app_logger.dart';
 import '../models/auth_user_model.dart';
 
 /// DataSource làm việc trực tiếp với Firebase Authentication & Firestore `users`.
@@ -19,7 +20,7 @@ class FirebaseAuthDataSource {
         _localStorage = localStorage;
 
   String _toFirebaseEmail(String usernameOrEmail) {
-    final trimmed = usernameOrEmail.trim();
+    final trimmed = usernameOrEmail.trim().toLowerCase();
     if (trimmed.contains('@')) return trimmed;
     return '$trimmed@dngo.local';
   }
@@ -28,8 +29,9 @@ class FirebaseAuthDataSource {
     required String username,
     required String password,
   }) async {
+    final email = _toFirebaseEmail(username);
     try {
-      final email = _toFirebaseEmail(username);
+      AppLogger.info('🔐 [FIREBASE AUTH] Đang đăng nhập email: $email');
       final credential = await _firebaseAuth.signInWithEmailAndPassword(
         email: email,
         password: password,
@@ -45,8 +47,8 @@ class FirebaseAuthDataSource {
           ? AuthUserModel.fromFirestore(fbUser.uid, doc.data()!, token: token)
           : AuthUserModel(
               uid: fbUser.uid,
-              username: username,
-              fullName: fbUser.displayName ?? username,
+              username: username.trim(),
+              fullName: fbUser.displayName ?? username.trim(),
               role: 'nguoi_mua',
               token: token,
             );
@@ -54,6 +56,9 @@ class FirebaseAuthDataSource {
       await _persistSession(model);
       return model;
     } on FirebaseAuthException catch (e) {
+      AppLogger.warning(
+        '🔒 [FIREBASE AUTH] Lỗi đăng nhập code=${e.code}, email=$email',
+      );
       throw _mapFirebaseAuthException(e);
     }
   }
@@ -68,7 +73,8 @@ class FirebaseAuthDataSource {
     String address = 'Chưa cập nhật',
   }) async {
     try {
-      final email = _toFirebaseEmail(username);
+      final cleanUsername = username.trim();
+      final email = _toFirebaseEmail(cleanUsername);
       final credential = await _firebaseAuth.createUserWithEmailAndPassword(
         email: email,
         password: password,
@@ -80,11 +86,13 @@ class FirebaseAuthDataSource {
 
       await fbUser.updateDisplayName(fullName);
       final token = await fbUser.getIdToken();
-      final normalizedRole = role == 'quan_ly_cho' ? 'nguoi_mua' : role;
+      const allowedSelfSignupRoles = {'nguoi_mua', 'nguoi_ban', 'shipper'};
+      final normalizedRole =
+          allowedSelfSignupRoles.contains(role) ? role : 'nguoi_mua';
 
       final profileData = <String, dynamic>{
         'uid': fbUser.uid,
-        'username': username,
+        'username': cleanUsername,
         'email': email,
         'fullName': fullName,
         'role': normalizedRole,
@@ -95,11 +103,21 @@ class FirebaseAuthDataSource {
         'updatedAt': FieldValue.serverTimestamp(),
       };
 
-      await _firestore.collection('users').doc(fbUser.uid).set(profileData);
+      try {
+        await _firestore.collection('users').doc(fbUser.uid).set(profileData);
+      } on FirebaseException catch (e) {
+        try {
+          await fbUser.delete();
+        } catch (_) {}
+        throw ServerException(
+          message:
+              'Không thể lưu hồ sơ người dùng lên Firestore (${e.code}): ${e.message ?? 'Lỗi cơ sở dữ liệu'}',
+        );
+      }
 
       final model = AuthUserModel(
         uid: fbUser.uid,
-        username: username,
+        username: cleanUsername,
         fullName: fullName,
         role: normalizedRole,
         phone: phone,
@@ -182,6 +200,11 @@ class FirebaseAuthDataSource {
         return ValidationException(message: 'Thông tin tài khoản không hợp lệ!');
       case 'network-request-failed':
         return NetworkException(message: 'Không có kết nối mạng');
+      case 'operation-not-allowed':
+        return ServerException(
+          message:
+              'Phương thức đăng ký Email/Mật khẩu chưa được bật trên Firebase Console!',
+        );
       default:
         return ServerException(
           message: e.message ?? 'Lỗi xác thực Firebase (${e.code})',

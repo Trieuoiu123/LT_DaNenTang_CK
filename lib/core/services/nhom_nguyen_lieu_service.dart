@@ -1,6 +1,6 @@
-import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import 'package:image_picker/image_picker.dart';
 import '../dependency/injection.dart';
 import '../models/nhom_nguyen_lieu_model.dart';
 import 'api_service.dart';
@@ -189,9 +189,9 @@ class NhomNguyenLieuService {
     }
   }
 
-  /// Upload nhiều ảnh (POST /api/upload/multiple)
+  /// Upload nhiều ảnh (POST /api/upload/multiple) — hỗ trợ cả Mobile, Desktop và Web
   static Future<UploadResponse> uploadImages({
-    required List<File> files,
+    required List<XFile> files,
     String folder = 'uploads',
   }) async {
     if (files.isEmpty) {
@@ -204,9 +204,12 @@ class NhomNguyenLieuService {
     try {
       final multipartFiles = <MultipartFile>[];
       for (final file in files) {
-        final fileName = file.path.split('/').last.split('\\').last;
+        final bytes = await file.readAsBytes();
+        final fileName = file.name.isNotEmpty
+            ? file.name
+            : file.path.split('/').last.split('\\').last;
         multipartFiles.add(
-          await MultipartFile.fromFile(file.path, filename: fileName),
+          MultipartFile.fromBytes(bytes, filename: fileName),
         );
       }
 

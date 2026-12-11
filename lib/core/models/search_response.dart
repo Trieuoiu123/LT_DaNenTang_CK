@@ -1,4 +1,16 @@
 import 'package:dngo/core/config/app_config.dart';
+
+String? _resolveSearchImage(String? rawImage) {
+  if (rawImage == null || rawImage.isEmpty) return null;
+  if (rawImage.startsWith('http://') ||
+      rawImage.startsWith('https://') ||
+      rawImage.startsWith('assets/')) {
+    return rawImage;
+  }
+  final normalized = rawImage.startsWith('/') ? rawImage : '/$rawImage';
+  return '${AppConfig.imageBaseUrl}$normalized';
+}
+
 /// Model cho search response
 class SearchResponse {
   final bool success;
@@ -65,15 +77,12 @@ class SearchStall {
   });
 
   factory SearchStall.fromJson(Map<String, dynamic> json) {
-    String? rawImage = json['image'] as String? ?? json['hinh_anh'] as String?;
-    String? processedImage = rawImage != null
-        ? (rawImage.contains('http') ? rawImage : '${AppConfig.baseUrl}$rawImage')
-        : null;
+    final rawImage = json['image'] as String? ?? json['hinh_anh'] as String?;
     return SearchStall(
       id: (json['id'] ?? json['ma_gian_hang'] ?? '').toString(),
       name: (json['name'] ?? json['ten_gian_hang'] ?? '').toString(),
       type: (json['type'] ?? 'stall').toString(),
-      image: processedImage,
+      image: _resolveSearchImage(rawImage),
     );
   }
 }
@@ -92,15 +101,12 @@ class SearchDish {
   });
 
   factory SearchDish.fromJson(Map<String, dynamic> json) {
-    String? rawImage = json['image'] as String? ?? json['hinh_anh'] as String?;
-    String? processedImage = rawImage != null
-        ? (rawImage.contains('http') ? rawImage : '${AppConfig.baseUrl}$rawImage')
-        : null;
+    final rawImage = json['image'] as String? ?? json['hinh_anh'] as String?;
     return SearchDish(
       id: (json['id'] ?? json['ma_mon_an'] ?? '').toString(),
       name: (json['name'] ?? json['ten_mon_an'] ?? '').toString(),
       type: (json['type'] ?? 'dish').toString(),
-      image: processedImage,
+      image: _resolveSearchImage(rawImage),
     );
   }
 }
@@ -119,15 +125,12 @@ class SearchIngredient {
   });
 
   factory SearchIngredient.fromJson(Map<String, dynamic> json) {
-    String? rawImage = json['image'] as String? ?? json['hinh_anh'] as String?;
-    String? processedImage = rawImage != null
-        ? (rawImage.contains('http') ? rawImage : '${AppConfig.baseUrl}$rawImage')
-        : null;
+    final rawImage = json['image'] as String? ?? json['hinh_anh'] as String?;
     return SearchIngredient(
       id: (json['id'] ?? json['ma_nguyen_lieu'] ?? '').toString(),
       name: (json['name'] ?? json['ten_nguyen_lieu'] ?? '').toString(),
       type: (json['type'] ?? 'ingredient').toString(),
-      image: processedImage,
+      image: _resolveSearchImage(rawImage),
     );
   }
 }

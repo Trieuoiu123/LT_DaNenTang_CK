@@ -27,6 +27,14 @@ class FirebaseBootstrap {
   static Future<bool> initialize() async {
     if (isInitialized) return true;
 
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.linux) {
+      AppLogger.info(
+        'Firebase native SDK chưa hỗ trợ Linux, chạy ở chế độ offline/REST fallback.',
+      );
+      isInitialized = false;
+      return false;
+    }
+
     try {
       if (Firebase.apps.isEmpty) {
         if (DefaultFirebaseOptions.isConfigured) {
@@ -35,7 +43,8 @@ class FirebaseBootstrap {
           );
         } else if (!kIsWeb &&
             (defaultTargetPlatform == TargetPlatform.android ||
-                defaultTargetPlatform == TargetPlatform.iOS)) {
+                defaultTargetPlatform == TargetPlatform.iOS ||
+                defaultTargetPlatform == TargetPlatform.macOS)) {
           // Thử dùng native config (google-services.json / GoogleService-Info.plist)
           await Firebase.initializeApp();
         } else {
@@ -48,10 +57,14 @@ class FirebaseBootstrap {
       }
 
       // Bật Firestore Offline Persistence để đọc/ghi cục bộ khi mất mạng
-      FirebaseFirestore.instance.settings = const Settings(
-        persistenceEnabled: true,
-        cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
-      );
+      try {
+        FirebaseFirestore.instance.settings = const Settings(
+          persistenceEnabled: true,
+          cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
+        );
+      } catch (e) {
+        AppLogger.warning('⚠️ Firestore settings persistence skipped: $e');
+      }
 
       if (useEmulator) {
         final host = !kIsWeb && defaultTargetPlatform == TargetPlatform.android

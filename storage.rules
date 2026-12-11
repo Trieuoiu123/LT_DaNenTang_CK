@@ -6,25 +6,45 @@ service firebase.storage {
       return request.auth != null;
     }
 
+    function isAdmin() {
+      return isSignedIn()
+        && firestore.exists(/databases/(default)/documents/users/$(request.auth.uid))
+        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'quan_ly_cho';
+    }
+
+    function isStallOwner(stallId) {
+      return isSignedIn()
+        && firestore.exists(/databases/(default)/documents/stalls/$(stallId))
+        && firestore.get(/databases/(default)/documents/stalls/$(stallId)).data.ownerId == request.auth.uid;
+    }
+
+    // Chỉ cho phép ảnh raster hợp lệ dưới 5MB (chặn SVG để tránh Stored XSS)
     function isValidImage() {
       return request.resource != null
         && request.resource.size < 5 * 1024 * 1024
-        && request.resource.contentType.matches('image/.*');
+        && request.resource.contentType.matches('image/(jpeg|png|webp|gif)');
     }
 
     match /avatars/{uid}/{allPaths=**} {
       allow read: if true;
-      allow write: if isSignedIn() && request.auth.uid == uid && isValidImage();
+      allow create, update: if isSignedIn() && request.auth.uid == uid && isValidImage();
+      allow delete: if isSignedIn() && (request.auth.uid == uid || isAdmin());
     }
 
     match /ingredients/{stallId}/{allPaths=**} {
       allow read: if true;
-      allow write: if isSignedIn() && isValidImage();
+      allow create, update: if (isStallOwner(stallId) || isAdmin()) && isValidImage();
+      allow delete: if isStallOwner(stallId) || isAdmin();
     }
 
     match /reviews/{uid}/{allPaths=**} {
       allow read: if true;
-      allow write: if isSignedIn() && request.auth.uid == uid && isValidImage();
+      allow create, update: if isSignedIn() && request.auth.uid == uid && isValidImage();
+      allow delete: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
     }
   }
 }

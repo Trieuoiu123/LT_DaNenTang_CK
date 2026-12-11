@@ -2,8 +2,12 @@
 
 ## 1. Dự án Firebase đã được cấu hình sẵn (`dngo-market-app`)
 Dự án đã được liên kết sẵn với Firebase Project **`dngo-market-app`** (gói Spark):
-- File cấu hình đa nền tảng: `lib/firebase_options.dart` (tách riêng cấu hình Android & Web, vẫn hỗ trợ ghi đè qua `--dart-define`).
+- File cấu hình đa nền tảng: `lib/firebase_options.dart` (hỗ trợ Android, iOS, macOS, Windows, Web và ghi đè qua `--dart-define`; trên Linux tự động bỏ qua Firebase native để chạy chế độ offline/REST fallback).
 - File cấu hình Android native: `android/app/google-services.json`.
+- Để tạo `GoogleService-Info.plist` riêng cho iOS/macOS (khi build trên macOS), có thể chạy:
+  ```bash
+  flutterfire configure --project=dngo-market-app --ios-bundle-id=com.dngo.app --macos-bundle-id=com.dngo.app
+  ```
 - File cấu hình Firebase CLI: `.firebaserc` & `firebase.json`.
 - Cloud Firestore database `(default)` đã được khởi tạo cùng `firestore.rules` (RBAC cho 3 vai trò `nguoi_mua`, `nguoi_ban`, `quan_ly_cho`) và `firestore.indexes.json`.
 

@@ -10,6 +10,8 @@ class LocalStorageService {
   static SharedPreferences? _prefs;
   static const FlutterSecureStorage _secureStorage = FlutterSecureStorage(
     aOptions: AndroidOptions(encryptedSharedPreferences: true),
+    iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock),
+    mOptions: MacOsOptions(accessibility: KeychainAccessibility.first_unlock),
   );
 
   // Private constructor
@@ -41,93 +43,89 @@ class LocalStorageService {
     return _prefs!;
   }
 
-  // ==================== Token Management (Encrypted) ====================
+  // ==================== Token Management (Encrypted + Fallback) ====================
+
+  Future<bool> _writeSecureWithFallback(String key, String value) async {
+    try {
+      await _secureStorage.write(key: key, value: value);
+      await prefs.remove(key);
+      return true;
+    } catch (e) {
+      AppLogger.warning(
+        'Secure storage write unavailable for $key, falling back to SharedPreferences: $e',
+      );
+      try {
+        return await prefs.setString(key, value);
+      } catch (fallbackErr) {
+        AppLogger.error('Error saving $key', fallbackErr);
+        return false;
+      }
+    }
+  }
+
+  Future<String?> _readSecureWithFallback(String key) async {
+    var secureAvailable = true;
+    try {
+      final secureValue = await _secureStorage.read(key: key);
+      if (secureValue != null) return secureValue;
+    } catch (e) {
+      secureAvailable = false;
+      AppLogger.warning(
+        'Secure storage read unavailable for $key, reading SharedPreferences: $e',
+      );
+    }
+
+    try {
+      final legacyValue = prefs.getString(key);
+      if (legacyValue != null && secureAvailable) {
+        try {
+          await _secureStorage.write(key: key, value: legacyValue);
+          await prefs.remove(key);
+        } catch (_) {}
+      }
+      return legacyValue;
+    } catch (e) {
+      AppLogger.error('Error getting $key', e);
+      return null;
+    }
+  }
+
+  Future<bool> _deleteSecureAndPrefs(String key) async {
+    try {
+      await _secureStorage.delete(key: key);
+    } catch (e) {
+      AppLogger.warning('Secure storage delete skipped for $key: $e');
+    }
+    try {
+      await prefs.remove(key);
+      return true;
+    } catch (e) {
+      AppLogger.error('Error removing $key', e);
+      return false;
+    }
+  }
 
   /// Save authentication token securely
-  Future<bool> saveToken(String token) async {
-    try {
-      await _secureStorage.write(key: AppConfig.tokenKey, value: token);
-      await prefs.remove(AppConfig.tokenKey);
-      return true;
-    } catch (e) {
-      AppLogger.error('Error saving token', e);
-      return false;
-    }
-  }
+  Future<bool> saveToken(String token) =>
+      _writeSecureWithFallback(AppConfig.tokenKey, token);
 
   /// Get authentication token (migrates legacy plaintext entry if present)
-  Future<String?> getToken() async {
-    try {
-      final secureToken = await _secureStorage.read(key: AppConfig.tokenKey);
-      if (secureToken != null) return secureToken;
-
-      final legacyToken = prefs.getString(AppConfig.tokenKey);
-      if (legacyToken != null) {
-        await _secureStorage.write(key: AppConfig.tokenKey, value: legacyToken);
-        await prefs.remove(AppConfig.tokenKey);
-        return legacyToken;
-      }
-      return null;
-    } catch (e) {
-      AppLogger.error('Error getting token', e);
-      return null;
-    }
-  }
+  Future<String?> getToken() => _readSecureWithFallback(AppConfig.tokenKey);
 
   /// Remove authentication token
-  Future<bool> removeToken() async {
-    try {
-      await _secureStorage.delete(key: AppConfig.tokenKey);
-      await prefs.remove(AppConfig.tokenKey);
-      return true;
-    } catch (e) {
-      AppLogger.error('Error removing token', e);
-      return false;
-    }
-  }
+  Future<bool> removeToken() => _deleteSecureAndPrefs(AppConfig.tokenKey);
 
   /// Save refresh token securely
-  Future<bool> saveRefreshToken(String refreshToken) async {
-    try {
-      await _secureStorage.write(key: AppConfig.refreshTokenKey, value: refreshToken);
-      await prefs.remove(AppConfig.refreshTokenKey);
-      return true;
-    } catch (e) {
-      AppLogger.error('Error saving refresh token', e);
-      return false;
-    }
-  }
+  Future<bool> saveRefreshToken(String refreshToken) =>
+      _writeSecureWithFallback(AppConfig.refreshTokenKey, refreshToken);
 
   /// Get refresh token (migrates legacy plaintext entry if present)
-  Future<String?> getRefreshToken() async {
-    try {
-      final secureToken = await _secureStorage.read(key: AppConfig.refreshTokenKey);
-      if (secureToken != null) return secureToken;
-
-      final legacyToken = prefs.getString(AppConfig.refreshTokenKey);
-      if (legacyToken != null) {
-        await _secureStorage.write(key: AppConfig.refreshTokenKey, value: legacyToken);
-        await prefs.remove(AppConfig.refreshTokenKey);
-        return legacyToken;
-      }
-      return null;
-    } catch (e) {
-      AppLogger.error('Error getting refresh token', e);
-      return null;
-    }
-  }
+  Future<String?> getRefreshToken() =>
+      _readSecureWithFallback(AppConfig.refreshTokenKey);
 
   /// Remove refresh token
-  Future<bool> removeRefreshToken() async {
-    try {
-      await _secureStorage.delete(key: AppConfig.refreshTokenKey);
-      await prefs.remove(AppConfig.refreshTokenKey);
-      return true;
-    } catch (e) {
-      AppLogger.error('Error removing refresh token', e);
-      return false;
-    }
-  }
+  Future<bool> removeRefreshToken() =>
+      _deleteSecureAndPrefs(AppConfig.refreshTokenKey);
 
   // ==================== Shop Status Management ====================
 
@@ -157,11 +155,9 @@ class LocalStorageService {
   Future<bool> saveUserData(Map<String, dynamic> userData) async {
     try {
       final jsonString = jsonEncode(userData);
-      await _secureStorage.write(key: AppConfig.userKey, value: jsonString);
-      await prefs.remove(AppConfig.userKey);
-      return true;
+      return await _writeSecureWithFallback(AppConfig.userKey, jsonString);
     } catch (e) {
-      AppLogger.error('Error saving user data', e);
+      AppLogger.error('Error encoding user data', e);
       return false;
     }
   }
@@ -169,18 +165,9 @@ class LocalStorageService {
   /// Get user data (migrates legacy plaintext entry if present)
   Future<Map<String, dynamic>?> getUserData() async {
     try {
-      final secureJson = await _secureStorage.read(key: AppConfig.userKey);
-      if (secureJson != null) {
-        return jsonDecode(secureJson) as Map<String, dynamic>;
-      }
-
-      final legacyJson = prefs.getString(AppConfig.userKey);
-      if (legacyJson != null) {
-        await _secureStorage.write(key: AppConfig.userKey, value: legacyJson);
-        await prefs.remove(AppConfig.userKey);
-        return jsonDecode(legacyJson) as Map<String, dynamic>;
-      }
-      return null;
+      final rawJson = await _readSecureWithFallback(AppConfig.userKey);
+      if (rawJson == null || rawJson.isEmpty) return null;
+      return jsonDecode(rawJson) as Map<String, dynamic>;
     } catch (e) {
       AppLogger.error('Error getting user data', e);
       return null;
@@ -188,16 +175,7 @@ class LocalStorageService {
   }
 
   /// Remove user data
-  Future<bool> removeUserData() async {
-    try {
-      await _secureStorage.delete(key: AppConfig.userKey);
-      await prefs.remove(AppConfig.userKey);
-      return true;
-    } catch (e) {
-      AppLogger.error('Error removing user data', e);
-      return false;
-    }
-  }
+  Future<bool> removeUserData() => _deleteSecureAndPrefs(AppConfig.userKey);
 
   // ==================== Generic Storage Methods ====================
 
@@ -343,8 +321,19 @@ class LocalStorageService {
 
   /// Clear all data
   Future<bool> clear() async {
+    for (final key in const [
+      AppConfig.tokenKey,
+      AppConfig.refreshTokenKey,
+      AppConfig.userKey,
+    ]) {
+      try {
+        await _secureStorage.delete(key: key);
+      } catch (_) {}
+    }
     try {
       await _secureStorage.deleteAll();
+    } catch (_) {}
+    try {
       return await prefs.clear();
     } catch (e) {
       AppLogger.error('Error clearing storage', e);

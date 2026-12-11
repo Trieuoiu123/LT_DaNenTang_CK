@@ -1,5 +1,5 @@
-import 'dart:io';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../../../../core/dependency/injection.dart';
 import '../../../../../core/services/auth/auth_service.dart';
 import '../../../../../core/services/user_profile_service.dart';
@@ -106,7 +106,7 @@ class SellerUserCubit extends Cubit<SellerUserState> {
   }
 
   /// Upload ảnh đại diện gian hàng
-  Future<void> updateShopAvatar(File imageFile) async {
+  Future<void> updateShopAvatar(XFile imageFile) async {
     if (state.sellerInfo == null) return;
 
     emit(state.copyWith(isLoading: true));

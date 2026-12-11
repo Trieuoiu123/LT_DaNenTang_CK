@@ -9,8 +9,53 @@ import 'auth/auth_service.dart';
 class ChoService {
   final ApiService _apiService;
 
+  static final List<ChoModel> _fallbackMarkets = [
+    ChoModel(
+      maCho: 'C01',
+      tenCho: 'Chợ Bến Thành',
+      maKhuVuc: 'KV01',
+      tenKhuVuc: 'Quận 1, TP. Hồ Chí Minh',
+      diaChi: 'Phường Bến Thành, Quận 1, TP. Hồ Chí Minh',
+      hinhAnh: 'assets/img/shop_seller_1.png',
+      soGianHang: 4,
+    ),
+    ChoModel(
+      maCho: 'DN01',
+      tenCho: 'Chợ Hàn',
+      maKhuVuc: 'KV02',
+      tenKhuVuc: 'Quận Hải Châu, Đà Nẵng',
+      diaChi: '119 Trần Phú, Hải Châu, Đà Nẵng',
+      hinhAnh: 'assets/img/shop_seller_2.png',
+      soGianHang: 1,
+    ),
+    ChoModel(
+      maCho: 'DN02',
+      tenCho: 'Chợ Bắc Mỹ An',
+      maKhuVuc: 'KV03',
+      tenKhuVuc: 'Quận Ngũ Hành Sơn, Đà Nẵng',
+      diaChi: 'Ngũ Hành Sơn, Đà Nẵng',
+      hinhAnh: 'assets/img/ingredient_category_trai_cay-2bc751.png',
+      soGianHang: 1,
+    ),
+  ];
+
   ChoService([AuthService? _, ApiService? apiService])
       : _apiService = apiService ?? getIt<ApiService>();
+
+  ChoResponse _fallbackChoResponse(String maKhuVuc, int page, int limit) {
+    final filtered = maKhuVuc.isEmpty
+        ? _fallbackMarkets
+        : _fallbackMarkets.where((c) => c.maKhuVuc == maKhuVuc).toList();
+    return ChoResponse(
+      data: filtered,
+      meta: ChoMetaData(
+        page: page,
+        limit: limit,
+        total: filtered.length,
+        hasNext: false,
+      ),
+    );
+  }
 
   Future<List<ChoModel>> getChoListByKhuVuc({
     required String maKhuVuc,
@@ -59,15 +104,22 @@ class ChoService {
       if (AppConfig.enableApiLogging) {
         AppLogger.info('🔍 [ChoService] Parsed ${choResponse.data.length} cho');
       }
-      return choResponse;
+      if (choResponse.data.isNotEmpty) {
+        return choResponse;
+      }
+      return _fallbackChoResponse(maKhuVuc, page, limit);
     } on DioException catch (e) {
       if (AppConfig.enableApiLogging) {
-        AppLogger.error('❌ [ChoService] DioException: ${e.type} - ${e.message}');
+        AppLogger.warning(
+          '⚠️ [ChoService] DioException (${e.type}), dùng danh sách chợ mặc định: ${e.message}',
+        );
       }
-      rethrow;
+      return _fallbackChoResponse(maKhuVuc, page, limit);
     } catch (e, stackTrace) {
-      AppLogger.error('❌ [ChoService] Error', e, stackTrace);
-      rethrow;
+      AppLogger.warning(
+        '⚠️ [ChoService] Lỗi tải chợ, dùng danh sách mặc định: $e\n$stackTrace',
+      );
+      return _fallbackChoResponse(maKhuVuc, page, limit);
     }
   }
 }

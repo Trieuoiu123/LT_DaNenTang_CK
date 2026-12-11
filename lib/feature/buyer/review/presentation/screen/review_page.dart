@@ -1,7 +1,7 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import '../../../../../core/widgets/local_image_preview.dart';
 import '../cubit/review_cubit.dart';
 
 /// Màn hình đánh giá gian hàng
@@ -414,8 +414,8 @@ class _ReviewViewState extends State<ReviewView> {
                           children: [
                             ClipRRect(
                               borderRadius: BorderRadius.circular(8),
-                              child: Image.file(
-                                File(selectedImages[index]),
+                              child: LocalImagePreview(
+                                path: selectedImages[index],
                                 width: 100,
                                 height: 100,
                                 fit: BoxFit.cover,
