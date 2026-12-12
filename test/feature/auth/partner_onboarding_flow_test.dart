@@ -54,6 +54,22 @@ void main() {
       expect(approvedSeller.isApproved, isTrue);
       expect(approvedSeller.stallId, 'GH_U_SELL');
       expect(approvedSeller.marketId, 'C01');
+
+      final legacySeller = AuthUserModel.fromFirestore('SELLER_001', {
+        'username': 'nguoiban',
+        'fullName': 'Trần Thị Người Bán',
+        'role': 'nguoi_ban',
+        'stallId': 'GH01',
+      });
+      expect(legacySeller.isApproved, isTrue);
+
+      final legacyShipper = AuthUserModel.fromFirestore('SHIPPER_001', {
+        'username': 'shipper',
+        'fullName': 'Phạm Vĩnh Tường',
+        'role': 'shipper',
+        'marketId': 'C01',
+      });
+      expect(legacyShipper.isApproved, isTrue);
     });
 
     test('PendingAccountEntity.marketName resolves DNGO markets', () {

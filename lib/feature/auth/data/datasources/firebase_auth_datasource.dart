@@ -57,6 +57,9 @@ class FirebaseAuthDataSource {
               role: 'nguoi_mua',
               token: token,
             );
+      AppLogger.info(
+        '🔐 [FIREBASE AUTH] Loaded profile uid=${fbUser.uid}, docExists=${doc.exists}, role=${model.role}, isApproved=${model.isApproved}',
+      );
 
       await _persistSession(model);
       return model;

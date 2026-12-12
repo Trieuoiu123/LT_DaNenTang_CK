@@ -26,9 +26,7 @@ class AuthUserModel extends AuthUserEntity {
       (data['role'] ?? data['vai_tro'] ?? 'nguoi_mua').toString(),
     );
     final approvedRaw = data['approved'];
-    final isApproved = approvedRaw is bool
-        ? approvedRaw
-        : (normalizedRole == 'nguoi_mua' || normalizedRole == 'quan_ly_cho');
+    final isApproved = approvedRaw is bool ? approvedRaw : true;
 
     return AuthUserModel(
       uid: uid,

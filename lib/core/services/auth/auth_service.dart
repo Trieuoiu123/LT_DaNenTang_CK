@@ -337,7 +337,7 @@ class AuthService {
           );
           final isApproved = data?['approved'] is bool
               ? data!['approved'] as bool
-              : (model.vaiTro == 'nguoi_mua' || model.vaiTro == 'quan_ly_cho');
+              : true;
           await _localStorage.setBool('user_approved', isApproved);
           await _localStorage.saveUserData({
             ...model.toJson(),

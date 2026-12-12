@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:dngo/core/utils/app_logger.dart';
 import '../../domain/entities/pending_account_entity.dart';
 
 class FirebaseAccountApprovalDataSource {
@@ -13,6 +14,9 @@ class FirebaseAccountApprovalDataSource {
         .where('approved', isEqualTo: false)
         .limit(100)
         .get();
+    AppLogger.info(
+      '🛡️ [APPROVAL] Fetched ${snapshot.docs.length} pending partner account(s)',
+    );
 
     return snapshot.docs.map((doc) {
       final data = doc.data();
@@ -37,6 +41,7 @@ class FirebaseAccountApprovalDataSource {
   }
 
   Future<void> approveAccount(String uid) async {
+    AppLogger.info('🛡️ [APPROVAL] Approving uid=$uid');
     final userRef = _firestore.collection('users').doc(uid);
     final userDoc = await userRef.get();
     final data = userDoc.data() ?? <String, dynamic>{};
@@ -100,6 +105,7 @@ class FirebaseAccountApprovalDataSource {
 
     batch.update(userRef, userUpdates);
     await batch.commit();
+    AppLogger.info('✅ [APPROVAL] Approved uid=$uid (role=$role)');
   }
 
   String _resolveMarketName(String marketId) {

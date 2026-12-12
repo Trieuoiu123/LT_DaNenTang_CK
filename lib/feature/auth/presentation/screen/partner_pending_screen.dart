@@ -117,7 +117,7 @@ class _PartnerPendingScreenState extends State<PartnerPendingScreen> {
 
   Future<void> _handleUserSnapshot(Map<String, dynamic> data) async {
     final role = (data['role'] ?? _role).toString();
-    final approved = data['approved'] == true;
+    final approved = data['approved'] != false;
     final stallName = data['stallName']?.toString();
     final marketId = data['marketId']?.toString();
     final fullName = data['fullName']?.toString();
