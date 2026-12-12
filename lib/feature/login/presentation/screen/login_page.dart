@@ -73,10 +73,21 @@ class _LoginViewState extends State<LoginView> {
             ),
           );
 
-          final vaiTro = await getIt<AuthService>().getUserRole();
+          final authService = getIt<AuthService>();
+          final vaiTro = await authService.getUserRole();
+          bool isApproved = true;
+          if (vaiTro == 'nguoi_ban' || vaiTro == 'shipper') {
+            try {
+              isApproved = await authService.isUserApproved();
+            } catch (_) {
+              isApproved = true;
+            }
+          }
           if (!context.mounted) return;
 
-          if (vaiTro == 'quan_ly_cho') {
+          if ((vaiTro == 'nguoi_ban' || vaiTro == 'shipper') && !isApproved) {
+            AppRouter.navigateAndRemoveUntil(context, RouteName.partnerPending);
+          } else if (vaiTro == 'quan_ly_cho') {
             AppRouter.navigateAndRemoveUntil(context, RouteName.adminHome);
           } else if (vaiTro == 'nguoi_ban') {
             AppRouter.navigateAndRemoveUntil(context, RouteName.sellerMain);
@@ -181,8 +192,36 @@ class _LoginViewState extends State<LoginView> {
             
             // Password field
             _buildPasswordField(),
-            
-            const SizedBox(height: 40),
+
+            const SizedBox(height: 8),
+
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: () {
+                  final raw = _emailController.text.trim();
+                  AppRouter.navigateTo(
+                    context,
+                    RouteName.forgotPassword,
+                    arguments: raw.contains('@') ? raw : null,
+                  );
+                },
+                style: TextButton.styleFrom(
+                  foregroundColor: const Color(0xFF0272BA),
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                ),
+                child: const Text(
+                  'Quên mật khẩu?',
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 24),
             
             // Login button
             _buildLoginButton(),

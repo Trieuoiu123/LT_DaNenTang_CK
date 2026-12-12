@@ -28,6 +28,7 @@ class RouteName {
   static const String adminMarketInfo = '/admin/market-info';
   static const String adminTaxes = '/admin/taxes';
   static const String adminLedger = '/admin/ledger';
+  static const String adminApprovals = '/admin/approvals';
 
   // Shipper Routes
   static const String shipperMain = '/shipper/main';
@@ -35,6 +36,7 @@ class RouteName {
   // Authentication Routes
   static const String login = '/login';
   static const String register = '/register';
+  static const String partnerPending = '/partner-pending';
   static const String forgotPassword = '/forgot-password';
   static const String resetPassword = '/reset-password';
   static const String verifyOtp = '/verify-otp';

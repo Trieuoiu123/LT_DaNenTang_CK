@@ -10,6 +10,8 @@ class RegisterParams {
   final String gender;
   final String phone;
   final String address;
+  final String? stallName;
+  final String? marketId;
 
   const RegisterParams({
     required this.username,
@@ -19,6 +21,8 @@ class RegisterParams {
     this.gender = 'M',
     this.phone = '0123456789',
     this.address = 'Chưa cập nhật',
+    this.stallName,
+    this.marketId,
   });
 }
 
@@ -37,6 +41,8 @@ class RegisterUseCase implements UseCase<AuthUserEntity, RegisterParams> {
       gender: params.gender,
       phone: params.phone,
       address: params.address,
+      stallName: params.stallName,
+      marketId: params.marketId,
     );
   }
 }

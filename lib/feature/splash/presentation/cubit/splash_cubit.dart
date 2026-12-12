@@ -14,9 +14,14 @@ part 'splash_state.dart';
 /// Kết quả kiểm tra authentication
 class AuthCheckResult {
   final bool isAuthenticated;
-  final String? role; // nguoi_mua, nguoi_ban hoặc quan_ly_cho
+  final String? role; // nguoi_mua, nguoi_ban, shipper hoặc quan_ly_cho
+  final bool isApproved;
 
-  AuthCheckResult({required this.isAuthenticated, this.role});
+  AuthCheckResult({
+    required this.isAuthenticated,
+    this.role,
+    this.isApproved = true,
+  });
 }
 
 /// Splash Cubit quản lý logic nghiệp vụ của màn hình Splash
@@ -61,7 +66,10 @@ class SplashCubit extends Cubit<SplashState> {
       if (!isClosed) {
         if (authResult.isAuthenticated && authResult.role != null) {
           debugPrint('[SPLASH] 🚀 Emitting SplashAuthenticated with role: ${authResult.role}');
-          emit(SplashAuthenticated(role: authResult.role!));
+          emit(SplashAuthenticated(
+            role: authResult.role!,
+            isApproved: authResult.isApproved,
+          ));
         } else {
           debugPrint('[SPLASH] 🚀 Emitting SplashUnauthenticated');
           emit(SplashUnauthenticated());
@@ -82,6 +90,7 @@ class SplashCubit extends Cubit<SplashState> {
         return AuthCheckResult(
           isAuthenticated: session.isAuthenticated,
           role: session.role,
+          isApproved: session.isApproved,
         );
       }
 
@@ -104,7 +113,19 @@ class SplashCubit extends Cubit<SplashState> {
         return AuthCheckResult(isAuthenticated: false);
       }
 
-      return AuthCheckResult(isAuthenticated: true, role: vaiTro);
+      bool isApproved = true;
+      if (vaiTro == 'nguoi_ban' || vaiTro == 'shipper') {
+        try {
+          isApproved = await authService.isUserApproved();
+        } catch (_) {
+          isApproved = true;
+        }
+      }
+      return AuthCheckResult(
+        isAuthenticated: true,
+        role: vaiTro,
+        isApproved: isApproved,
+      );
     } catch (e) {
       return AuthCheckResult(isAuthenticated: false);
     }

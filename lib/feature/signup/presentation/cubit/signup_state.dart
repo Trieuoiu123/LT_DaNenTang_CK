@@ -18,14 +18,18 @@ class SignUpLoading extends SignUpState {}
 class SignUpSuccess extends SignUpState {
   final String message;
   final String? registeredEmail;
+  final String role;
+  final bool isApproved;
 
   const SignUpSuccess({
     this.message = 'Đăng ký thành công!',
     this.registeredEmail,
+    this.role = 'nguoi_mua',
+    this.isApproved = true,
   });
 
   @override
-  List<Object?> get props => [message, registeredEmail];
+  List<Object?> get props => [message, registeredEmail, role, isApproved];
 }
 
 /// State đăng ký thất bại
@@ -56,6 +60,16 @@ class SignUpRoleChanged extends SignUpState {
 
   @override
   List<Object?> get props => [role];
+}
+
+/// State thay đổi chợ đăng ký (cho Người bán / Shipper)
+class SignUpMarketChanged extends SignUpState {
+  final String marketId;
+
+  const SignUpMarketChanged({required this.marketId});
+
+  @override
+  List<Object?> get props => [marketId];
 }
 
 /// State validation error

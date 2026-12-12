@@ -27,14 +27,22 @@ class SignUpCubit extends Cubit<SignUpState> {
 
   bool _isPasswordVisible = false;
   String _selectedRole = 'nguoi_mua';
+  String _selectedMarketId = 'C01';
 
   bool get isPasswordVisible => _isPasswordVisible;
   String get selectedRole => _selectedRole;
+  String get selectedMarketId => _selectedMarketId;
 
   /// Cập nhật vai trò
   void setRole(String role) {
     _selectedRole = role;
     emit(SignUpRoleChanged(role: _selectedRole));
+  }
+
+  /// Cập nhật chợ đăng ký cho Người bán / Shipper
+  void setMarketId(String marketId) {
+    _selectedMarketId = marketId;
+    emit(SignUpMarketChanged(marketId: _selectedMarketId));
   }
 
   /// Toggle hiển thị/ẩn mật khẩu
@@ -147,8 +155,11 @@ class SignUpCubit extends Cubit<SignUpState> {
     required String confirmPassword,
     required String fullName,
     String? role,
+    String? stallName,
+    String? marketId,
   }) async {
     final finalRole = role ?? _selectedRole;
+    final finalMarketId = marketId ?? _selectedMarketId;
     
     // Validate inputs
     final usernameError = validateEmail(username);
@@ -172,14 +183,20 @@ class SignUpCubit extends Cubit<SignUpState> {
 
       // Gọi UseCase / AuthService đăng ký
       final String registeredUsername;
+      final bool isApproved;
       if (_registerUseCase != null) {
         final user = await _registerUseCase(RegisterParams(
           username: username,
           password: password,
           fullName: fullName,
           role: finalRole,
+          stallName: finalRole == 'nguoi_ban' ? stallName?.trim() : null,
+          marketId: (finalRole == 'nguoi_ban' || finalRole == 'shipper')
+              ? finalMarketId
+              : null,
         ));
         registeredUsername = user.username;
+        isApproved = user.isApproved;
       } else {
         final response = await _authService!.register(
           username: username,
@@ -188,13 +205,19 @@ class SignUpCubit extends Cubit<SignUpState> {
           role: finalRole,
         );
         registeredUsername = response.data.tenDangNhap;
+        isApproved = true;
       }
 
       if (!isClosed) {
+        final isPartner = finalRole == 'nguoi_ban' || finalRole == 'shipper';
+        final needsApproval = isPartner && !isApproved;
         emit(SignUpSuccess(
-          message:
-              'Đăng ký thành công! Vui lòng đăng nhập bằng $registeredUsername',
+          message: needsApproval
+              ? 'Đăng ký đối tác thành công! Hồ sơ của bạn đang chờ Ban quản lý chợ phê duyệt.'
+              : 'Đăng ký thành công! Vui lòng đăng nhập bằng $registeredUsername',
           registeredEmail: registeredUsername,
+          role: finalRole,
+          isApproved: isApproved,
         ));
       }
       

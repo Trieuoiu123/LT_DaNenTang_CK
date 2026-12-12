@@ -15,6 +15,8 @@ abstract interface class AuthRepository {
     String gender = 'M',
     String phone = '0123456789',
     String address = 'Chưa cập nhật',
+    String? stallName,
+    String? marketId,
   });
 
   Future<void> logout();
@@ -29,4 +31,6 @@ abstract interface class AuthRepository {
     required String oldPassword,
     required String newPassword,
   });
+
+  Future<void> sendPasswordResetEmail(String email);
 }

@@ -19,6 +19,11 @@ class FirebaseAuthDataSource {
         _firestore = firestore ?? FirebaseFirestore.instance,
         _localStorage = localStorage;
 
+  static const bool autoApprovePartners = bool.fromEnvironment(
+    'AUTO_APPROVE_PARTNERS',
+    defaultValue: false,
+  );
+
   String _toFirebaseEmail(String usernameOrEmail) {
     final trimmed = usernameOrEmail.trim().toLowerCase();
     if (trimmed.contains('@')) return trimmed;
@@ -71,6 +76,8 @@ class FirebaseAuthDataSource {
     String gender = 'M',
     String phone = '0123456789',
     String address = 'Chưa cập nhật',
+    String? stallName,
+    String? marketId,
   }) async {
     try {
       final cleanUsername = username.trim();
@@ -89,6 +96,12 @@ class FirebaseAuthDataSource {
       const allowedSelfSignupRoles = {'nguoi_mua', 'nguoi_ban', 'shipper'};
       final normalizedRole =
           allowedSelfSignupRoles.contains(role) ? role : 'nguoi_mua';
+      final isPartner =
+          normalizedRole == 'nguoi_ban' || normalizedRole == 'shipper';
+      final initialApproved = isPartner ? autoApprovePartners : true;
+      final cleanStallName = stallName?.trim();
+      final cleanMarketId =
+          (marketId ?? '').trim().isEmpty ? 'C01' : marketId!.trim();
 
       final profileData = <String, dynamic>{
         'uid': fbUser.uid,
@@ -96,6 +109,12 @@ class FirebaseAuthDataSource {
         'email': email,
         'fullName': fullName,
         'role': normalizedRole,
+        if (isPartner) 'approved': initialApproved,
+        if (normalizedRole == 'nguoi_ban' &&
+            cleanStallName != null &&
+            cleanStallName.isNotEmpty)
+          'stallName': cleanStallName,
+        if (isPartner) 'marketId': cleanMarketId,
         'gender': gender,
         'phone': phone,
         'address': address,
@@ -109,9 +128,12 @@ class FirebaseAuthDataSource {
         try {
           await fbUser.delete();
         } catch (_) {}
+        final hint = e.code == 'permission-denied'
+            ? 'Vui lòng Publish file firestore.rules mới nhất lên Firebase Console -> Firestore Database -> Rules.'
+            : (e.message ?? 'Lỗi cơ sở dữ liệu');
         throw ServerException(
           message:
-              'Không thể lưu hồ sơ người dùng lên Firestore (${e.code}): ${e.message ?? 'Lỗi cơ sở dữ liệu'}',
+              'Không thể lưu hồ sơ người dùng lên Firestore (${e.code}): $hint',
         );
       }
 
@@ -124,6 +146,9 @@ class FirebaseAuthDataSource {
         address: address,
         gender: gender,
         token: token,
+        isApproved: initialApproved,
+        stallName: normalizedRole == 'nguoi_ban' ? cleanStallName : null,
+        marketId: isPartner ? cleanMarketId : null,
       );
       await _persistSession(model);
       return model;
@@ -140,6 +165,7 @@ class FirebaseAuthDataSource {
     await _localStorage.remove('is_logged_in');
     await _localStorage.remove('login_time');
     await _localStorage.remove('buyer_id');
+    await _localStorage.remove('user_approved');
   }
 
   Future<void> changePassword({
@@ -148,11 +174,37 @@ class FirebaseAuthDataSource {
   }) async {
     try {
       final fbUser = _firebaseAuth.currentUser;
-      if (fbUser == null) {
+      final email = fbUser?.email;
+      if (fbUser == null || email == null || email.isEmpty) {
         throw UnauthorizedException(message: 'Vui lòng đăng nhập lại để đổi mật khẩu.');
       }
+      await fbUser.reauthenticateWithCredential(
+        EmailAuthProvider.credential(email: email, password: oldPassword),
+      );
       await fbUser.updatePassword(newPassword);
     } on FirebaseAuthException catch (e) {
+      throw _mapFirebaseAuthException(e);
+    }
+  }
+
+  Future<void> sendPasswordResetEmail(String email) async {
+    final normalizedEmail = email.trim().toLowerCase();
+    if (normalizedEmail.isEmpty) {
+      throw ValidationException(message: 'Vui lòng nhập địa chỉ email.');
+    }
+    if (normalizedEmail.endsWith('@dngo.local')) {
+      throw ValidationException(
+        message:
+            'Tài khoản đăng nhập bằng tên nội bộ không có email thật. Vui lòng liên hệ Ban quản lý chợ để đặt lại mật khẩu.',
+      );
+    }
+    try {
+      await _firebaseAuth.sendPasswordResetEmail(email: normalizedEmail);
+    } on FirebaseAuthException catch (e) {
+      // Chống dò tài khoản (user enumeration): coi user-not-found như thành công
+      if (e.code == 'user-not-found') {
+        return;
+      }
       throw _mapFirebaseAuthException(e);
     }
   }
@@ -185,6 +237,7 @@ class FirebaseAuthDataSource {
     await _localStorage.setBool('is_logged_in', true);
     await _localStorage.setString('login_time', DateTime.now().toIso8601String());
     await _localStorage.setString('buyer_id', model.uid);
+    await _localStorage.setBool('user_approved', model.isApproved);
   }
 
   AppException _mapFirebaseAuthException(FirebaseAuthException e) {
@@ -200,6 +253,14 @@ class FirebaseAuthDataSource {
         return ValidationException(message: 'Thông tin tài khoản không hợp lệ!');
       case 'network-request-failed':
         return NetworkException(message: 'Không có kết nối mạng');
+      case 'requires-recent-login':
+        return UnauthorizedException(
+          message: 'Vui lòng đăng nhập lại để thực hiện thao tác này.',
+        );
+      case 'too-many-requests':
+        return ServerException(
+          message: 'Bạn đã thử quá nhiều lần, vui lòng thử lại sau.',
+        );
       case 'operation-not-allowed':
         return ServerException(
           message:

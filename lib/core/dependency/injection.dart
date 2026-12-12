@@ -26,12 +26,18 @@ import '../services/geocoding_service.dart';
 import '../services/market_manager_service.dart';
 import '../services/nhom_nguyen_lieu_service.dart';
 import '../services/order_service.dart';
+import '../services/realtime_notification_service.dart';
 import '../services/revenue_service.dart';
 import '../services/review_api_service.dart';
 import '../services/seller_order_service.dart';
 import '../services/shop_api_service.dart';
 import '../services/user_profile_service.dart';
 import '../services/vnpay_service.dart';
+import '../../feature/admin/approval/data/datasources/firebase_account_approval_datasource.dart';
+import '../../feature/admin/approval/data/repositories/account_approval_repository_impl.dart';
+import '../../feature/admin/approval/domain/repositories/account_approval_repository.dart';
+import '../../feature/admin/approval/domain/usecases/account_approval_usecases.dart';
+import '../../feature/admin/approval/presentation/cubit/account_approval_cubit.dart';
 import '../../feature/admin/home/presentation/cubit/admin_home_cubit.dart';
 import '../../feature/admin/map/presentation/cubit/admin_map_cubit.dart';
 import '../../feature/admin/map/update/presentation/cubit/update_stall_cubit.dart';
@@ -52,6 +58,8 @@ import '../../feature/auth/domain/usecases/get_current_user_usecase.dart';
 import '../../feature/auth/domain/usecases/login_usecase.dart';
 import '../../feature/auth/domain/usecases/logout_usecase.dart';
 import '../../feature/auth/domain/usecases/register_usecase.dart';
+import '../../feature/auth/domain/usecases/send_password_reset_usecase.dart';
+import '../../feature/forgot_password/presentation/cubit/forgot_password_cubit.dart';
 import '../../feature/buyer/ai_scanner/data/datasources/ingredient_semantic_matcher.dart';
 import '../../feature/buyer/ai_scanner/data/datasources/mlkit_vision_engine.dart';
 import '../../feature/buyer/ai_scanner/data/repositories/on_device_ai_repository_impl.dart';
@@ -147,6 +155,11 @@ Future<void> initDependencies() async {
     conflictResolver: conflictResolver,
   );
   getIt.registerSingleton<SyncManager>(syncManager);
+
+  final realtimeNotificationService = RealtimeNotificationService();
+  getIt.registerSingleton<RealtimeNotificationService>(
+    realtimeNotificationService,
+  );
 
   final apiService = ApiService(localStorageService);
   getIt.registerSingleton<ApiService>(apiService);
@@ -340,6 +353,14 @@ Future<void> initDependencies() async {
     ),
   );
 
+  getIt.registerLazySingleton<AccountApprovalRepository>(
+    () => AccountApprovalRepositoryImpl(
+      firebaseDataSource: FirebaseBootstrap.isInitialized
+          ? FirebaseAccountApprovalDataSource()
+          : null,
+    ),
+  );
+
   // Đăng ký SyncManager handlers để đồng bộ hàng đợi Offline -> Online với ConflictResolver
   syncManager.registerHandler('cart', (item, resolver) async {
     final model = CartItemModel.fromJson(item.payload);
@@ -441,6 +462,7 @@ Future<void> initDependencies() async {
   getIt.registerLazySingleton(() => GetCurrentUserUseCase(getIt<AuthRepository>()));
   getIt.registerLazySingleton(() => CheckAuthSessionUseCase(getIt<AuthRepository>()));
   getIt.registerLazySingleton(() => ChangePasswordUseCase(getIt<AuthRepository>()));
+  getIt.registerLazySingleton(() => SendPasswordResetUseCase(getIt<AuthRepository>()));
 
   getIt.registerLazySingleton(() => GetCategoriesUseCase(getIt<IngredientRepository>()));
   getIt.registerLazySingleton(() => GetIngredientsUseCase(getIt<IngredientRepository>()));
@@ -492,6 +514,11 @@ Future<void> initDependencies() async {
   getIt.registerLazySingleton(() => AddMarketLedgerEntryUseCase(getIt<MarketFinanceRepository>()));
   getIt.registerLazySingleton(() => const GenerateTaxCsvUseCase());
 
+  // Admin Account Approval UseCases
+  getIt.registerLazySingleton(() => GetPendingAccountsUseCase(getIt<AccountApprovalRepository>()));
+  getIt.registerLazySingleton(() => ApproveAccountUseCase(getIt<AccountApprovalRepository>()));
+  getIt.registerLazySingleton(() => RejectAccountUseCase(getIt<AccountApprovalRepository>()));
+
   // ==================== BLoCs / Cubits (Factories) ====================
   getIt.registerFactory<LoginCubit>(
     () => LoginCubit(
@@ -504,6 +531,11 @@ Future<void> initDependencies() async {
     () => SignUpCubit(
       registerUseCase: getIt<RegisterUseCase>(),
       authService: authService,
+    ),
+  );
+  getIt.registerFactory<ForgotPasswordCubit>(
+    () => ForgotPasswordCubit(
+      sendPasswordResetUseCase: getIt<SendPasswordResetUseCase>(),
     ),
   );
   getIt.registerFactory<SplashCubit>(
@@ -689,6 +721,13 @@ Future<void> initDependencies() async {
       getLedger: getIt<GetMarketLedgerUseCase>(),
       addLedgerEntry: getIt<AddMarketLedgerEntryUseCase>(),
       generateTaxCsv: getIt<GenerateTaxCsvUseCase>(),
+    ),
+  );
+  getIt.registerFactory<AccountApprovalCubit>(
+    () => AccountApprovalCubit(
+      getPendingAccounts: getIt<GetPendingAccountsUseCase>(),
+      approveAccount: getIt<ApproveAccountUseCase>(),
+      rejectAccount: getIt<RejectAccountUseCase>(),
     ),
   );
 

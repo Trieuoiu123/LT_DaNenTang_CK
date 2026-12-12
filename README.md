@@ -24,7 +24,7 @@
 
 ### 1.2 Phân quyền nghiệp vụ (4 vai trò)
 1. **Người mua (`nguoi_mua`):**
-   - Đăng nhập / Đăng ký (Firebase Auth), tự động điều hướng theo vai trò.
+   - Đăng nhập / Đăng ký / Quên mật khẩu (Firebase Auth `sendPasswordResetEmail`), tự động điều hướng theo vai trò.
    - Chọn khu vực / chợ, tìm kiếm & lọc nguyên liệu theo danh mục hoặc sạp hàng.
    - Sử dụng Trợ lý AI nấu ăn và Quét AI On-Device để tự động tìm nguyên liệu khớp & thêm vào giỏ.
    - Quản lý giỏ hàng (kể cả khi ngoại tuyến), đặt hàng, thanh toán COD / VNPay, theo dõi hành trình đơn hàng (`OrderTimelineWidget`) & hủy đơn hàng, đánh giá gian hàng, chat realtime với tiểu thương.
@@ -38,6 +38,7 @@
    - Theo dõi ví thu nhập phí ship, tiền COD đang giữ và gửi đối soát COD (`cod_settlements`).
 4. **Quản lý chợ (`quan_ly_cho`):**
    - Giám sát tổng quan số sạp hàng, người bán, đơn hàng trong ngày và trạng thái chợ.
+   - **Duyệt tài khoản Người bán / Shipper** chờ phê duyệt (`approved: false`) trước khi cấp quyền hoạt động.
    - Quản lý sơ đồ mặt bằng chợ tương tác (`flutter_map`), cấp phát / chỉnh sửa vị trí sạp và danh sách tiểu thương.
    - **Thu thuế gian hàng hàng tháng**, lưu lịch sử hóa đơn (`tax_receipts`), **xuất báo cáo CSV (UTF-8 BOM)** và ghi nhận **Sổ chợ thu chi** (`market_ledger`).
 
@@ -55,7 +56,8 @@ Mỗi module tính năng (`auth`, `buyer/cart`, `buyer/ingredient`, `buyer/order
 ### 2.2 Firebase Authentication & Cloud Firestore
 - **Project ID:** `dngo-market-app` (`lib/firebase_options.dart`, `android/app/google-services.json`).
 - **Firestore Collections:** `users`, `markets` (3 chợ), `stalls` (6 gian hàng), `categories` (5 danh mục), `ingredients` (65 nguyên liệu thực tế), `dishes` (20 công thức món ăn), `carts/{uid}/items`, `orders` (kèm `timeline` & `codAmount`), `reviews`, `cod_settlements`, `tax_receipts`, `market_ledger`, `chat_sessions/{id}/messages`, `chat_rooms/{roomId}/messages`.
-- **Bảo mật (`firestore.rules`):** Áp dụng RBAC chặt chẽ theo `users/{uid}.role` (`isOwner`, `isSeller`, `isShipper`, `isAdmin`) và deploy Firestore Composite Indexes (`firestore.indexes.json`).
+- **Bảo mật (`firestore.rules`):** Áp dụng RBAC chặt chẽ theo `users/{uid}.role` & `approved` (`isOwner`, `isSeller`, `isShipper`, `isAdmin`) và deploy Firestore Composite Indexes (`firestore.indexes.json`).
+- **CI/CD (`.github/workflows/ci.yml`):** Tự động chạy `flutter analyze`, `flutter test`, kiểm tra cú pháp `mock_server.js` và `functions/index.js` trên mỗi push/PR vào `main`.
 
 ---
 

@@ -49,3 +49,22 @@ flutter test
 # Chạy Integration Test trên thiết bị Android/Emulator đã kết nối
 flutter test integration_test/app_e2e_test.dart
 ```
+
+## 5. Bảo mật & triển khai production
+1. **Deploy Firestore & Storage Rules:**
+   ```bash
+   firebase deploy --only firestore:rules,storage
+   ```
+2. **Quy trình phê duyệt tài khoản Người bán / Shipper:**
+   - Khi tự đăng ký với vai trò `nguoi_ban` hoặc `shipper`, tài khoản sẽ được tạo với trường `approved: false` và chưa thể đăng nhập cho tới khi được phê duyệt.
+   - Ban quản lý chợ (`quan_ly_cho`) vào màn hình **Duyệt tài khoản** trên ứng dụng để **Duyệt** (`approved: true`) hoặc **Từ chối** (chuyển về `nguoi_mua`).
+   - Sau khi duyệt tài khoản Người bán mới, quản lý chợ cần gán `ownerId` trên document gian hàng (`stalls/{stallId}`) tương ứng cho UID người bán đó.
+3. **Đặt hàng nguyên tử trên server (`placeOrder` - gói Blaze):**
+   - Khi nâng cấp lên gói Blaze và deploy `functions/index.js`, truyền thêm `--dart-define=ORDER_API_URL=https://asia-southeast1-dngo-market-app.cloudfunctions.net/placeOrder` để đặt hàng qua Cloud Function (tự đọc giá & trừ tồn kho bằng Firestore Transaction).
+   - Ở chế độ Spark (chưa truyền `ORDER_API_URL`), client sẽ tự đọc lại giá và kiểm tra tồn kho mới nhất từ Firestore trước khi tạo đơn hàng.
+4. **Cloud Function `aiChat`:**
+   - Đã bật bắt buộc xác thực Firebase ID Token (`Authorization: Bearer <idToken>`), kiểm tra quyền sở hữu `conversation_id` và giới hạn tần suất (rate-limit) theo từng `uid`.
+5. **Chạy `mock_server.js` an toàn (chỉ cho dev):**
+   - `mock_server.js` mặc định chỉ lắng nghe trên `127.0.0.1` và chặn khởi chạy nếu `NODE_ENV=production`. Khi cần test từ thiết bị Android/iOS thật trong mạng LAN, truyền `HOST=0.0.0.0 node mock_server.js`.
+6. **Chạy `test_vnpay.py`:**
+   - Không lưu mật khẩu trong mã nguồn; cấu hình biến môi trường `DNGO_TEST_USERNAME`, `DNGO_TEST_PASSWORD` (và tùy chọn `DNGO_API_BASE_URL`) trước khi chạy.

@@ -28,5 +28,9 @@ abstract interface class CartRepository {
 
   Future<String> checkout({
     required List<Map<String, String>> selectedItems,
+    String paymentMethod = 'tien_mat',
+    String? deliveryAddress,
+    Map<String, dynamic>? recipient,
+    String? timeSlotId,
   });
 }

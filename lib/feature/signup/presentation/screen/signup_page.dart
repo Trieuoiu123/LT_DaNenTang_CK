@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../cubit/signup_cubit.dart';
+import '../../../../core/config/route_name.dart';
 import '../../../../core/dependency/injection.dart';
+import '../../../../core/router/app_router.dart';
+import '../../../../core/theme/app_colors.dart';
 
 /// Màn hình đăng ký
 /// 
@@ -40,6 +43,7 @@ class _SignUpViewState extends State<SignUpView> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
+  final _stallNameController = TextEditingController();
 
   @override
   void dispose() {
@@ -47,6 +51,7 @@ class _SignUpViewState extends State<SignUpView> {
     _emailController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
+    _stallNameController.dispose();
     super.dispose();
   }
 
@@ -57,16 +62,23 @@ class _SignUpViewState extends State<SignUpView> {
       listener: (context, state) {
         debugPrint('[SIGNUP] State changed: $state');
         if (state is SignUpSuccess) {
+          final isPendingPartner = !state.isApproved &&
+              (state.role == 'nguoi_ban' || state.role == 'shipper');
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(state.message),
-              backgroundColor: Colors.green,
+              backgroundColor:
+                  isPendingPartner ? AppColors.accentOrange : Colors.green,
             ),
           );
-          Navigator.of(context).pushReplacementNamed(
-            '/login',
-            arguments: state.registeredEmail,
-          );
+          if (isPendingPartner) {
+            AppRouter.navigateAndRemoveUntil(context, RouteName.partnerPending);
+          } else {
+            Navigator.of(context).pushReplacementNamed(
+              '/login',
+              arguments: state.registeredEmail,
+            );
+          }
         } else if (state is SignUpFailure) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -165,6 +177,7 @@ class _SignUpViewState extends State<SignUpView> {
             ),
             const SizedBox(height: 20),
             _buildRoleSelection(),
+            _buildPartnerExtraSection(),
             const SizedBox(height: 25),
             _buildSignUpButton(),
             const SizedBox(height: 15),
@@ -384,6 +397,86 @@ class _SignUpViewState extends State<SignUpView> {
     );
   }
 
+  Widget _buildPartnerExtraSection() {
+    return BlocBuilder<SignUpCubit, SignUpState>(
+      buildWhen: (prev, curr) =>
+          curr is SignUpRoleChanged || curr is SignUpMarketChanged,
+      builder: (context, state) {
+        final cubit = context.read<SignUpCubit>();
+        final role = cubit.selectedRole;
+        if (role != 'nguoi_ban' && role != 'shipper') {
+          return const SizedBox.shrink();
+        }
+        final selectedMarket = cubit.selectedMarketId;
+        const markets = [
+          ('C01', 'Chợ Bến Thành'),
+          ('DN01', 'Chợ Hàn'),
+          ('DN02', 'Chợ Bắc Mỹ An'),
+        ];
+
+        return Container(
+          margin: const EdgeInsets.only(top: 14),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: AppColors.mintSurface.withValues(alpha: 0.92),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.mintBorder),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Thông tin đối tác & khu vực chợ*',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.forestInk,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: markets.map((entry) {
+                  final selected = selectedMarket == entry.$1;
+                  return ChoiceChip(
+                    label: Text(entry.$2),
+                    selected: selected,
+                    selectedColor: AppColors.primaryLight,
+                    backgroundColor: Colors.white,
+                    labelStyle: TextStyle(
+                      color: selected ? Colors.white : AppColors.forestInk,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12.5,
+                    ),
+                    onSelected: (_) => cubit.setMarketId(entry.$1),
+                  );
+                }).toList(),
+              ),
+              if (role == 'nguoi_ban') ...[
+                const SizedBox(height: 12),
+                _buildInputField(
+                  controller: _stallNameController,
+                  hintText: 'Tên gian hàng (tùy chọn)',
+                  icon: Icons.storefront_outlined,
+                ),
+              ],
+              const SizedBox(height: 8),
+              const Text(
+                'Hồ sơ đối tác sẽ được Ban quản lý chợ duyệt trực tiếp trên app.',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: AppColors.accentOrange,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   Widget _buildSignUpButton() {
     return BlocBuilder<SignUpCubit, SignUpState>(
       builder: (context, state) {
@@ -400,6 +493,7 @@ class _SignUpViewState extends State<SignUpView> {
                             password: _passwordController.text,
                             confirmPassword: _confirmPasswordController.text,
                             fullName: _nameController.text.trim(),
+                            stallName: _stallNameController.text.trim(),
                           );
                     }
                   },

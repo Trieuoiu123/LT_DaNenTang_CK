@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 
 import '../../../../../core/models/llm_chat_models.dart';
+import '../../domain/entities/market_deal_entity.dart';
 
 /// State cho Home Screen
 class HomeState extends Equatable {
@@ -13,6 +14,10 @@ class HomeState extends Equatable {
   final String? errorMessage;
   final String? conversationId;
   final List<LlmChatHistoryItem> history;
+  final List<FlashSaleItem> flashSales;
+  final List<BudgetMealCombo> budgetCombos;
+  final String? addingComboId;
+  final String? addingSaleId;
 
   const HomeState({
     this.userName = 'Quỳnh Như',
@@ -24,6 +29,10 @@ class HomeState extends Equatable {
     this.errorMessage,
     this.conversationId,
     this.history = const [],
+    this.flashSales = const [],
+    this.budgetCombos = const [],
+    this.addingComboId,
+    this.addingSaleId,
   });
 
   HomeState copyWith({
@@ -36,6 +45,12 @@ class HomeState extends Equatable {
     String? errorMessage,
     String? conversationId,
     List<LlmChatHistoryItem>? history,
+    List<FlashSaleItem>? flashSales,
+    List<BudgetMealCombo>? budgetCombos,
+    String? addingComboId,
+    bool clearAddingComboId = false,
+    String? addingSaleId,
+    bool clearAddingSaleId = false,
   }) {
     return HomeState(
       userName: userName ?? this.userName,
@@ -47,6 +62,12 @@ class HomeState extends Equatable {
       errorMessage: errorMessage ?? this.errorMessage,
       conversationId: conversationId ?? this.conversationId,
       history: history ?? this.history,
+      flashSales: flashSales ?? this.flashSales,
+      budgetCombos: budgetCombos ?? this.budgetCombos,
+      addingComboId:
+          clearAddingComboId ? null : (addingComboId ?? this.addingComboId),
+      addingSaleId:
+          clearAddingSaleId ? null : (addingSaleId ?? this.addingSaleId),
     );
   }
 
@@ -61,6 +82,10 @@ class HomeState extends Equatable {
         errorMessage,
         conversationId,
         history,
+        flashSales,
+        budgetCombos,
+        addingComboId,
+        addingSaleId,
       ];
 }
 

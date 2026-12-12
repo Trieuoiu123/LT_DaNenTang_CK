@@ -1,4 +1,5 @@
 import '../../../../core/config/firebase_bootstrap.dart';
+import '../../../../core/error/app_exception.dart';
 import '../../../../core/services/auth/auth_service.dart';
 import '../../domain/entities/auth_user_entity.dart';
 import '../../domain/repositories/auth_repository.dart';
@@ -51,6 +52,8 @@ class AuthRepositoryImpl implements AuthRepository {
     String gender = 'M',
     String phone = '0123456789',
     String address = 'Chưa cập nhật',
+    String? stallName,
+    String? marketId,
   }) async {
     if (_useFirebase) {
       return _firebaseAuthDataSource!.register(
@@ -61,6 +64,8 @@ class AuthRepositoryImpl implements AuthRepository {
         gender: gender,
         phone: phone,
         address: address,
+        stallName: stallName,
+        marketId: marketId,
       );
     }
     final response = await _restAuthService.register(
@@ -121,6 +126,17 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
+  Future<void> sendPasswordResetEmail(String email) async {
+    if (_useFirebase) {
+      await _firebaseAuthDataSource!.sendPasswordResetEmail(email);
+      return;
+    }
+    throw ServerException(
+      message: 'Đặt lại mật khẩu yêu cầu kết nối Firebase.',
+    );
+  }
+
+  @override
   Future<AuthSessionStatusEntity> checkSession() async {
     if (_useFirebase) {
       final fbUser = await _firebaseAuthDataSource!.getCurrentUser();
@@ -135,6 +151,7 @@ class AuthRepositoryImpl implements AuthRepository {
           return AuthSessionStatusEntity(
             isAuthenticated: true,
             role: fbUser.role,
+            isApproved: fbUser.isApproved,
           );
         }
         await logout();

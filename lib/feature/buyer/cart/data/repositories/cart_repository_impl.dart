@@ -227,6 +227,10 @@ class CartRepositoryImpl implements CartRepository {
   @override
   Future<String> checkout({
     required List<Map<String, String>> selectedItems,
+    String paymentMethod = 'tien_mat',
+    String? deliveryAddress,
+    Map<String, dynamic>? recipient,
+    String? timeSlotId,
   }) async {
     final online = await _connectivityService.isOnline;
     if (!online) {
@@ -245,14 +249,26 @@ class CartRepositoryImpl implements CartRepository {
         await _localCartDataSource.replaceLocalCart(userId, remoteItems);
         chosen = remoteItems.where((e) => selectedKeys.contains(e.id)).toList();
       }
-      final orderId = await _firebaseDataSource!.checkout(chosen);
+      final orderId = await _firebaseDataSource!.checkout(
+        chosen,
+        paymentMethod: paymentMethod,
+        deliveryAddress: deliveryAddress,
+        recipient: recipient,
+        timeSlotId: timeSlotId,
+      );
       for (final item in chosen) {
         await _localCartDataSource.removeLocalItem(item.id);
       }
       return orderId;
     }
 
-    final res = await _restCartApiService.checkout(selectedItems: selectedItems);
+    final res = await _restCartApiService.checkout(
+      selectedItems: selectedItems,
+      paymentMethod: paymentMethod,
+      recipient: recipient?.map((k, v) => MapEntry(k, v.toString())),
+      deliveryAddress: deliveryAddress,
+      timeSlotId: timeSlotId ?? '1',
+    );
     return res.maDonHang;
   }
 }

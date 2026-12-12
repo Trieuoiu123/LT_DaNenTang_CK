@@ -17,20 +17,24 @@ class SharedBottomNavigation extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 90,
       decoration: BoxDecoration(
         color: Colors.white,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
-            blurRadius: 10,
-            offset: const Offset(0, -2),
+            color: Colors.black.withValues(alpha: 0.08),
+            blurRadius: 14,
+            offset: const Offset(0, -3),
           ),
         ],
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: [
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 72,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
           _buildNavItem(
             context,
             icon: 'assets/img/add_home.svg',
@@ -76,7 +80,9 @@ class SharedBottomNavigation extends StatelessWidget {
             route: RouteName.user,
             isImage: false,
           ),
-        ],
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -102,18 +108,25 @@ class SharedBottomNavigation extends StatelessWidget {
         // Gọi callback để thay đổi tab
         onTap?.call(index);
       },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: (!isCenter && isSelected)
+              ? const Color(0xFFECFDF5)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(14),
+        ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           mainAxisSize: MainAxisSize.min,
           children: [
             if (isCenter)
               Container(
-                width: 58,
-                height: 67,
+                width: 48,
+                height: 52,
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(12),
                   image: DecorationImage(
                     image: AssetImage(icon),
                     fit: BoxFit.cover,
@@ -124,29 +137,33 @@ class SharedBottomNavigation extends StatelessWidget {
               isImage
                   ? Image.asset(
                       icon,
-                      width: 30,
-                      height: 30,
-                      color: isSelected ? const Color(0xFF00B40F) : null,
+                      width: 24,
+                      height: 24,
+                      color: isSelected ? const Color(0xFF059669) : null,
                     )
                   : SvgPicture.asset(
                       icon,
-                      width: 30,
-                      height: 30,
+                      width: 24,
+                      height: 24,
                       colorFilter: ColorFilter.mode(
-                        isSelected ? const Color(0xFF00B40F) : const Color(0xFF000000),
+                        isSelected
+                            ? const Color(0xFF059669)
+                            : const Color(0xFF475569),
                         BlendMode.srcIn,
                       ),
                     ),
               if (label.isNotEmpty) ...[
-                const SizedBox(height: 4),
+                const SizedBox(height: 3),
                 Text(
                   label,
                   style: TextStyle(
                     fontFamily: 'Roboto',
-                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                    fontSize: 12,
-                    height: 1.33,
-                    color: isSelected ? const Color(0xFF00B40F) : const Color(0xFF000000),
+                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                    fontSize: 11,
+                    height: 1.25,
+                    color: isSelected
+                        ? const Color(0xFF059669)
+                        : const Color(0xFF475569),
                   ),
                 ),
               ],

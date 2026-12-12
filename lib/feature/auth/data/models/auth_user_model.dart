@@ -11,6 +11,10 @@ class AuthUserModel extends AuthUserEntity {
     super.address,
     super.gender,
     super.token,
+    super.isApproved = true,
+    super.stallId,
+    super.stallName,
+    super.marketId,
   });
 
   factory AuthUserModel.fromFirestore(
@@ -18,15 +22,27 @@ class AuthUserModel extends AuthUserEntity {
     Map<String, dynamic> data, {
     String? token,
   }) {
+    final normalizedRole = _normalizeRole(
+      (data['role'] ?? data['vai_tro'] ?? 'nguoi_mua').toString(),
+    );
+    final approvedRaw = data['approved'];
+    final isApproved = approvedRaw is bool
+        ? approvedRaw
+        : (normalizedRole == 'nguoi_mua' || normalizedRole == 'quan_ly_cho');
+
     return AuthUserModel(
       uid: uid,
       username: (data['username'] ?? data['ten_dang_nhap'] ?? '').toString(),
       fullName: (data['fullName'] ?? data['ten_nguoi_dung'] ?? '').toString(),
-      role: _normalizeRole((data['role'] ?? data['vai_tro'] ?? 'nguoi_mua').toString()),
+      role: normalizedRole,
       phone: (data['phone'] ?? data['sdt'] ?? '').toString(),
       address: (data['address'] ?? data['dia_chi'] ?? '').toString(),
       gender: (data['gender'] ?? data['gioi_tinh'] ?? 'M').toString(),
       token: token,
+      isApproved: isApproved,
+      stallId: data['stallId']?.toString(),
+      stallName: data['stallName']?.toString(),
+      marketId: data['marketId']?.toString(),
     );
   }
 
@@ -38,6 +54,7 @@ class AuthUserModel extends AuthUserEntity {
       fullName: user.tenNguoiDung ?? user.tenDangNhap,
       role: _normalizeRole(user.vaiTro),
       token: response.token,
+      isApproved: true,
     );
   }
 
@@ -50,6 +67,10 @@ class AuthUserModel extends AuthUserEntity {
       'ten_nguoi_dung': fullName,
       'vai_tro': role,
       'role': role,
+      'approved': isApproved,
+      if (stallId != null && stallId!.isNotEmpty) 'stallId': stallId,
+      if (stallName != null && stallName!.isNotEmpty) 'stallName': stallName,
+      if (marketId != null && marketId!.isNotEmpty) 'marketId': marketId,
       'sdt': phone,
       'dia_chi': address,
       'gioi_tinh': gender,

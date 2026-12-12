@@ -10,6 +10,7 @@ import '../../../../../core/services/vnpay_service.dart';
 import '../../../../../core/services/cart_api_service.dart';
 import '../../../../../core/services/user_profile_service.dart';
 import '../../../../../core/services/geocoding_service.dart';
+import '../../../../../core/services/realtime_notification_service.dart';
 import '../../../../../core/widgets/cart_badge_icon.dart';
 import '../../../cart/domain/usecases/cart_usecases.dart';
 import 'dart:async';
@@ -23,6 +24,7 @@ class PaymentCubit extends Cubit<PaymentState> {
   final UserProfileService _userProfileService;
   final AddToCartUseCase? _addToCartUseCase;
   final CheckoutCartUseCase? _checkoutCartUseCase;
+  final RealtimeNotificationService? _notificationService;
   Timer? _debounce;
   PaymentMethod _selectedPaymentMethod = PaymentMethod.cashOnDelivery;
   OrderSummary? _orderSummary;
@@ -36,6 +38,7 @@ class PaymentCubit extends Cubit<PaymentState> {
     UserProfileService? userProfileService,
     AddToCartUseCase? addToCartUseCase,
     CheckoutCartUseCase? checkoutCartUseCase,
+    RealtimeNotificationService? notificationService,
   })  : _geocodingService = geocodingService ?? getIt<GeocodingService>(),
         _vnpayService = vnpayService ??
             (isDependencyRegistered<VNPayService>()
@@ -58,6 +61,10 @@ class PaymentCubit extends Cubit<PaymentState> {
             (cartApiService == null &&
                     isDependencyRegistered<CheckoutCartUseCase>()
                 ? getIt<CheckoutCartUseCase>()
+                : null),
+        _notificationService = notificationService ??
+            (isDependencyRegistered<RealtimeNotificationService>()
+                ? getIt<RealtimeNotificationService>()
                 : null),
         super(PaymentInitial());
 
@@ -333,6 +340,44 @@ class PaymentCubit extends Cubit<PaymentState> {
     }
   }
 
+  /// Chọn hình thức nhận hàng (Giao tận nơi / Ghé chợ lấy)
+  void selectDeliveryMode(DeliveryMode mode) {
+    final currentState = state;
+    if (currentState is PaymentLoaded) {
+      emit(currentState.copyWith(deliveryMode: mode));
+    }
+  }
+
+  /// Chọn điểm nhận tại chợ
+  void selectPickupMarket(String market) {
+    final currentState = state;
+    if (currentState is PaymentLoaded) {
+      emit(currentState.copyWith(selectedPickupMarket: market));
+    }
+  }
+
+  /// Bật/tắt tùy chọn sơ chế kiểu chợ Việt
+  void togglePrepOption(String option) {
+    final currentState = state;
+    if (currentState is! PaymentLoaded) return;
+    final updated = List<String>.from(currentState.selectedPrepOptions);
+    if (updated.contains(option)) {
+      updated.remove(option);
+    } else {
+      updated.add(option);
+    }
+    emit(currentState.copyWith(selectedPrepOptions: updated));
+  }
+
+  /// Ghép các tùy chọn sơ chế và ghi chú tự nhập thành ghi chú đầy đủ cho sạp
+  String buildCombinedNotes(PaymentLoaded? loadedState) {
+    final prepOptions = loadedState?.selectedPrepOptions ?? const <String>[];
+    final userNotes = (_orderSummary?.notes ?? '').trim();
+    if (prepOptions.isEmpty) return userNotes;
+    final prepPrefix = '[Sơ chế: ${prepOptions.join('; ')}]';
+    return userNotes.isEmpty ? prepPrefix : '$prepPrefix $userNotes';
+  }
+
   /// Check payment status (gọi khi app resume từ browser VNPay)
   /// Gọi API để kiểm tra trạng thái thanh toán thực tế
   Future<void> checkPaymentStatus() async {
@@ -472,6 +517,9 @@ class PaymentCubit extends Cubit<PaymentState> {
       AppLogger.info('💰 [PAYMENT] Tổng tiền: ${_orderSummary!.total}đ');
     }
 
+    final loadedBefore =
+        state is PaymentLoaded ? state as PaymentLoaded : null;
+
     try {
       emit(PaymentProcessing());
 
@@ -538,14 +586,18 @@ class PaymentCubit extends Cubit<PaymentState> {
           phoneNumber = '0912345678';
         }
 
-        // Loại bỏ đuôi ', Việt Nam' / ', Vietnam' để backend ghi nhận được
-        address = _cleanAddressForBackend(address);
+        // Loại bỏ đuôi ', Việt Nam' / ', Vietnam' hoặc gắn điểm Ghé chợ lấy
+        if (loadedBefore?.deliveryMode == DeliveryMode.marketPickup) {
+          address = '[Ghé chợ lấy] ${loadedBefore!.selectedPickupMarket}';
+        } else {
+          address = _cleanAddressForBackend(address);
+        }
 
         final recipient = {
           'name': userName,
           'phone': phoneNumber,
           'address': address,
-          'notes': _orderSummary?.notes ?? '',
+          'notes': buildCombinedNotes(loadedBefore),
         };
         
         if (AppConfig.enableApiLogging) {
@@ -749,14 +801,18 @@ class PaymentCubit extends Cubit<PaymentState> {
           phoneNumber = '0912345678';
         }
 
-        // Loại bỏ đuôi ', Việt Nam' / ', Vietnam' để backend ghi nhận được
-        address = _cleanAddressForBackend(address);
+        // Loại bỏ đuôi ', Việt Nam' / ', Vietnam' hoặc gắn điểm Ghé chợ lấy
+        if (loadedBefore?.deliveryMode == DeliveryMode.marketPickup) {
+          address = '[Ghé chợ lấy] ${loadedBefore!.selectedPickupMarket}';
+        } else {
+          address = _cleanAddressForBackend(address);
+        }
 
         final recipient = {
           'name': userName,
           'phone': phoneNumber,
           'address': address,
-          'notes': _orderSummary?.notes ?? '',
+          'notes': buildCombinedNotes(loadedBefore),
         };
 
         if (AppConfig.enableApiLogging) {
@@ -765,18 +821,23 @@ class PaymentCubit extends Cubit<PaymentState> {
         }
 
         // Gọi CheckoutUseCase (Firestore) hoặc fallback REST checkout COD
-        final currentState = state;
+        final effectiveSlotId = loadedBefore?.timeSlotId ?? 'KG01';
         final String orderId;
         if (FirebaseBootstrap.isInitialized && _checkoutCartUseCase != null) {
-          orderId = await _checkoutCartUseCase(selectedItems);
+          orderId = await _checkoutCartUseCase.callWithDetails(
+            selectedItems: selectedItems,
+            paymentMethod: 'tien_mat',
+            deliveryAddress: address,
+            recipient: recipient,
+            timeSlotId: effectiveSlotId,
+          );
         } else {
           final checkoutResponse = await _cartApiService.checkout(
             selectedItems: selectedItems,
             paymentMethod: 'tien_mat',
             recipient: recipient,
             deliveryAddress: address,
-            timeSlotId:
-                currentState is PaymentLoaded ? currentState.timeSlotId : 'KG01',
+            timeSlotId: effectiveSlotId,
           );
 
           if (AppConfig.enableApiLogging) {
@@ -797,6 +858,18 @@ class PaymentCubit extends Cubit<PaymentState> {
 
         _maDonHang = orderId;
         refreshCartBadge();
+        final shortOrderId = orderId.length > 8
+            ? orderId.substring(orderId.length - 6)
+            : orderId;
+        _notificationService?.pushLocalNotification(
+          title: 'Đặt hàng thành công #$shortOrderId',
+          body: loadedBefore?.deliveryMode == DeliveryMode.marketPickup
+              ? 'Đơn Ghé chợ lấy đã gửi tới sạp. Chờ tiểu thương chuẩn bị nhé!'
+              : 'Đơn hàng đã gửi tới tiểu thương, bạn sẽ nhận được thông báo khi sạp xác nhận.',
+          type: 'order_status',
+          orderId: orderId,
+          playSound: false,
+        );
 
         if (AppConfig.enableApiLogging) {
           AppLogger.info('🎉 [PAYMENT] Đặt hàng COD thành công!');

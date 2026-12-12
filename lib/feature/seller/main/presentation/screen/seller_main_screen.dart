@@ -1,5 +1,11 @@
+import 'dart:async';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../../core/config/firebase_bootstrap.dart';
+import '../../../../../core/dependency/injection.dart';
+import '../../../../../core/services/realtime_notification_service.dart';
+import '../../../../../core/theme/app_colors.dart';
 import '../../../../../core/widgets/seller_bottom_navigation.dart';
 import '../../../order/presentation/screen/order_screen.dart';
 import '../../../ingredient/presentation/screen/ingredient_screen.dart';
@@ -35,16 +41,53 @@ class _SellerMainView extends StatefulWidget {
 
 class _SellerMainViewState extends State<_SellerMainView> {
   late PageController _pageController;
+  StreamSubscription<AppNotificationItem>? _notifSub;
 
   @override
   void initState() {
     super.initState();
     final initialIndex = context.read<SellerMainCubit>().state.currentIndex;
     _pageController = PageController(initialPage: initialIndex);
+    _initSellerNotifications();
+  }
+
+  void _initSellerNotifications() {
+    if (!isDependencyRegistered<RealtimeNotificationService>()) return;
+    final service = getIt<RealtimeNotificationService>();
+
+    if (FirebaseBootstrap.isInitialized) {
+      final uid = FirebaseAuth.instance.currentUser?.uid;
+      if (uid != null && uid.isNotEmpty) {
+        service.startListening(uid: uid, role: 'nguoi_ban');
+      }
+    }
+
+    _notifSub = service.onNotificationStream.listen((item) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: AppColors.accentOrange,
+          duration: const Duration(seconds: 4),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                item.title,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              Text(item.body, style: const TextStyle(fontSize: 12)),
+            ],
+          ),
+        ),
+      );
+    });
   }
 
   @override
   void dispose() {
+    _notifSub?.cancel();
     _pageController.dispose();
     super.dispose();
   }

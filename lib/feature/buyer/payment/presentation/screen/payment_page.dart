@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../../../../../core/widgets/buyer_loading.dart';
 import '../cubit/payment_cubit.dart';
+import '../widgets/delivery_mode_and_prep_section.dart';
 import '../../../../../core/config/route_name.dart';
 import '../../../../../core/theme/app_colors.dart';
 
@@ -242,10 +243,25 @@ class _PaymentViewState extends State<PaymentView> with WidgetsBindingObserver {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Delivery address
-          _buildDeliveryAddress(context, state.orderSummary),
-          
+          DeliveryModeAndPrepSection(
+            deliveryMode: state.deliveryMode,
+            selectedPickupMarket: state.selectedPickupMarket,
+            selectedPrepOptions: state.selectedPrepOptions,
+            onDeliveryModeChanged: (mode) =>
+                context.read<PaymentCubit>().selectDeliveryMode(mode),
+            onPickupMarketChanged: (market) =>
+                context.read<PaymentCubit>().selectPickupMarket(market),
+            onTogglePrepOption: (opt) =>
+                context.read<PaymentCubit>().togglePrepOption(opt),
+          ),
+
           const SizedBox(height: 16),
+
+          if (state.deliveryMode == DeliveryMode.homeDelivery) ...[
+            // Delivery address
+            _buildDeliveryAddress(context, state.orderSummary),
+            const SizedBox(height: 16),
+          ],
           
           // Notes section
           _buildAdditionalInfo(context, state.orderSummary),

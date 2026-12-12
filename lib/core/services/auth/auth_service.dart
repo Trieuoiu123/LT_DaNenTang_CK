@@ -207,6 +207,16 @@ class AuthService {
     return _localStorage.getUserData();
   }
 
+  /// Kiểm tra tài khoản đã được phê duyệt hay chưa
+  Future<bool> isUserApproved() async {
+    final saved = _localStorage.getBool('user_approved');
+    if (saved != null) return saved;
+    final userData = await _localStorage.getUserData();
+    final approvedRaw = userData?['approved'];
+    if (approvedRaw is bool) return approvedRaw;
+    return true;
+  }
+
   /// Lấy vai trò người dùng đã chuẩn hóa ('nguoi_mua', 'nguoi_ban', 'quan_ly_cho')
   Future<String?> getUserRole() async {
     try {
@@ -325,11 +335,16 @@ class AuthService {
             sdt: data?['phone']?.toString(),
             diaChi: data?['address']?.toString(),
           );
+          final isApproved = data?['approved'] is bool
+              ? data!['approved'] as bool
+              : (model.vaiTro == 'nguoi_mua' || model.vaiTro == 'quan_ly_cho');
+          await _localStorage.setBool('user_approved', isApproved);
           await _localStorage.saveUserData({
             ...model.toJson(),
             'sub': model.maNguoiDung,
             'buyer_id': model.maNguoiDung,
             'role': model.vaiTro,
+            'approved': isApproved,
           });
           return model;
         } catch (e) {
@@ -394,6 +409,7 @@ class AuthService {
       await _localStorage.remove('is_logged_in');
       await _localStorage.remove('login_time');
       await _localStorage.remove('buyer_id');
+      await _localStorage.remove('user_approved');
     }
 
     if (AppConfig.enableApiLogging) {

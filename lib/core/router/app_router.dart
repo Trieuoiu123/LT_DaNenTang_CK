@@ -12,6 +12,7 @@ import '../../feature/seller/user/presentation/screen/seller_user_screen.dart';
 import '../../feature/seller/main/presentation/screen/seller_main_screen.dart';
 import '../../feature/seller/order/presentation/screen/order_screen.dart';
 import '../../feature/seller/revenue/presentation/screen/revenue_screen.dart';
+import '../../feature/admin/approval/presentation/screen/account_approval_screen.dart';
 import '../../feature/admin/home/presentation/screen/admin_home_screen.dart';
 import '../../feature/admin/map/presentation/screen/admin_map_screen.dart';
 import '../../feature/admin/map/update/presentation/screen/update_stall_screen.dart';
@@ -25,6 +26,8 @@ import '../../feature/shipper/presentation/screen/shipper_main_screen.dart';
 import '../config/route_name.dart';
 import '../../feature/splash/presentation/screen/splash_page.dart';
 import '../../feature/login/presentation/screen/login_page.dart';
+import '../../feature/forgot_password/presentation/screen/forgot_password_page.dart';
+import '../../feature/auth/presentation/screen/partner_pending_screen.dart';
 import '../../feature/signup/presentation/screen/signup_page.dart';
 import '../../feature/buyer/main/presentation/screen/main_screen.dart';
 import '../../feature/buyer/productdetail/presentation/screen/productdetail_screen.dart';
@@ -66,6 +69,15 @@ class AppRouter {
         final initialEmail =
             settings.arguments is String ? settings.arguments as String : null;
         return _buildRoute(settings, LoginPage(initialEmail: initialEmail));
+
+      case RouteName.forgotPassword:
+        return _buildRoute(
+          settings,
+          ForgotPasswordPage(initialEmail: settings.arguments as String?),
+        );
+
+      case RouteName.partnerPending:
+        return _buildRoute(settings, const PartnerPendingScreen());
 
       case RouteName.ingredient:
         return _buildRoute(settings, const MainScreen(initialIndex: 3));
@@ -213,6 +225,9 @@ class AppRouter {
 
       case RouteName.adminLedger:
         return _buildRoute(settings, const AdminLedgerScreen());
+
+      case RouteName.adminApprovals:
+        return _buildRoute(settings, const AccountApprovalScreen());
 
       // Shipper Routes
       case RouteName.shipperMain:

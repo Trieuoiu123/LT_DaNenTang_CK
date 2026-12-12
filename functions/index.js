@@ -7,16 +7,84 @@ admin.initializeApp();
 const db = admin.firestore();
 const geminiApiKey = defineSecret('GEMINI_API_KEY');
 
+const ALLOWED_ORIGINS = [
+  /^https?:\/\/localhost(:\d+)?$/,
+  /^https?:\/\/127\.0\.0\.1(:\d+)?$/,
+  'https://dngo-market-app.web.app',
+  'https://dngo-market-app.firebaseapp.com',
+];
+
+function createHttpError(status, message) {
+  const err = new Error(message);
+  err.status = status;
+  return err;
+}
+
+/**
+ * Bắt buộc xác thực Firebase ID Token từ Authorization: Bearer <token>.
+ */
+async function requireUid(req) {
+  const authHeader = req.headers.authorization || '';
+  if (!authHeader.startsWith('Bearer ')) {
+    throw createHttpError(401, 'Yêu cầu đăng nhập Firebase hợp lệ');
+  }
+  const idToken = authHeader.slice(7).trim();
+  if (!idToken) {
+    throw createHttpError(401, 'Yêu cầu đăng nhập Firebase hợp lệ');
+  }
+  try {
+    const decoded = await admin.auth().verifyIdToken(idToken);
+    if (!decoded || !decoded.uid) {
+      throw createHttpError(401, 'Yêu cầu đăng nhập Firebase hợp lệ');
+    }
+    return decoded.uid;
+  } catch (err) {
+    if (err && err.status === 401) throw err;
+    throw createHttpError(401, 'Yêu cầu đăng nhập Firebase hợp lệ');
+  }
+}
+
+/**
+ * Giới hạn tần suất gọi API theo cửa sổ 60 giây trên từng uid.
+ */
+async function enforceRateLimit(uid, key, maxPerMinute) {
+  const ref = db.collection('rate_limits').doc(`${key}_${uid}`);
+  const now = Date.now();
+  const windowMs = 60 * 1000;
+
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const data = snap.exists ? snap.data() || {} : {};
+    const windowStart = typeof data.windowStart === 'number' ? data.windowStart : 0;
+    const count = typeof data.count === 'number' ? data.count : 0;
+
+    if (now - windowStart >= windowMs) {
+      tx.set(ref, { windowStart: now, count: 1 });
+      return;
+    }
+
+    if (count >= maxPerMinute) {
+      throw createHttpError(
+        429,
+        'Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút.'
+      );
+    }
+
+    tx.update(ref, { count: count + 1 });
+  });
+}
+
 /**
  * Cloud Function proxy cho Chatbot AI đi chợ DNGO.
- * - Xác thực Firebase ID Token nếu client gửi Authorization header.
+ * - Bắt buộc xác thực Firebase ID Token + rate limit theo uid.
  * - Giữ GEMINI_API_KEY hoàn toàn trên server (Firebase Secret Manager).
- * - Truyền đầy đủ lịch sử hội thoại + ngữ cảnh nguyên liệu từ Firestore.
+ * - Chống chiếm quyền phiên chat của người dùng khác.
  */
 exports.aiChat = onRequest(
   {
     region: 'asia-southeast1',
-    cors: true,
+    cors: ALLOWED_ORIGINS,
+    maxInstances: 10,
     secrets: [geminiApiKey],
   },
   async (req, res) => {
@@ -25,27 +93,34 @@ exports.aiChat = onRequest(
     }
 
     try {
-      let uid = 'anonymous';
-      const authHeader = req.headers.authorization || '';
-      if (authHeader.startsWith('Bearer ')) {
-        const idToken = authHeader.slice(7).trim();
-        try {
-          const decoded = await admin.auth().verifyIdToken(idToken);
-          uid = decoded.uid;
-        } catch (err) {
-          return res.status(401).json({ success: false, message: 'Token Firebase không hợp lệ' });
-        }
-      }
+      const uid = await requireUid(req);
+      await enforceRateLimit(uid, 'ai', 15);
 
       const { message, conversation_id: conversationIdInput, history = [] } = req.body || {};
-      if (!message || typeof message !== 'string' || !message.trim()) {
+      if (typeof message !== 'string' || !message.trim()) {
         return res.status(400).json({ success: false, message: 'Thiếu nội dung tin nhắn' });
       }
+      const trimmedMessage = message.trim();
+      if (trimmedMessage.length > 2000) {
+        return res.status(400).json({
+          success: false,
+          message: 'Tin nhắn vượt quá giới hạn 2000 ký tự.',
+        });
+      }
 
-      const conversationId =
-        typeof conversationIdInput === 'string' && conversationIdInput.trim()
-          ? conversationIdInput.trim()
-          : `conv_${Date.now()}`;
+      const convIdValid =
+        typeof conversationIdInput === 'string' &&
+        /^[A-Za-z0-9_-]{1,128}$/.test(conversationIdInput.trim());
+      let conversationId = convIdValid
+        ? conversationIdInput.trim()
+        : `conv_${uid}_${Date.now()}`;
+
+      let sessionRef = db.collection('chat_sessions').doc(conversationId);
+      const existingSession = await sessionRef.get();
+      if (existingSession.exists && existingSession.data()?.userId !== uid) {
+        conversationId = `conv_${uid}_${Date.now()}`;
+        sessionRef = db.collection('chat_sessions').doc(conversationId);
+      }
 
       // RAG: lấy nguyên liệu & món ăn hiện có từ Firestore làm ngữ cảnh gợi ý
       const [ingredientsSnap, dishesSnap] = await Promise.all([
@@ -55,6 +130,12 @@ exports.aiChat = onRequest(
       const catalog = ingredientsSnap.docs.map((doc) => ({
         ma_nguyen_lieu: doc.id,
         ...doc.data(),
+      }));
+      const compactCatalog = catalog.map((item) => ({
+        ma_nguyen_lieu: item.ma_nguyen_lieu,
+        ten_nguyen_lieu: item.ten_nguyen_lieu || '',
+        don_vi: item.don_vi || '',
+        gia_cuoi: item.gia_cuoi ?? item.sellers?.[0]?.gia_cuoi ?? 0,
       }));
       const dishes = dishesSnap.docs.map((doc) => ({
         ma_mon_an: doc.id,
@@ -88,20 +169,21 @@ Hãy trả lời bằng tiếng Việt hữu ích và LUÔN trả về JSON hợ
 }
 Khi người dùng hỏi công thức hoặc cách làm món ăn, trường "message" PHẢI trình bày đầy đủ: Thời gian nấu & khẩu phần, Nguyên liệu & định lượng, Sơ chế, và Các bước nấu chi tiết đánh số (Bước 1, Bước 2, Bước 3...).
 Danh sách món ăn trong DNGO: ${JSON.stringify(dishes)}
-Danh sách nguyên liệu tham khảo trong chợ: ${JSON.stringify(catalog)}`,
+Danh sách nguyên liệu tham khảo trong chợ: ${JSON.stringify(compactCatalog)}`,
       });
 
       const formattedHistory = Array.isArray(history)
         ? history
             .filter((h) => h && typeof h.content === 'string')
+            .slice(-20)
             .map((h) => ({
               role: h.role === 'assistant' ? 'model' : 'user',
-              parts: [{ text: h.content }],
+              parts: [{ text: h.content.slice(0, 4000) }],
             }))
         : [];
 
       const chat = model.startChat({ history: formattedHistory });
-      const result = await chat.sendMessage(message.trim());
+      const result = await chat.sendMessage(trimmedMessage);
       const rawText = result.response.text();
 
       let parsed;
@@ -116,7 +198,6 @@ Danh sách nguyên liệu tham khảo trong chợ: ${JSON.stringify(catalog)}`,
       }
 
       // Lưu lịch sử hội thoại vào Firestore
-      const sessionRef = db.collection('chat_sessions').doc(conversationId);
       await sessionRef.set(
         {
           userId: uid,
@@ -125,7 +206,7 @@ Danh sách nguyên liệu tham khảo trong chợ: ${JSON.stringify(catalog)}`,
         { merge: true }
       );
       await sessionRef.collection('messages').add({
-        userMessage: message.trim(),
+        userMessage: trimmedMessage,
         assistantMessage: parsed.message || '',
         createdAt: admin.firestore.FieldValue.serverTimestamp(),
       });
@@ -196,11 +277,331 @@ Danh sách nguyên liệu tham khảo trong chợ: ${JSON.stringify(catalog)}`,
         },
       });
     } catch (error) {
-      console.error('[aiChat] Error:', error);
-      const status = error?.status === 429 ? 429 : 500;
+      const status = typeof error?.status === 'number' ? error.status : 500;
+      if (status >= 500) {
+        console.error('[aiChat] Error:', error);
+      }
+      const fallbackMessage =
+        status === 429
+          ? 'Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút.'
+          : 'Lỗi xử lý AI.';
       return res.status(status).json({
         success: false,
-        message: status === 429 ? 'Hệ thống AI đang quá tải, vui lòng thử lại sau.' : 'Lỗi xử lý AI.',
+        message: typeof error?.message === 'string' && status < 500 ? error.message : fallbackMessage,
+      });
+    }
+  }
+);
+
+/**
+ * Cloud Function đặt hàng nguyên tử (Transaction):
+ * - Đọc giá & tồn kho thực tế từ Firestore `ingredients`
+ * - Kiểm tra & trừ tồn kho an toàn (chống overselling / sửa giá ở client)
+ * - Ghi đơn hàng `orders` và xóa item khỏi `carts/{uid}/items`
+ */
+exports.placeOrder = onRequest(
+  {
+    region: 'asia-southeast1',
+    cors: ALLOWED_ORIGINS,
+    maxInstances: 20,
+  },
+  async (req, res) => {
+    if (req.method !== 'POST') {
+      return res.status(405).json({ success: false, message: 'Method Not Allowed' });
+    }
+
+    try {
+      const uid = await requireUid(req);
+      await enforceRateLimit(uid, 'order', 10);
+
+      const {
+        items,
+        paymentMethod = 'tien_mat',
+        deliveryAddress,
+        recipient,
+        timeSlotId,
+      } = req.body || {};
+
+      if (!Array.isArray(items) || items.length < 1 || items.length > 100) {
+        return res.status(400).json({
+          success: false,
+          message: 'Danh sách sản phẩm phải có từ 1 đến 100 mặt hàng.',
+        });
+      }
+
+      if (paymentMethod !== 'tien_mat' && paymentMethod !== 'chuyen_khoan') {
+        return res.status(400).json({
+          success: false,
+          message: 'Phương thức thanh toán không hợp lệ.',
+        });
+      }
+
+      if (deliveryAddress !== undefined && deliveryAddress !== null) {
+        if (typeof deliveryAddress !== 'string' || deliveryAddress.length > 300) {
+          return res.status(400).json({
+            success: false,
+            message: 'Địa chỉ giao hàng không hợp lệ.',
+          });
+        }
+      }
+
+      if (timeSlotId !== undefined && timeSlotId !== null) {
+        if (typeof timeSlotId !== 'string' || timeSlotId.length > 50) {
+          return res.status(400).json({
+            success: false,
+            message: 'Khung giờ giao hàng không hợp lệ.',
+          });
+        }
+      }
+
+      let sanitizedRecipient;
+      if (recipient !== undefined && recipient !== null) {
+        if (typeof recipient !== 'object' || Array.isArray(recipient)) {
+          return res.status(400).json({
+            success: false,
+            message: 'Thông tin người nhận không hợp lệ.',
+          });
+        }
+        sanitizedRecipient = {};
+        if (typeof recipient.name === 'string') {
+          sanitizedRecipient.name = recipient.name.trim().slice(0, 120);
+        }
+        if (typeof recipient.phone === 'string') {
+          sanitizedRecipient.phone = recipient.phone.trim().slice(0, 30);
+        }
+      }
+
+      // Gộp các item trùng ingredientId và giữ danh sách cartItemId cần xóa
+      const groupedMap = new Map();
+      const cartItemIdsToDelete = new Set();
+
+      for (const rawItem of items) {
+        if (!rawItem || typeof rawItem !== 'object') {
+          return res.status(400).json({ success: false, message: 'Dữ liệu sản phẩm không hợp lệ.' });
+        }
+        const ingredientId = typeof rawItem.ingredientId === 'string' ? rawItem.ingredientId.trim() : '';
+        const cartItemId = typeof rawItem.cartItemId === 'string' ? rawItem.cartItemId.trim() : '';
+        const qty = rawItem.quantity;
+
+        if (!ingredientId || ingredientId.length > 128 || !cartItemId || cartItemId.length > 128) {
+          return res.status(400).json({
+            success: false,
+            message: 'Mã nguyên liệu hoặc mã giỏ hàng không hợp lệ.',
+          });
+        }
+        if (!Number.isInteger(qty) || qty < 1 || qty > 999) {
+          return res.status(400).json({
+            success: false,
+            message: 'Số lượng sản phẩm phải là số nguyên từ 1 đến 999.',
+          });
+        }
+
+        cartItemIdsToDelete.add(cartItemId);
+        const existing = groupedMap.get(ingredientId);
+        if (existing) {
+          existing.quantity += qty;
+        } else {
+          groupedMap.set(ingredientId, {
+            cartItemId,
+            ingredientId,
+            quantity: qty,
+          });
+        }
+      }
+
+      const groupedItems = Array.from(groupedMap.values());
+      const result = await db.runTransaction(async (tx) => {
+        // 1. Đọc toàn bộ ingredients trước khi ghi
+        const ingredientRefs = groupedItems.map((it) =>
+          db.collection('ingredients').doc(it.ingredientId)
+        );
+        const ingredientSnaps = await tx.getAll(...ingredientRefs);
+
+        const parsedIngredients = [];
+        const uniqueStallIds = new Set();
+
+        for (let i = 0; i < groupedItems.length; i++) {
+          const itemReq = groupedItems[i];
+          const snap = ingredientSnaps[i];
+          if (!snap.exists) {
+            throw createHttpError(404, `Không tìm thấy nguyên liệu ${itemReq.ingredientId}.`);
+          }
+          const d = snap.data() || {};
+          const ten = (d.ten_nguyen_lieu || itemReq.ingredientId).toString();
+          const donVi = (d.don_vi || 'sản phẩm').toString();
+          const price = Number(d.gia_cuoi ?? d.sellers?.[0]?.gia_cuoi ?? 0);
+          const stock = Number(d.so_luong_ban ?? d.sellers?.[0]?.so_luong_ban ?? 0);
+
+          if (!Number.isFinite(stock) || itemReq.quantity > stock) {
+            throw createHttpError(
+              409,
+              `${ten} chỉ còn ${Number.isFinite(stock) && stock > 0 ? stock : 0} ${donVi}`
+            );
+          }
+          if (!Number.isFinite(price) || price <= 0) {
+            throw createHttpError(409, `Giá của ${ten} hiện không hợp lệ.`);
+          }
+
+          const stallId = (
+            d.ma_gian_hang ||
+            d.stall_id ||
+            d.sellers?.[0]?.ma_gian_hang ||
+            ''
+          ).toString();
+          if (stallId) {
+            uniqueStallIds.add(stallId);
+          }
+
+          parsedIngredients.push({
+            ref: ingredientRefs[i],
+            data: d,
+            cartItemId: itemReq.cartItemId,
+            ingredientId: itemReq.ingredientId,
+            quantity: itemReq.quantity,
+            price,
+            stock,
+            stallId,
+            ten,
+            hinhAnh: (d.hinh_anh || '').toString(),
+          });
+        }
+
+        // 2. Đọc toàn bộ stalls liên quan để lấy ownerId & ten_gian_hang
+        const stallIdList = Array.from(uniqueStallIds);
+        const stallMap = new Map();
+        if (stallIdList.length > 0) {
+          const stallRefs = stallIdList.map((sid) => db.collection('stalls').doc(sid));
+          const stallSnaps = await tx.getAll(...stallRefs);
+          for (let i = 0; i < stallIdList.length; i++) {
+            const snap = stallSnaps[i];
+            stallMap.set(stallIdList[i], snap.exists ? snap.data() || {} : {});
+          }
+        }
+
+        const sellerIds = new Set();
+        for (const sid of stallIdList) {
+          const stallData = stallMap.get(sid);
+          const ownerId = stallData?.ownerId ? String(stallData.ownerId) : '';
+          sellerIds.add(ownerId || sid);
+        }
+
+        let totalAmount = 0;
+        let firstStallName = '';
+        const orderItems = parsedIngredients.map((entry) => {
+          totalAmount += entry.price * entry.quantity;
+          const stallData = stallMap.get(entry.stallId);
+          const stallName = (
+            stallData?.ten_gian_hang ||
+            entry.data.sellers?.[0]?.ten_gian_hang ||
+            ''
+          ).toString();
+          if (!firstStallName && stallName) {
+            firstStallName = stallName;
+          }
+          return {
+            id: entry.cartItemId,
+            ingredientId: entry.ingredientId,
+            stallId: entry.stallId,
+            stallName,
+            ingredientName: entry.ten,
+            imageUrl: entry.hinhAnh,
+            price: entry.price,
+            quantity: entry.quantity,
+          };
+        });
+
+        // 3. Trừ tồn kho các nguyên liệu
+        for (const entry of parsedIngredients) {
+          const nextStock = Math.max(0, entry.stock - entry.quantity);
+          const updatePayload = {
+            so_luong_ban: nextStock,
+            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+          };
+          if (Array.isArray(entry.data.sellers)) {
+            updatePayload.sellers = entry.data.sellers.map((s) => {
+              if (s && s.ma_gian_hang === entry.stallId) {
+                const sellerStock = Number(s.so_luong_ban ?? entry.stock);
+                return {
+                  ...s,
+                  so_luong_ban: Math.max(0, sellerStock - entry.quantity),
+                };
+              }
+              return s;
+            });
+          }
+          tx.update(entry.ref, updatePayload);
+        }
+
+        // 4. Ghi đơn hàng mới
+        const orderRef = db.collection('orders').doc();
+        const orderPayload = {
+          orderId: orderRef.id,
+          buyerId: uid,
+          sellerIds: Array.from(sellerIds),
+          stallIds: stallIdList,
+          shopName: firstStallName || 'Đơn hàng DNGO',
+          status: 'cho_xac_nhan',
+          paymentMethod,
+          paymentStatus:
+            paymentMethod === 'chuyen_khoan' ? 'cho_thanh_toan' : 'chua_thanh_toan',
+          codAmount: paymentMethod === 'tien_mat' ? totalAmount : 0,
+          codCollected: false,
+          pickedUpStallIds: [],
+          timeline: [
+            {
+              id: `evt_placed_${orderRef.id}`,
+              kind: 'placed',
+              title: 'Người mua đã đặt đơn',
+              status: 'cho_xac_nhan',
+              actorRole: 'buyer',
+              timestamp: new Date().toISOString(),
+              note: '',
+            },
+          ],
+          totalAmount,
+          items: orderItems,
+          createdAt: admin.firestore.FieldValue.serverTimestamp(),
+          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        };
+
+        if (deliveryAddress !== undefined && deliveryAddress !== null) {
+          orderPayload.deliveryAddress = deliveryAddress;
+        }
+        if (sanitizedRecipient !== undefined) {
+          orderPayload.recipient = sanitizedRecipient;
+        }
+        if (timeSlotId !== undefined && timeSlotId !== null) {
+          orderPayload.timeSlotId = timeSlotId;
+        }
+
+        tx.set(orderRef, orderPayload);
+
+        // 5. Xóa các item đã đặt khỏi giỏ hàng
+        for (const cartItemId of cartItemIdsToDelete) {
+          tx.delete(
+            db.collection('carts').doc(uid).collection('items').doc(cartItemId)
+          );
+        }
+
+        return { orderId: orderRef.id, totalAmount };
+      });
+
+      return res.status(200).json({
+        success: true,
+        orderId: result.orderId,
+        totalAmount: result.totalAmount,
+      });
+    } catch (error) {
+      const status = typeof error?.status === 'number' ? error.status : 500;
+      if (status >= 500) {
+        console.error('[placeOrder] Error:', error);
+      }
+      return res.status(status).json({
+        success: false,
+        message:
+          typeof error?.message === 'string' && status < 500
+            ? error.message
+            : 'Không thể tạo đơn hàng, vui lòng thử lại.',
       });
     }
   }

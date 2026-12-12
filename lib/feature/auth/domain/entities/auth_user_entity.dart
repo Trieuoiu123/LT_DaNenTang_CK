@@ -8,6 +8,10 @@ class AuthUserEntity {
   final String address;
   final String gender;
   final String? token;
+  final bool isApproved;
+  final String? stallId;
+  final String? stallName;
+  final String? marketId;
 
   const AuthUserEntity({
     required this.uid,
@@ -18,15 +22,21 @@ class AuthUserEntity {
     this.address = '',
     this.gender = 'M',
     this.token,
+    this.isApproved = true,
+    this.stallId,
+    this.stallName,
+    this.marketId,
   });
 }
 
 class AuthSessionStatusEntity {
   final bool isAuthenticated;
   final String? role;
+  final bool isApproved;
 
   const AuthSessionStatusEntity({
     required this.isAuthenticated,
     this.role,
+    this.isApproved = true,
   });
 }

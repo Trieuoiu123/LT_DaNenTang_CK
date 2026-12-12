@@ -14,6 +14,12 @@ class PaymentInitial extends PaymentState {}
 /// State đang tải thông tin thanh toán
 class PaymentLoading extends PaymentState {}
 
+/// Hình thức nhận hàng (Giao tận nơi vs Ghé chợ lấy không phí ship)
+enum DeliveryMode {
+  homeDelivery,
+  marketPickup,
+}
+
 /// State tải thông tin thành công
 class PaymentLoaded extends PaymentState {
   final OrderSummary orderSummary;
@@ -22,6 +28,9 @@ class PaymentLoaded extends PaymentState {
   final List<MapSuggestion> addressSuggestions;
   final bool isSearchingAddress;
   final String timeSlotId;
+  final DeliveryMode deliveryMode;
+  final String selectedPickupMarket;
+  final List<String> selectedPrepOptions;
 
   const PaymentLoaded({
     required this.orderSummary,
@@ -30,6 +39,9 @@ class PaymentLoaded extends PaymentState {
     this.addressSuggestions = const [],
     this.isSearchingAddress = false,
     this.timeSlotId = '1',
+    this.deliveryMode = DeliveryMode.homeDelivery,
+    this.selectedPickupMarket = 'Chợ Bến Thành — Cổng chính (Q.1, TP.HCM)',
+    this.selectedPrepOptions = const [],
   });
 
   @override
@@ -40,6 +52,9 @@ class PaymentLoaded extends PaymentState {
         addressSuggestions,
         isSearchingAddress,
         timeSlotId,
+        deliveryMode,
+        selectedPickupMarket,
+        selectedPrepOptions,
       ];
 
   PaymentLoaded copyWith({
@@ -49,6 +64,9 @@ class PaymentLoaded extends PaymentState {
     List<MapSuggestion>? addressSuggestions,
     bool? isSearchingAddress,
     String? timeSlotId,
+    DeliveryMode? deliveryMode,
+    String? selectedPickupMarket,
+    List<String>? selectedPrepOptions,
   }) {
     return PaymentLoaded(
       orderSummary: orderSummary ?? this.orderSummary,
@@ -58,6 +76,9 @@ class PaymentLoaded extends PaymentState {
       addressSuggestions: addressSuggestions ?? this.addressSuggestions,
       isSearchingAddress: isSearchingAddress ?? this.isSearchingAddress,
       timeSlotId: timeSlotId ?? this.timeSlotId,
+      deliveryMode: deliveryMode ?? this.deliveryMode,
+      selectedPickupMarket: selectedPickupMarket ?? this.selectedPickupMarket,
+      selectedPrepOptions: selectedPrepOptions ?? this.selectedPrepOptions,
     );
   }
 }

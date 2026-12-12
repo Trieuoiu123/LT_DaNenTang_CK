@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../../../../core/theme/app_colors.dart';
+import '../../../../../core/widgets/notification_bell_button.dart';
 import '../cubit/home_state.dart';
 
 class HomeHeader extends StatelessWidget {
@@ -72,39 +74,11 @@ class HomeHeader extends StatelessWidget {
                     ),
                   ],
                 ),
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Colors.black12,
-                        blurRadius: 10,
-                        offset: Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: Stack(
-                    children: [
-                      Icon(
-                        Icons.notifications_outlined, 
-                        color: state.isStoreOpen ? const Color(0xFF26CD3A) : Colors.red,
-                      ),
-                      Positioned(
-                        right: 0,
-                        top: 0,
-                        child: Container(
-                          width: 8,
-                          height: 8,
-                          decoration: const BoxDecoration(
-                            color: Colors.red,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                NotificationBellButton(
+                  iconColor: state.isStoreOpen
+                      ? AppColors.primaryLight
+                      : Colors.red,
+                  backgroundColor: Colors.white,
                 ),
               ],
             ),

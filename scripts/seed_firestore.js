@@ -417,7 +417,7 @@ async function seedAuthUsers(db) {
     await db
       .collection('users')
       .doc(u.uid)
-      .set({ ...profile, createdAt: now, updatedAt: now }, { merge: true });
+      .set({ ...profile, approved: true, createdAt: now, updatedAt: now }, { merge: true });
   }
 }
 
@@ -449,7 +449,7 @@ async function main() {
     const now = admin.firestore.FieldValue.serverTimestamp();
     for (const u of demoUsers) {
       const { password, ...profile } = u;
-      batch.set(db.collection('users').doc(u.uid), { ...profile, createdAt: now, updatedAt: now }, { merge: true });
+      batch.set(db.collection('users').doc(u.uid), { ...profile, approved: true, createdAt: now, updatedAt: now }, { merge: true });
     }
     await batch.commit();
   }

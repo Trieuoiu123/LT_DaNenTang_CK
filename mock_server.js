@@ -28,7 +28,15 @@ function loadEnvFile() {
 
 loadEnvFile();
 
+if (process.env.NODE_ENV === 'production') {
+  console.error(
+    '❌ mock_server.js chỉ dành cho môi trường phát triển (chấp nhận mọi mật khẩu). Không chạy ở production.'
+  );
+  process.exit(1);
+}
+
 const PORT = Number(process.env.PORT || 8000);
+const HOST = process.env.HOST || '127.0.0.1';
 
 // ============================================================
 // DATA MẪU
@@ -1886,10 +1894,11 @@ Danh sách nguyên liệu trong chợ: ${JSON.stringify(catalogContext)}`,
   });
 });
 
-server.listen(PORT, '0.0.0.0', () => {
+server.listen(PORT, HOST, () => {
   console.log('\n🚀 ═══════════════════════════════════════════');
-  console.log(`   DNGO Local Mock Backend chạy tại port ${PORT}`);
+  console.log(`   DNGO Local Mock Backend chạy tại http://${HOST}:${PORT}`);
   console.log(`   http://localhost:${PORT}/api`);
+  console.log('   ⚠️  CHỈ DÙNG CHO PHÁT TRIỂN (không chạy ở production)');
   console.log('═══════════════════════════════════════════\n');
   console.log('📋 Tài khoản demo:');
   console.log('   nguoimua / (bất kỳ mật khẩu) → Người mua');

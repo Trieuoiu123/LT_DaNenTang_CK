@@ -1,6 +1,7 @@
 import 'dart:async';
+import 'dart:ui' show PlatformDispatcher;
 import 'package:flutter/foundation.dart'
-    show TargetPlatform, defaultTargetPlatform, kIsWeb;
+    show TargetPlatform, defaultTargetPlatform, kIsWeb, kReleaseMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'core/config/app_config.dart';
@@ -20,6 +21,33 @@ import 'core/widgets/offline_status_banner.dart';
 void main() async {
   // Ensure Flutter bindings are initialized
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Global error handlers to prevent silent crashes & surface logs cleanly
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+    AppLogger.error(
+      'FlutterError: ${details.exceptionAsString()}',
+      details.exception,
+      details.stack,
+    );
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    AppLogger.error('Uncaught platform error', error, stack);
+    return true;
+  };
+  if (kReleaseMode) {
+    ErrorWidget.builder = (details) => const Material(
+          child: Center(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: Text(
+                'Đã xảy ra lỗi hiển thị. Vui lòng thử lại.',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ),
+        );
+  }
 
   // Khóa hướng dọc chỉ áp dụng trên thiết bị di động (Android / iOS)
   final isMobile = !kIsWeb &&
@@ -114,10 +142,10 @@ class _MyAppState extends State<MyApp> {
       // Navigation
       navigatorKey: AppRouter.navigatorKey,
       
-      // Theme
+      // Theme (tạm khóa Light Mode vì giao diện còn nhiều màu hardcode chờ audit Dark Mode)
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
-      themeMode: ThemeMode.system,
+      themeMode: ThemeMode.light,
       
       // Routing
       initialRoute: widget.initialRoute,

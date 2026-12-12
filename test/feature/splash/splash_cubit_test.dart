@@ -20,6 +20,8 @@ void main() {
         when(() => mockAuthService.isTokenExpired())
             .thenAnswer((_) async => false);
         when(() => mockAuthService.getUserRole()).thenAnswer((_) async => role);
+        when(() => mockAuthService.isUserApproved())
+            .thenAnswer((_) async => true);
 
         final cubit = SplashCubit(
           authService: mockAuthService,

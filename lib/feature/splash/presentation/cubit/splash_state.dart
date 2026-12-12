@@ -18,12 +18,16 @@ class SplashLoading extends SplashState {}
 /// 
 /// Sau state này, ứng dụng sẽ điều hướng đến màn hình phù hợp theo vai trò
 class SplashAuthenticated extends SplashState {
-  final String role; // nguoi_mua hoặc nguoi_ban
+  final String role; // nguoi_mua, nguoi_ban, shipper hoặc quan_ly_cho
+  final bool isApproved;
 
-  const SplashAuthenticated({required this.role});
+  const SplashAuthenticated({
+    required this.role,
+    this.isApproved = true,
+  });
 
   @override
-  List<Object?> get props => [role];
+  List<Object?> get props => [role, isApproved];
 }
 
 /// State người dùng chưa đăng nhập

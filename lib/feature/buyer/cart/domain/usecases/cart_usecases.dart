@@ -117,4 +117,20 @@ class CheckoutCartUseCase
   Future<String> call(List<Map<String, String>> selectedItems) {
     return _repository.checkout(selectedItems: selectedItems);
   }
+
+  Future<String> callWithDetails({
+    required List<Map<String, String>> selectedItems,
+    String paymentMethod = 'tien_mat',
+    String? deliveryAddress,
+    Map<String, dynamic>? recipient,
+    String? timeSlotId,
+  }) {
+    return _repository.checkout(
+      selectedItems: selectedItems,
+      paymentMethod: paymentMethod,
+      deliveryAddress: deliveryAddress,
+      recipient: recipient,
+      timeSlotId: timeSlotId,
+    );
+  }
 }

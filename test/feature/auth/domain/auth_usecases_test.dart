@@ -7,6 +7,7 @@ import 'package:dngo/feature/auth/domain/usecases/check_auth_session_usecase.dar
 import 'package:dngo/feature/auth/domain/usecases/login_usecase.dart';
 import 'package:dngo/feature/auth/domain/usecases/logout_usecase.dart';
 import 'package:dngo/feature/auth/domain/usecases/register_usecase.dart';
+import 'package:dngo/feature/auth/domain/usecases/send_password_reset_usecase.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -115,6 +116,21 @@ void main() {
             oldPassword: 'old123',
             newPassword: 'newpassword123',
           )).called(1);
+    });
+
+    test('SendPasswordResetUseCase validates email and delegates', () async {
+      when(() => repo.sendPasswordResetEmail('user@example.com'))
+          .thenAnswer((_) async {});
+
+      final useCase = SendPasswordResetUseCase(repo);
+
+      await expectLater(
+        () => useCase('not-an-email'),
+        throwsA(isA<ValidationException>()),
+      );
+
+      await useCase(' user@example.com ');
+      verify(() => repo.sendPasswordResetEmail('user@example.com')).called(1);
     });
   });
 }

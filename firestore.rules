@@ -29,16 +29,20 @@ service cloud.firestore {
         : '';
     }
 
+    function isApproved() {
+      return userExists() && userDoc().data.get('approved', true) == true;
+    }
+
     function isAdmin() {
       return userRole() == 'quan_ly_cho';
     }
 
     function isSeller() {
-      return userRole() == 'nguoi_ban';
+      return userRole() == 'nguoi_ban' && isApproved();
     }
 
     function isShipper() {
-      return userRole() == 'shipper';
+      return userRole() == 'shipper' && isApproved();
     }
 
     function isNonEmptyString(val, maxLen) {
@@ -69,6 +73,9 @@ service cloud.firestore {
           'email',
           'fullName',
           'role',
+          'approved',
+          'stallName',
+          'marketId',
           'gender',
           'phone',
           'address',
@@ -78,18 +85,24 @@ service cloud.firestore {
         ])
         && request.resource.data.uid == uid
         && request.resource.data.role in ['nguoi_mua', 'nguoi_ban', 'shipper']
+        && (request.resource.data.role == 'nguoi_mua'
+            || request.resource.data.get('approved', true) == false)
         && isNonEmptyString(request.resource.data.username, 120)
         && isNonEmptyString(request.resource.data.email, 254)
         && isNonEmptyString(request.resource.data.fullName, 120)
+        && isOptionalString(request.resource.data, 'stallName', 120)
+        && isOptionalString(request.resource.data, 'marketId', 40)
         && isOptionalString(request.resource.data, 'phone', 30)
         && isOptionalString(request.resource.data, 'address', 300)
         && isOptionalString(request.resource.data, 'gender', 20)
         && isOptionalString(request.resource.data, 'avatarUrl', 1000);
       allow update: if isAdmin()
         || (isOwner(uid)
-            && changedKeysOnly(['fullName', 'phone', 'address', 'gender', 'avatarUrl', 'updatedAt'])
+            && changedKeysOnly(['fullName', 'phone', 'address', 'gender', 'avatarUrl', 'stallName', 'marketId', 'updatedAt'])
             && (!('fullName' in request.resource.data.diff(resource.data).affectedKeys())
                 || isNonEmptyString(request.resource.data.fullName, 120))
+            && isOptionalString(request.resource.data, 'stallName', 120)
+            && isOptionalString(request.resource.data, 'marketId', 40)
             && isOptionalString(request.resource.data, 'phone', 30)
             && isOptionalString(request.resource.data, 'address', 300)
             && isOptionalString(request.resource.data, 'gender', 20)
@@ -171,15 +184,38 @@ service cloud.firestore {
         ))
         || isAdmin();
       allow create: if isSignedIn()
+        && hasOnlyAllowedKeys([
+          'orderId',
+          'buyerId',
+          'sellerIds',
+          'stallIds',
+          'shopName',
+          'status',
+          'paymentMethod',
+          'paymentStatus',
+          'codAmount',
+          'codCollected',
+          'pickedUpStallIds',
+          'timeline',
+          'deliveryAddress',
+          'recipient',
+          'timeSlotId',
+          'totalAmount',
+          'items',
+          'createdAt',
+          'updatedAt'
+        ])
         && request.resource.data.buyerId == request.auth.uid
         && request.resource.data.status == 'cho_xac_nhan'
         && request.resource.data.paymentStatus in ['chua_thanh_toan', 'cho_thanh_toan']
         && request.resource.data.codCollected == false
-        && (!('shipperId' in request.resource.data)
-            || request.resource.data.shipperId == null
-            || request.resource.data.shipperId == '')
+        && request.resource.data.pickedUpStallIds is list
+        && request.resource.data.pickedUpStallIds.size() == 0
         && request.resource.data.totalAmount is number
-        && request.resource.data.totalAmount >= 0
+        && request.resource.data.totalAmount > 0
+        && request.resource.data.codAmount is number
+        && request.resource.data.codAmount >= 0
+        && request.resource.data.codAmount <= request.resource.data.totalAmount
         && request.resource.data.items is list
         && request.resource.data.items.size() > 0
         && request.resource.data.items.size() <= 100;

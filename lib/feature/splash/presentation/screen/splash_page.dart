@@ -36,7 +36,11 @@ class SplashView extends StatelessWidget {
         if (state is SplashAuthenticated) {
           // User đã đăng nhập -> Navigate theo vai trò
           debugPrint('[SPLASH_PAGE] ✅ SplashAuthenticated - role: ${state.role}');
-          _navigateByRole(context, state.role);
+          _navigateByRole(
+            context,
+            state.role,
+            isApproved: state.isApproved,
+          );
         } else if (state is SplashUnauthenticated) {
           // User chưa đăng nhập -> Navigate to Login screen
           debugPrint('[SPLASH_PAGE] 🔒 SplashUnauthenticated - navigating to login');
@@ -163,11 +167,20 @@ class SplashView extends StatelessWidget {
   }
 
   /// Navigate theo vai trò người dùng
-  void _navigateByRole(BuildContext context, String role) {
+  void _navigateByRole(
+    BuildContext context,
+    String role, {
+    bool isApproved = true,
+  }) {
     debugPrint('[SPLASH_PAGE] 🎯 _navigateByRole called with role: $role');
     Future.delayed(const Duration(milliseconds: 300), () {
       if (context.mounted) {
-        if (role == 'quan_ly_cho') {
+        if ((role == 'nguoi_ban' || role == 'shipper') && !isApproved) {
+          AppRouter.navigateAndRemoveUntil(
+            context,
+            RouteName.partnerPending,
+          );
+        } else if (role == 'quan_ly_cho') {
           // Quản lý chợ -> Admin Home
           debugPrint('[SPLASH_PAGE] ➡️ Navigating to ADMIN home (RouteName.adminHome)');
           AppRouter.navigateAndRemoveUntil(

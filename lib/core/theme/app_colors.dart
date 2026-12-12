@@ -5,11 +5,18 @@ import 'package:flutter/material.dart';
 class AppColors {
   AppColors._();
 
-  // Primary Colors - Light Mode
-  static const Color primaryLight = Color(0xFF6366F1); // Indigo
-  static const Color primaryVariantLight = Color(0xFF4F46E5);
-  static const Color secondaryLight = Color(0xFF10B981); // Emerald
+  // Primary Colors - Light Mode (Fresh Emerald + Urgency Orange per ui-ux-pro-max)
+  static const Color primaryLight = Color(0xFF059669); // Fresh Emerald
+  static const Color primaryVariantLight = Color(0xFF047857);
+  static const Color secondaryLight = Color(0xFF10B981);
   static const Color secondaryVariantLight = Color(0xFF059669);
+
+  // Extended Market Design Tokens
+  static const Color accentOrange = Color(0xFFEA580C);
+  static const Color accentOrangeSoft = Color(0xFFFFF7ED);
+  static const Color mintSurface = Color(0xFFECFDF5);
+  static const Color mintBorder = Color(0xFFA7F3D0);
+  static const Color forestInk = Color(0xFF064E3B);
 
   // Primary Colors - Dark Mode
   static const Color primaryDark = Color(0xFF818CF8);
@@ -20,12 +27,12 @@ class AppColors {
   // Background Colors
   static const Color backgroundLight = Color(0xFFFFFFFF);
   static const Color backgroundDark = Color(0xFF121212);
-  static const Color surfaceLight = Color(0xFFF9FAFB);
+  static const Color surfaceLight = Color(0xFFECFDF5);
   static const Color surfaceDark = Color(0xFF1E1E1E);
 
   // Text Colors
-  static const Color textPrimaryLight = Color(0xFF111827);
-  static const Color textSecondaryLight = Color(0xFF6B7280);
+  static const Color textPrimaryLight = Color(0xFF064E3B);
+  static const Color textSecondaryLight = Color(0xFF475569);
   static const Color textPrimaryDark = Color(0xFFF9FAFB);
   static const Color textSecondaryDark = Color(0xFF9CA3AF);
 
@@ -47,7 +54,7 @@ class AppColors {
   static const Color infoBackground = Color(0xFFDBEAFE);
 
   // Border Colors
-  static const Color borderLight = Color(0xFFE5E7EB);
+  static const Color borderLight = Color(0xFFA7F3D0);
   static const Color borderDark = Color(0xFF374151);
 
   // Divider Colors

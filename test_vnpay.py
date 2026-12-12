@@ -1,19 +1,39 @@
-import requests
-import json
+"""Script kiểm thử luồng VNPay checkout qua API cục bộ hoặc staging.
+
+Cấu hình qua biến môi trường (không hardcode thông tin đăng nhập):
+  - DNGO_API_BASE_URL (tùy chọn, mặc định http://localhost:8000)
+  - DNGO_TEST_USERNAME (bắt buộc)
+  - DNGO_TEST_PASSWORD (bắt buộc)
+"""
+
+import os
 import sys
+import requests
 
 # Redirect stdout to avoid powershell output truncation issues
 sys.stdout = open('python_log.txt', 'w', encoding='utf-8')
 sys.stderr = sys.stdout
 
-base_url = "http://207.180.233.84:8000"
+base_url = os.environ.get("DNGO_API_BASE_URL", "http://localhost:8000").rstrip("/")
+username = os.environ.get("DNGO_TEST_USERNAME")
+password = os.environ.get("DNGO_TEST_PASSWORD")
+
+if not username or not password:
+    print(
+        "Missing credentials. Set DNGO_TEST_USERNAME and DNGO_TEST_PASSWORD "
+        "(and optionally DNGO_API_BASE_URL) environment variables before running."
+    )
+    sys.exit(1)
 
 # 1. Login
 print("Logging in...")
-res = requests.post(f"{base_url}/api/auth/login", json={
-    "ten_dang_nhap": "hieunguoimua",
-    "mat_khau": "Trinh123456@"
-})
+res = requests.post(
+    f"{base_url}/api/auth/login",
+    json={
+        "ten_dang_nhap": username,
+        "mat_khau": password,
+    },
+)
 
 if not res.ok:
     print("Login failed:", res.text)
@@ -57,7 +77,11 @@ print(f"Using time_slot_id: {ts_id}")
 
 order_id = "TEST_ORDER_123"
 print(f"Testing VNPay checkout with dummy order {order_id}...")
-res_vnpay = requests.post(f"{base_url}/vnpay/checkout", headers=headers, json={"order_id": order_id, "bankCode": "NCB"})
+res_vnpay = requests.post(
+    f"{base_url}/vnpay/checkout",
+    headers=headers,
+    json={"order_id": order_id, "bankCode": "NCB"},
+)
 if res_vnpay.ok:
     print("==============================")
     print("VNPay Redirect URL:")

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../../../../core/theme/app_colors.dart';
 import '../../../../../core/widgets/buyer_loading.dart';
 import '../../../../../core/widgets/order_timeline_widget.dart';
 import '../../../../buyer/order/domain/entities/order_entity.dart';
@@ -329,15 +330,46 @@ class _SellerOrderViewState extends State<SellerOrderView> {
               ],
             ),
           )),
-          // Address
+          // Address / Market Pickup & Prep notes
           if (order.customerAddress.isNotEmpty) ...[
             const SizedBox(height: 12),
+            if (order.customerAddress.contains('[Ghé chợ lấy]'))
+              Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: AppColors.accentOrangeSoft,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: AppColors.accentOrange.withValues(alpha: 0.35),
+                  ),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.storefront_rounded,
+                      size: 14,
+                      color: AppColors.accentOrange,
+                    ),
+                    SizedBox(width: 6),
+                    Text(
+                      'Ghé chợ lấy • Không giao ship',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.accentOrange,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Icon(Icons.location_on_outlined, size: 16, color: Color(0xFF6B7280)),
                 const SizedBox(width: 6),
-                Expanded(child: Text(order.customerAddress, style: const TextStyle(fontFamily: 'Inter', fontSize: 13, color: Color(0xFF6B7280)), maxLines: 2, overflow: TextOverflow.ellipsis)),
+                Expanded(child: Text(order.customerAddress, style: const TextStyle(fontFamily: 'Inter', fontSize: 13, color: Color(0xFF6B7280)), maxLines: 4, overflow: TextOverflow.ellipsis)),
               ],
             ),
           ],
