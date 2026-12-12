@@ -28,7 +28,7 @@ class SellerOrderService {
         _firebaseAuth = firebaseAuth;
 
   String? get _activeFirebaseUid {
-    if (!FirebaseBootstrap.isInitialized) return null;
+    if (_firestore == null && !FirebaseBootstrap.isInitialized) return null;
     try {
       final auth = _firebaseAuth ?? FirebaseAuth.instance;
       return auth.currentUser?.uid;

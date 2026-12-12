@@ -325,7 +325,7 @@ class MarketManagerService {
     }
   }
 
-  /// Thêm tiểu thương mới
+  /// Thêm tiểu thương mới (ưu tiên lưu gian hàng lên Cloud Firestore)
   Future<bool> addSeller({
     required String tenDangNhap,
     required String matKhau,
@@ -336,6 +336,35 @@ class MarketManagerService {
     required String tenGianHang,
     required String viTri,
   }) async {
+    if (_useFirestore) {
+      try {
+        final firestore = FirebaseFirestore.instance;
+        final stallId = 'GH_${DateTime.now().millisecondsSinceEpoch}';
+        await firestore.collection('stalls').doc(stallId).set({
+          'id': stallId,
+          'ma_gian_hang': stallId,
+          'stall_code': 'S-${stallId.substring(stallId.length - 3)}',
+          'ten_gian_hang': tenGianHang,
+          'ownerName': tenNguoiDung,
+          'ownerId': tenDangNhap,
+          'so_dien_thoai': sdt,
+          'dia_chi': diaChi,
+          'vi_tri': viTri,
+          'tinh_trang': 'dang_mo_cua',
+          'ma_cho': 'C01',
+          'danh_gia': 5.0,
+          'rating': 5.0,
+          'monthly_tax': 400000,
+          'hinh_anh': 'assets/img/shop_seller_1.png',
+          'createdAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+        return true;
+      } catch (e) {
+        debugPrint('❌ [ADD SELLER Firestore] Error: $e');
+      }
+    }
+
     try {
       final dio = _apiService?.dio ?? getIt<ApiService>().dio;
       final response = await dio.post(

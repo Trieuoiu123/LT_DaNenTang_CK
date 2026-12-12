@@ -1,28 +1,83 @@
 import 'dart:convert';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:dio/dio.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import '../../feature/buyer/order/domain/entities/order_entity.dart';
+import '../config/firebase_bootstrap.dart';
 import '../dependency/injection.dart';
 import '../utils/status_formatter.dart';
 import 'api_service.dart';
 import 'auth/auth_service.dart';
 
-/// Service để fetch danh sách đơn hàng từ API
+/// Service để fetch/huỷ đơn hàng (ưu tiên Cloud Firestore, fallback REST).
 class OrderService {
-  final ApiService _apiService;
-  final AuthService _authService;
+  final ApiService? _apiService;
+  final AuthService? _authService;
+  final FirebaseFirestore? _injectedFirestore;
+  final FirebaseAuth? _injectedAuth;
 
-  OrderService({ApiService? apiService, AuthService? authService})
-      : _apiService = apiService ?? getIt<ApiService>(),
-        _authService = authService ?? getIt<AuthService>();
+  OrderService({
+    ApiService? apiService,
+    AuthService? authService,
+    FirebaseFirestore? firestore,
+    FirebaseAuth? firebaseAuth,
+  })  : _apiService = apiService ??
+            (isDependencyRegistered<ApiService>() ? getIt<ApiService>() : null),
+        _authService = authService ??
+            (isDependencyRegistered<AuthService>() ? getIt<AuthService>() : null),
+        _injectedFirestore = firestore,
+        _injectedAuth = firebaseAuth;
+
+  bool get _useFirestore {
+    if (_injectedFirestore != null) return true;
+    if (!FirebaseBootstrap.isInitialized) return false;
+    try {
+      return (_injectedAuth ?? FirebaseAuth.instance).currentUser != null;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  FirebaseFirestore get _firestore =>
+      _injectedFirestore ?? FirebaseFirestore.instance;
+
+  FirebaseAuth get _firebaseAuth => _injectedAuth ?? FirebaseAuth.instance;
 
   /// Huỷ đơn hàng
   Future<CancelOrderResponse> cancelOrder(String maDonHang) async {
+    if (_useFirestore) {
+      final nowIso = DateTime.now().toIso8601String();
+      await _firestore.collection('orders').doc(maDonHang).update({
+        'status': 'da_huy',
+        'updatedAt': FieldValue.serverTimestamp(),
+        'timeline': FieldValue.arrayUnion([
+          {
+            'id': 'evt_cancel_${DateTime.now().millisecondsSinceEpoch}',
+            'kind': 'cancelled',
+            'title': 'Đơn hàng đã bị hủy',
+            'status': 'da_huy',
+            'actorRole': 'buyer',
+            'timestamp': nowIso,
+            'note': '',
+          },
+        ]),
+      });
+      return CancelOrderResponse(
+        success: true,
+        maDonHang: maDonHang,
+        restoredItems: const [],
+        soMatHang: 0,
+        message: 'Đã huỷ đơn hàng thành công',
+      );
+    }
+
     try {
-      final token = await _authService.getToken();
+      final token = await (_authService ?? getIt<AuthService>()).getToken();
       if (token == null) throw Exception('User not logged in');
 
-      final response = await _apiService.dio.delete('/orders/$maDonHang');
+      final dio = _apiService?.dio ?? getIt<ApiService>().dio;
+      final response = await dio.delete('/orders/$maDonHang');
       return CancelOrderResponse.fromJson(
         Map<String, dynamic>.from(response.data as Map),
       );
@@ -38,11 +93,103 @@ class OrderService {
 
   /// Fetch chi tiết đơn hàng
   Future<OrderDetailResponse> getOrderDetail(String maDonHang) async {
+    if (_useFirestore) {
+      final doc = await _firestore.collection('orders').doc(maDonHang).get();
+      if (!doc.exists || doc.data() == null) {
+        throw Exception('Không tìm thấy đơn hàng $maDonHang');
+      }
+      final d = doc.data()!;
+      final rawItems = d['items'] as List<dynamic>? ?? const [];
+      final items = rawItems.whereType<Map>().map((raw) {
+        final m = Map<String, dynamic>.from(raw);
+        final qty = (m['quantity'] ?? m['so_luong'] as num?)?.toInt() ?? 1;
+        final price = (m['price'] ?? m['gia_cuoi'] as num?)?.toDouble() ?? 0.0;
+        final ingId = (m['ingredientId'] ?? m['ma_nguyen_lieu'] ?? '').toString();
+        final stallId = (m['stallId'] ?? m['ma_gian_hang'] ?? '').toString();
+        return OrderItemDetail(
+          maNguyenLieu: ingId,
+          maGianHang: stallId,
+          soLuong: qty,
+          giaCuoi: price,
+          thanhTien: price * qty,
+          donViBan: m['unit']?.toString(),
+          nguyenLieu: IngredientInfo(
+            maNguyenLieu: ingId,
+            tenNguyenLieu:
+                (m['ingredientName'] ?? m['ten_nguyen_lieu'] ?? '').toString(),
+            donVi: m['unit']?.toString(),
+            hinhAnh: m['imageUrl']?.toString(),
+          ),
+          gianHang: ShopInfo(
+            maGianHang: stallId,
+            tenGianHang: (m['stallName'] ?? d['shopName'] ?? 'Gian hàng DNGO')
+                .toString(),
+          ),
+        );
+      }).toList();
+
+      final rawCreated = d['createdAt'];
+      final createdAt = rawCreated is Timestamp
+          ? rawCreated.toDate()
+          : DateTime.tryParse(rawCreated?.toString() ?? '');
+      final status = (d['status'] ?? 'cho_xac_nhan').toString();
+      final rawTimeline = d['timeline'] as List<dynamic>? ?? const [];
+      final parsedTimeline = rawTimeline
+          .whereType<Map>()
+          .map((e) => OrderTimelineEventEntity.fromMap(Map<String, dynamic>.from(e)))
+          .toList();
+      final shipperLoc = d['shipperLocation'] is Map
+          ? Map<String, dynamic>.from(d['shipperLocation'] as Map)
+          : null;
+
+      return OrderDetailResponse(
+        success: true,
+        data: OrderDetailData(
+          maDonHang: doc.id,
+          maThanhToan: doc.id,
+          maNguoiMua: d['buyerId']?.toString(),
+          tongTien: (d['totalAmount'] as num?)?.toDouble() ?? 0.0,
+          diaChiGiaoHang: DeliveryAddress(
+            name: (d['buyerName'] ?? '').toString(),
+            phone: (d['buyerPhone'] ?? '').toString(),
+            address: (d['deliveryAddress'] ?? '').toString(),
+          ),
+          tinhTrangDonHang: status,
+          thoiGianGiaoHang: createdAt,
+          thanhToan: PaymentInfo(
+            maThanhToan: doc.id,
+            hinhThucThanhToan: (d['paymentMethod'] ?? 'tien_mat').toString(),
+            tinhTrangThanhToan:
+                (d['paymentStatus'] ?? 'chua_thanh_toan').toString(),
+          ),
+          items: items,
+          timeline: OrderTimelineBuilder.normalize(
+            parsedTimeline,
+            currentStatus: status,
+            createdAt: createdAt,
+          ),
+          shipperName: d['shipperName']?.toString(),
+          shipperPhone: d['shipperPhone']?.toString(),
+          codCollected: d['codCollected'] == true,
+          marketId: d['marketId']?.toString(),
+          shipperLat: (shipperLoc?['lat'] as num?)?.toDouble(),
+          shipperLng: (shipperLoc?['lng'] as num?)?.toDouble(),
+          deliveryLat: (d['deliveryLat'] as num?)?.toDouble(),
+          deliveryLng: (d['deliveryLng'] as num?)?.toDouble(),
+          proofImageUrl: d['proofImageUrl']?.toString(),
+          deliveryFee: (d['deliveryFee'] as num?)?.toDouble() ?? 0.0,
+          discountAmount: (d['discountAmount'] as num?)?.toDouble() ?? 0.0,
+          voucherCode: d['voucherCode']?.toString(),
+        ),
+      );
+    }
+
     try {
-      final token = await _authService.getToken();
+      final token = await (_authService ?? getIt<AuthService>()).getToken();
       if (token == null) throw Exception('User not logged in');
 
-      final response = await _apiService.dio.get('/orders/$maDonHang');
+      final dio = _apiService?.dio ?? getIt<ApiService>().dio;
+      final response = await dio.get('/orders/$maDonHang');
       return OrderDetailResponse.fromJson(
         Map<String, dynamic>.from(response.data as Map),
       );
@@ -57,14 +204,68 @@ class OrderService {
     int page = 1,
     int limit = 12,
   }) async {
+    if (_useFirestore) {
+      final uid = _firebaseAuth.currentUser?.uid;
+      Query<Map<String, dynamic>> query = _firestore.collection('orders');
+      if (uid != null && uid.isNotEmpty) {
+        query = query.where('buyerId', isEqualTo: uid);
+      }
+      final snap = await query.limit(100).get();
+      final models = snap.docs.map((doc) {
+        final d = doc.data();
+        final rawCreated = d['createdAt'];
+        final createdAt = rawCreated is Timestamp
+            ? rawCreated.toDate()
+            : DateTime.tryParse(rawCreated?.toString() ?? '') ?? DateTime.now();
+        return OrderModel(
+          maDonHang: doc.id,
+          tongTien: (d['totalAmount'] as num?)?.toDouble() ?? 0.0,
+          diaChiGiaoHang: DeliveryAddress(
+            name: (d['buyerName'] ?? '').toString(),
+            phone: (d['buyerPhone'] ?? '').toString(),
+            address: (d['deliveryAddress'] ?? '').toString(),
+          ),
+          tinhTrangDonHang: (d['status'] ?? 'cho_xac_nhan').toString(),
+          thoiGianGiaoHang: createdAt,
+          maThanhToan: doc.id,
+          thanhToan: PaymentInfo(
+            maThanhToan: doc.id,
+            hinhThucThanhToan: (d['paymentMethod'] ?? 'tien_mat').toString(),
+            tinhTrangThanhToan:
+                (d['paymentStatus'] ?? 'chua_thanh_toan').toString(),
+          ),
+        );
+      }).toList()
+        ..sort((a, b) => (b.thoiGianGiaoHang ?? DateTime(1970))
+            .compareTo(a.thoiGianGiaoHang ?? DateTime(1970)));
+
+      final safePage = page < 1 ? 1 : page;
+      final start = (safePage - 1) * limit;
+      final end =
+          (start + limit > models.length) ? models.length : start + limit;
+      final sliced =
+          start >= models.length ? <OrderModel>[] : models.sublist(start, end);
+
+      return OrderListResponse(
+        success: true,
+        items: sliced,
+        total: models.length,
+        page: safePage,
+        limit: limit,
+        totalPages: models.isEmpty ? 1 : ((models.length + limit - 1) ~/ limit),
+      );
+    }
+
     try {
-      final token = await _authService.getToken();
+      final auth = _authService ?? getIt<AuthService>();
+      final token = await auth.getToken();
       if (token == null) throw Exception('User not logged in');
 
-      final buyerId = await _authService.getBuyerId();
+      final buyerId = await auth.getBuyerId();
       if (buyerId == null) throw Exception('Buyer ID not found');
 
-      final response = await _apiService.dio.get(
+      final dio = _apiService?.dio ?? getIt<ApiService>().dio;
+      final response = await dio.get(
         '/orders/',
         queryParameters: {
           'buyer_id': buyerId,

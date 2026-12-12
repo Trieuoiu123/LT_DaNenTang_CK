@@ -1,21 +1,42 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:dio/dio.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import '../config/app_config.dart';
+import '../config/firebase_bootstrap.dart';
 import '../dependency/injection.dart';
 import '../utils/app_logger.dart';
 import 'api_service.dart';
 import 'auth/auth_service.dart';
 
-/// Service để gọi API đánh giá
+/// Service để gọi/đọc/gửi đánh giá (ưu tiên Cloud Firestore, fallback REST).
 class ReviewApiService {
-  final ApiService _apiService;
-  final AuthService _authService;
+  final ApiService? _apiService;
+  final AuthService? _authService;
+  final FirebaseFirestore? _injectedFirestore;
+  final FirebaseAuth? _injectedAuth;
 
-  ReviewApiService({ApiService? apiService, AuthService? authService})
-      : _apiService = apiService ?? getIt<ApiService>(),
-        _authService = authService ?? getIt<AuthService>();
+  ReviewApiService({
+    ApiService? apiService,
+    AuthService? authService,
+    FirebaseFirestore? firestore,
+    FirebaseAuth? firebaseAuth,
+  })  : _apiService = apiService ??
+            (isDependencyRegistered<ApiService>() ? getIt<ApiService>() : null),
+        _authService = authService ??
+            (isDependencyRegistered<AuthService>() ? getIt<AuthService>() : null),
+        _injectedFirestore = firestore,
+        _injectedAuth = firebaseAuth;
+
+  bool get _useFirestore =>
+      _injectedFirestore != null || FirebaseBootstrap.isInitialized;
+
+  FirebaseFirestore get _firestore =>
+      _injectedFirestore ?? FirebaseFirestore.instance;
+
+  FirebaseAuth get _firebaseAuth => _injectedAuth ?? FirebaseAuth.instance;
 
   /// Lấy token
-  Future<String?> getToken() => _authService.getToken();
+  Future<String?> getToken() => (_authService ?? getIt<AuthService>()).getToken();
 
   /// Lấy danh sách đánh giá theo gian hàng
   Future<StoreReviewsResponse> getStoreReviews(String maGianHang) async {
@@ -23,8 +44,62 @@ class ReviewApiService {
       AppLogger.info('⭐ [REVIEW API] Getting reviews for store: $maGianHang');
     }
 
+    if (_useFirestore) {
+      try {
+        final snap = await _firestore
+            .collection('reviews')
+            .where('shopId', isEqualTo: maGianHang)
+            .limit(50)
+            .get();
+
+        final items = snap.docs.map((doc) {
+          final d = doc.data();
+          final rawTime = d['createdAt'];
+          DateTime? createdAt;
+          if (rawTime is Timestamp) {
+            createdAt = rawTime.toDate();
+          } else if (rawTime != null) {
+            createdAt = DateTime.tryParse(rawTime.toString());
+          }
+          return StoreReviewItem(
+            maDanhGia: doc.id,
+            maDonHang: (d['orderId'] ?? d['ma_don_hang'])?.toString(),
+            maNguyenLieu: (d['ingredientId'] ?? d['ma_nguyen_lieu'])?.toString(),
+            rating: (d['rating'] as num?)?.toInt() ?? 5,
+            binhLuan: (d['comment'] ?? d['binh_luan'] ?? '').toString(),
+            ngayDanhGia: createdAt,
+            nguoiDanhGia: ReviewerInfo(
+              maNguoiMua: (d['buyerId'] ?? '').toString(),
+              tenHienThi: (d['userName'] ?? 'Khách đi chợ DNGO').toString(),
+            ),
+          );
+        }).toList();
+
+        double avg = 0;
+        if (items.isNotEmpty) {
+          final sum = items.fold<int>(0, (acc, e) => acc + e.rating);
+          avg = double.parse((sum / items.length).toStringAsFixed(1));
+        }
+        return StoreReviewsResponse(
+          success: true,
+          total: items.length,
+          avg: avg,
+          items: items,
+        );
+      } catch (e) {
+        AppLogger.warning('⚠️ [REVIEW API] Firestore getStoreReviews fallback: $e');
+        return StoreReviewsResponse(
+          success: true,
+          total: 0,
+          avg: 0.0,
+          items: const [],
+        );
+      }
+    }
+
     try {
-      final response = await _apiService.dio.get(
+      final dio = _apiService?.dio ?? getIt<ApiService>().dio;
+      final response = await dio.get(
         '/review/stores/$maGianHang/reviews',
       );
       return StoreReviewsResponse.fromJson(
@@ -46,13 +121,48 @@ class ReviewApiService {
     required int rating,
     required String binhLuan,
   }) async {
+    if (_useFirestore) {
+      final fbUser = _firebaseAuth.currentUser;
+      if (fbUser == null) {
+        throw ReviewException(
+          statusCode: 401,
+          message: 'Vui lòng đăng nhập để đánh giá',
+        );
+      }
+      final ref = await _firestore.collection('reviews').add({
+        'shopId': maGianHang,
+        'orderId': maDonHang,
+        'ingredientId': maNguyenLieu,
+        'buyerId': fbUser.uid,
+        'userName': fbUser.displayName ?? 'Khách đi chợ DNGO',
+        'rating': rating,
+        'comment': binhLuan.trim(),
+        'images': const <String>[],
+        'isVerifiedPurchase': true,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      return ReviewResponse(
+        success: true,
+        review: ReviewData(
+          maDanhGia: ref.id,
+          maDonHang: maDonHang,
+          maNguyenLieu: maNguyenLieu,
+          rating: rating,
+          binhLuan: binhLuan.trim(),
+          ngayDanhGia: DateTime.now(),
+        ),
+        message: 'Đã gửi đánh giá thành công!',
+      );
+    }
+
     try {
       final token = await getToken();
       if (token == null) {
         throw Exception('User not logged in');
       }
 
-      final response = await _apiService.dio.post(
+      final dio = _apiService?.dio ?? getIt<ApiService>().dio;
+      final response = await dio.post(
         '/review/reviews',
         data: {
           'ma_don_hang': maDonHang,

@@ -774,24 +774,84 @@ class PaymentCubit extends Cubit<PaymentState> {
         // Nếu là Mua ngay, đảm bảo item đã vào giỏ trước khi checkout
         if (_isBuyNow) {
           for (final item in _orderSummary!.items) {
-            await _cartApiService.addToCart(
-              maNguyenLieu: item.id,
-              maGianHang: item.shopId,
-              soLuong: item.quantity.toDouble(),
-            );
+            if (FirebaseBootstrap.isInitialized && _addToCartUseCase != null) {
+              await _addToCartUseCase(AddToCartParams(
+                ingredientId: item.id,
+                stallId: item.shopId,
+                quantity: item.quantity.toDouble(),
+                stallName: item.shopName,
+                ingredientName: item.productName,
+                imageUrl: item.productImage,
+                price: item.price,
+              ));
+            } else {
+              await _cartApiService.addToCart(
+                maNguyenLieu: item.id,
+                maGianHang: item.shopId,
+                soLuong: item.quantity.toDouble(),
+              );
+            }
           }
         }
 
-        // Gọi API checkout
-        final currentState = state;
+        final effectiveSlotId = loadedBefore?.timeSlotId ?? 'KG01';
+        if (FirebaseBootstrap.isInitialized && _checkoutCartUseCase != null) {
+          final marketInfo =
+              _resolveMarketCoord(loadedBefore?.selectedPickupMarket ?? '');
+          final orderId = await _checkoutCartUseCase.callWithDetails(
+            selectedItems: selectedItems,
+            paymentMethod: 'chuyen_khoan',
+            deliveryAddress: address,
+            recipient: recipient,
+            timeSlotId: effectiveSlotId,
+            deliveryFee: _orderSummary?.deliveryFee ?? 0,
+            discountAmount: _orderSummary?.discountAmount ?? 0,
+            voucherCode: _orderSummary?.voucherCode,
+            deliveryLat: _orderSummary?.deliveryLat,
+            deliveryLng: _orderSummary?.deliveryLng,
+            distanceKm: _orderSummary?.distanceKm,
+            marketId: marketInfo.$1,
+            marketName: loadedBefore?.selectedPickupMarket ?? 'Chợ Bến Thành',
+            deliveryMode: loadedBefore?.deliveryMode.name ?? 'homeDelivery',
+          );
+          if (_orderSummary?.voucherCode != null) {
+            await _voucherService.markVoucherUsed(_orderSummary!.voucherCode!);
+          }
+          if (isClosed) return;
+          _maDonHang = orderId;
+          refreshCartBadge();
+
+          // Chế độ Cloud thuần (không cần backend VNPay riêng): dùng mã QR VietQR động
+          final amount = (_orderSummary?.total ?? 0).round();
+          final shortCode = orderId.length > 8
+              ? orderId.substring(orderId.length - 8).toUpperCase()
+              : orderId.toUpperCase();
+          final content = 'DNGO $shortCode';
+          const bankBin = '970422';
+          const accountNo = '0901234567';
+          const accountName = 'DNGO MARKET';
+          final qrUrl =
+              'https://img.vietqr.io/image/$bankBin-$accountNo-compact2.png?amount=$amount&addInfo=${Uri.encodeComponent(content)}&accountName=${Uri.encodeComponent(accountName)}';
+          emit(PaymentPendingVietQR(
+            orderId: orderId,
+            amount: amount.toDouble(),
+            qrUrl: qrUrl,
+            transferContent: content,
+            bankLabel: 'MB Bank (VNPay / VietQR)',
+            accountNumber: accountNo,
+            accountName: accountName,
+            orderSummary: _orderSummary!,
+          ));
+          return;
+        }
+
+        // Fallback REST checkout cho môi trường có server VNPay riêng
         final checkoutResponse = await _cartApiService.checkout(
           selectedItems: selectedItems,
-          // Backend chỉ chấp nhận 'chuyen_khoan' hoặc 'tien_mat'.
-          // Dùng 'chuyen_khoan' để tạo đơn cho VNPay.
           paymentMethod: 'chuyen_khoan',
           recipient: recipient,
           deliveryAddress: address,
-          timeSlotId: currentState is PaymentLoaded ? currentState.timeSlotId : 'KG01',
+          timeSlotId: effectiveSlotId,
         );
         
         if (AppConfig.enableApiLogging) {

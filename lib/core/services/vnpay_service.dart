@@ -1,17 +1,32 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../config/app_config.dart';
+import '../config/firebase_bootstrap.dart';
 import '../dependency/injection.dart';
 import '../utils/app_logger.dart';
 import 'api_service.dart';
 import 'auth/auth_service.dart';
 
-/// Service để xử lý thanh toán VNPay
+/// Service để xử lý thanh toán VNPay / kiểm tra trạng thái đơn trên Firestore.
 class VNPayService {
-  final ApiService _apiService;
-  final AuthService _authService;
+  final ApiService? _apiService;
+  final AuthService? _authService;
+  final FirebaseFirestore? _injectedFirestore;
 
-  VNPayService({ApiService? apiService, AuthService? authService})
-      : _apiService = apiService ?? getIt<ApiService>(),
-        _authService = authService ?? getIt<AuthService>();
+  VNPayService({
+    ApiService? apiService,
+    AuthService? authService,
+    FirebaseFirestore? firestore,
+  })  : _apiService = apiService ??
+            (isDependencyRegistered<ApiService>() ? getIt<ApiService>() : null),
+        _authService = authService ??
+            (isDependencyRegistered<AuthService>() ? getIt<AuthService>() : null),
+        _injectedFirestore = firestore;
+
+  bool get _useFirestore =>
+      _injectedFirestore != null || FirebaseBootstrap.isInitialized;
+
+  FirebaseFirestore get _firestore =>
+      _injectedFirestore ?? FirebaseFirestore.instance;
 
   /// Get order status để check kết quả thanh toán
   Future<OrderStatusResponse> getOrderStatus(String maDonHang) async {
@@ -19,13 +34,33 @@ class VNPayService {
       AppLogger.info('💳 [VNPAY] Getting order status for: $maDonHang');
     }
 
+    if (_useFirestore) {
+      final doc = await _firestore.collection('orders').doc(maDonHang).get();
+      if (!doc.exists || doc.data() == null) {
+        return OrderStatusResponse(
+          success: false,
+          maDonHang: maDonHang,
+          trangThai: 'cho_thanh_toan',
+          message: 'Không tìm thấy đơn hàng',
+        );
+      }
+      final d = doc.data()!;
+      return OrderStatusResponse(
+        success: true,
+        maDonHang: doc.id,
+        trangThai: (d['paymentStatus'] ?? 'cho_thanh_toan').toString(),
+        tongTien: (d['totalAmount'] as num?)?.toDouble(),
+      );
+    }
+
     try {
-      final token = await _authService.getToken();
+      final token = await (_authService ?? getIt<AuthService>()).getToken();
       if (token == null) {
         throw Exception('User not logged in');
       }
 
-      final response = await _apiService.dio.get('/orders/$maDonHang');
+      final dio = _apiService?.dio ?? getIt<ApiService>().dio;
+      final response = await dio.get('/orders/$maDonHang');
       return OrderStatusResponse.fromJson(
         Map<String, dynamic>.from(response.data as Map),
       );
@@ -44,13 +79,14 @@ class VNPayService {
     }
 
     try {
-      final token = await _authService.getToken();
+      final token = await (_authService ?? getIt<AuthService>()).getToken();
       if (token == null) {
         throw Exception('User not logged in');
       }
 
       final url = '${AppConfig.imageBaseUrl}/vnpay/return';
-      final response = await _apiService.dio.get(
+      final dio = _apiService?.dio ?? getIt<ApiService>().dio;
+      final response = await dio.get(
         url,
         queryParameters: queryParams,
       );
@@ -74,13 +110,14 @@ class VNPayService {
     }
 
     try {
-      final token = await _authService.getToken();
+      final token = await (_authService ?? getIt<AuthService>()).getToken();
       if (token == null) {
         throw Exception('User not logged in');
       }
 
       final url = '${AppConfig.imageBaseUrl}/vnpay/checkout';
-      final response = await _apiService.dio.post(
+      final dio = _apiService?.dio ?? getIt<ApiService>().dio;
+      final response = await dio.post(
         url,
         data: {
           'order_id': maThanhToan,

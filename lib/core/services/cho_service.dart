@@ -1,5 +1,7 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:dio/dio.dart';
 import '../config/app_config.dart';
+import '../config/firebase_bootstrap.dart';
 import '../dependency/injection.dart';
 import '../models/cho_model.dart';
 import '../utils/app_logger.dart';
@@ -7,7 +9,8 @@ import 'api_service.dart';
 import 'auth/auth_service.dart';
 
 class ChoService {
-  final ApiService _apiService;
+  final ApiService? _apiService;
+  final FirebaseFirestore? _injectedFirestore;
 
   static final List<ChoModel> _fallbackMarkets = [
     ChoModel(
@@ -39,8 +42,19 @@ class ChoService {
     ),
   ];
 
-  ChoService([AuthService? _, ApiService? apiService])
-      : _apiService = apiService ?? getIt<ApiService>();
+  ChoService([
+    AuthService? _,
+    ApiService? apiService,
+    FirebaseFirestore? firestore,
+  ])  : _apiService = apiService ??
+            (isDependencyRegistered<ApiService>() ? getIt<ApiService>() : null),
+        _injectedFirestore = firestore;
+
+  bool get _useFirestore =>
+      _injectedFirestore != null || FirebaseBootstrap.isInitialized;
+
+  FirebaseFirestore get _firestore =>
+      _injectedFirestore ?? FirebaseFirestore.instance;
 
   ChoResponse _fallbackChoResponse(String maKhuVuc, int page, int limit) {
     final filtered = maKhuVuc.isEmpty
@@ -81,13 +95,58 @@ class ChoService {
     String sort = 'ten_cho',
     String order = 'asc',
   }) async {
+    if (_useFirestore) {
+      try {
+        final snap = await _firestore.collection('markets').limit(50).get();
+        if (snap.docs.isNotEmpty) {
+          final fallbackByCode = {
+            for (final m in _fallbackMarkets) m.maCho: m,
+          };
+          var items = snap.docs.map((doc) {
+            final d = doc.data();
+            final maCho = (d['ma_cho'] ?? doc.id).toString();
+            final fb = fallbackByCode[maCho];
+            return ChoModel(
+              maCho: maCho,
+              tenCho: (d['ten_cho'] ?? fb?.tenCho ?? 'Chợ DNGO').toString(),
+              maKhuVuc: (d['ma_khu_vuc'] ?? fb?.maKhuVuc ?? 'KV01').toString(),
+              tenKhuVuc: (d['ten_khu_vuc'] ?? fb?.tenKhuVuc ?? '').toString(),
+              diaChi: (d['dia_chi'] ?? fb?.diaChi ?? '').toString(),
+              hinhAnh: (d['hinh_anh'] ?? fb?.hinhAnh ?? 'assets/img/shop_seller_1.png')
+                  .toString(),
+              soGianHang:
+                  (d['so_gian_hang'] as num?)?.toInt() ?? fb?.soGianHang ?? 0,
+            );
+          }).toList();
+          if (maKhuVuc.isNotEmpty) {
+            items = items.where((c) => c.maKhuVuc == maKhuVuc).toList();
+          }
+          if (items.isNotEmpty) {
+            return ChoResponse(
+              data: items,
+              meta: ChoMetaData(
+                page: page,
+                limit: limit,
+                total: items.length,
+                hasNext: false,
+              ),
+            );
+          }
+        }
+      } catch (e) {
+        AppLogger.warning('⚠️ [ChoService] Firestore fallback: $e');
+      }
+      return _fallbackChoResponse(maKhuVuc, page, limit);
+    }
+
     try {
       const url = '/buyer/cho';
       if (AppConfig.enableApiLogging) {
         AppLogger.info('🔍 [ChoService] Fetching cho list: $url (maKhuVuc: $maKhuVuc)');
       }
 
-      final response = await _apiService.dio.get(
+      final dio = _apiService?.dio ?? getIt<ApiService>().dio;
+      final response = await dio.get(
         url,
         queryParameters: {
           'ma_khu_vuc': maKhuVuc,

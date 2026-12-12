@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import '../config/app_config.dart';
+import '../config/firebase_bootstrap.dart';
 import '../dependency/injection.dart';
 import '../models/khu_vuc_model.dart';
 import '../utils/app_logger.dart';
@@ -7,7 +8,7 @@ import 'api_service.dart';
 import 'auth/auth_service.dart';
 
 class KhuVucService {
-  final ApiService _apiService;
+  final ApiService? _apiService;
 
   static final List<KhuVucModel> _fallbackRegions = [
     KhuVucModel(
@@ -34,7 +35,8 @@ class KhuVucService {
   ];
 
   KhuVucService([AuthService? _, ApiService? apiService])
-      : _apiService = apiService ?? getIt<ApiService>();
+      : _apiService = apiService ??
+            (isDependencyRegistered<ApiService>() ? getIt<ApiService>() : null);
 
   Future<List<KhuVucModel>> getKhuVucList({
     int page = 1,
@@ -42,13 +44,17 @@ class KhuVucService {
     String sort = 'phuong',
     String order = 'asc',
   }) async {
+    if (FirebaseBootstrap.isInitialized) {
+      return List<KhuVucModel>.from(_fallbackRegions);
+    }
     try {
       const url = '/buyer/khu-vuc';
       if (AppConfig.enableApiLogging) {
         AppLogger.info('🔍 [KhuVucService] Fetching khu vuc list: $url');
       }
 
-      final response = await _apiService.dio.get(
+      final dio = _apiService?.dio ?? getIt<ApiService>().dio;
+      final response = await dio.get(
         url,
         queryParameters: {
           'page': page,

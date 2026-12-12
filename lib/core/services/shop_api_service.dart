@@ -1,32 +1,72 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../config/app_config.dart';
+import '../config/firebase_bootstrap.dart';
 import '../dependency/injection.dart';
 import '../utils/app_logger.dart';
 import 'api_service.dart';
 import 'auth/auth_service.dart';
 
-/// Service để fetch thông tin gian hàng từ API
+/// Service để fetch thông tin gian hàng (ưu tiên Cloud Firestore, fallback REST).
 class ShopApiService {
-  final ApiService _apiService;
-  final AuthService _authService;
+  final ApiService? _apiService;
+  final AuthService? _authService;
+  final FirebaseFirestore? _injectedFirestore;
 
-  ShopApiService({ApiService? apiService, AuthService? authService})
-      : _apiService = apiService ?? getIt<ApiService>(),
-        _authService = authService ?? getIt<AuthService>();
+  ShopApiService({
+    ApiService? apiService,
+    AuthService? authService,
+    FirebaseFirestore? firestore,
+  })  : _apiService = apiService ??
+            (isDependencyRegistered<ApiService>() ? getIt<ApiService>() : null),
+        _authService = authService ??
+            (isDependencyRegistered<AuthService>() ? getIt<AuthService>() : null),
+        _injectedFirestore = firestore;
+
+  bool get _useFirestore =>
+      _injectedFirestore != null || FirebaseBootstrap.isInitialized;
+
+  FirebaseFirestore get _firestore =>
+      _injectedFirestore ?? FirebaseFirestore.instance;
 
   /// Fetch thông tin chi tiết của một gian hàng
-  /// API: GET /api/buyer/shops/{ma_gian_hang}
   Future<ShopDetailResponse> getShopDetail(String maGianHang) async {
     if (AppConfig.enableApiLogging) {
       AppLogger.info('🏪 [SHOP API] Fetching shop detail: $maGianHang');
     }
 
+    if (_useFirestore) {
+      try {
+        final doc =
+            await _firestore.collection('stalls').doc(maGianHang).get();
+        if (doc.exists && doc.data() != null) {
+          final d = doc.data()!;
+          return ShopDetailResponse(
+            success: true,
+            shop: ShopDetail(
+              maGianHang: (d['ma_gian_hang'] ?? doc.id).toString(),
+              tenGianHang: (d['ten_gian_hang'] ?? 'Gian hàng DNGO').toString(),
+              hinhAnh: d['hinh_anh']?.toString(),
+              danhGia:
+                  (d['danh_gia'] ?? d['rating'] as num?)?.toDouble() ?? 5.0,
+              soMatHangBan: (d['so_san_pham'] as num?)?.toInt() ?? 0,
+              soDonHangBan: (d['so_don_hang_ban'] as num?)?.toInt() ?? 0,
+              diaChi: (d['dia_chi'] ?? d['vi_tri'])?.toString(),
+            ),
+          );
+        }
+      } catch (e) {
+        AppLogger.warning('⚠️ [SHOP API] Firestore detail fallback: $e');
+      }
+    }
+
     try {
-      final token = await _authService.getToken();
+      final token = await (_authService ?? getIt<AuthService>()).getToken();
       if (token == null) {
         throw Exception('User not logged in');
       }
 
-      final response = await _apiService.dio.get('/buyer/shops/$maGianHang');
+      final dio = _apiService?.dio ?? getIt<ApiService>().dio;
+      final response = await dio.get('/buyer/shops/$maGianHang');
       final shopResponse = ShopDetailResponse.fromJson(
         Map<String, dynamic>.from(response.data as Map),
       );
@@ -45,19 +85,49 @@ class ShopApiService {
   }
 
   /// Fetch danh sách sản phẩm của gian hàng
-  /// API: GET /api/buyer/shops/{ma_gian_hang}/products
   Future<ShopProductsResponse> getShopProducts(String maGianHang) async {
     if (AppConfig.enableApiLogging) {
       AppLogger.info('🏪 [SHOP API] Fetching shop products: $maGianHang');
     }
 
+    if (_useFirestore) {
+      try {
+        var snap = await _firestore
+            .collection('ingredients')
+            .where('ma_gian_hang', isEqualTo: maGianHang)
+            .limit(80)
+            .get();
+        if (snap.docs.isEmpty) {
+          snap = await _firestore
+              .collection('ingredients')
+              .where('stall_id', isEqualTo: maGianHang)
+              .limit(80)
+              .get();
+        }
+        final products = snap.docs.map((doc) {
+          final d = doc.data();
+          return ShopProductItem(
+            maNguyenLieu: (d['ma_nguyen_lieu'] ?? doc.id).toString(),
+            tenNguyenLieu: (d['ten_nguyen_lieu'] ?? d['name'] ?? '').toString(),
+            giaCuoi: ShopProductItem._parseToDouble(d['gia_cuoi'] ?? d['gia']),
+            hinhAnh: d['hinh_anh']?.toString(),
+            maGianHang: (d['ma_gian_hang'] ?? maGianHang).toString(),
+          );
+        }).toList();
+        return ShopProductsResponse(success: true, products: products);
+      } catch (e) {
+        AppLogger.warning('⚠️ [SHOP API] Firestore products fallback: $e');
+      }
+    }
+
     try {
-      final token = await _authService.getToken();
+      final token = await (_authService ?? getIt<AuthService>()).getToken();
       if (token == null) {
         throw Exception('User not logged in');
       }
 
-      final response = await _apiService.dio.get('/buyer/shops/$maGianHang/products');
+      final dio = _apiService?.dio ?? getIt<ApiService>().dio;
+      final response = await dio.get('/buyer/shops/$maGianHang/products');
       return ShopProductsResponse.fromJson(
         Map<String, dynamic>.from(response.data as Map),
       );
