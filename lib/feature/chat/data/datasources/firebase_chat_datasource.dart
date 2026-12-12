@@ -60,24 +60,95 @@ class FirebaseChatDataSource {
                 roomId: roomId,
                 senderId: (data['senderId'] ?? '').toString(),
                 text: (data['text'] ?? '').toString(),
+                imageUrl: data['imageUrl']?.toString(),
+                productCard: data['productCard'] is Map
+                    ? Map<String, dynamic>.from(data['productCard'] as Map)
+                    : null,
                 createdAt: createdAt,
               );
             }).toList());
+  }
+
+  Future<ChatRoomEntity> openOrCreateStallRoom({
+    required String stallId,
+    required String stallName,
+    String? sellerUid,
+    Map<String, dynamic>? initialProductCard,
+  }) async {
+    final uid = _auth.currentUser?.uid;
+    if (uid == null || uid.isEmpty) {
+      throw Exception('Vui lòng đăng nhập để trò chuyện với gian hàng');
+    }
+
+    String resolvedSellerUid = (sellerUid ?? '').trim();
+    if (resolvedSellerUid.isEmpty) {
+      try {
+        final stallDoc = await _firestore.collection('stalls').doc(stallId).get();
+        resolvedSellerUid =
+            (stallDoc.data()?['ownerId'] ?? stallId).toString();
+      } catch (_) {
+        resolvedSellerUid = stallId;
+      }
+    }
+
+    final roomId = '${uid}_$stallId';
+    final roomRef = _firestore.collection('chat_rooms').doc(roomId);
+    final participants = <String>{uid, resolvedSellerUid}.toList();
+    if (participants.length < 2) {
+      participants.add(stallId);
+    }
+
+    final existing = await roomRef.get();
+    if (!existing.exists) {
+      await roomRef.set({
+        'stallId': stallId,
+        'stallName': stallName,
+        'peerName': stallName,
+        'participants': participants,
+        'lastMessage': initialProductCard != null
+            ? 'Đang hỏi về ${initialProductCard['name'] ?? 'sản phẩm'}'
+            : 'Bắt đầu trò chuyện với $stallName',
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    }
+
+    if (initialProductCard != null) {
+      final prodName = (initialProductCard['name'] ?? 'sản phẩm').toString();
+      await sendMessage(
+        roomId: roomId,
+        senderId: uid,
+        text: 'Cô/chú ơi, món "$prodName" hôm nay còn tươi và còn hàng không ạ?',
+        productCard: initialProductCard,
+      );
+    }
+
+    return ChatRoomEntity(
+      roomId: roomId,
+      peerName: stallName,
+      lastMessage: '',
+      participants: participants,
+    );
   }
 
   Future<void> sendMessage({
     required String roomId,
     required String senderId,
     required String text,
+    String? imageUrl,
+    Map<String, dynamic>? productCard,
   }) async {
     final roomRef = _firestore.collection('chat_rooms').doc(roomId);
     await roomRef.collection('messages').add({
       'senderId': senderId,
       'text': text,
+      if (imageUrl != null && imageUrl.isNotEmpty) 'imageUrl': imageUrl,
+      if (productCard != null) 'productCard': productCard,
       'createdAt': FieldValue.serverTimestamp(),
     });
     await roomRef.set({
-      'lastMessage': text,
+      'lastMessage': (imageUrl != null && imageUrl.isNotEmpty && text == '[Hình ảnh]')
+          ? '📷 Đã gửi một hình ảnh'
+          : text,
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
   }

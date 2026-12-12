@@ -1,6 +1,9 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/dependency/injection.dart';
+import '../../../../core/services/geocoding_service.dart';
 import '../../../../core/usecase/usecase.dart';
+import '../../domain/entities/shipper_entities.dart';
+import '../../domain/repositories/shipper_repository.dart';
 import '../../domain/usecases/shipper_usecases.dart';
 import 'shipper_state.dart';
 
@@ -112,6 +115,7 @@ class ShipperCubit extends Cubit<ShipperState> {
     required String orderId,
     required bool codCollected,
     String note = '',
+    String? proofImageUrl,
   }) async {
     await _runMutation(
       action: () => _completeDelivery(
@@ -119,10 +123,34 @@ class ShipperCubit extends Cubit<ShipperState> {
           orderId: orderId,
           codCollected: codCollected,
           note: note,
+          proofImageUrl: proofImageUrl,
         ),
       ),
       successText: 'Đã hoàn tất giao đơn $orderId',
     );
+  }
+
+  /// Cập nhật tọa độ Shipper từng bước dọc tuyến Chợ -> Khách lên Firestore
+  Future<void> advanceShipperGps(ShipperOrderEntity order) async {
+    final market =
+        kMarketCoordinates[order.marketId] ?? kMarketCoordinates['C01']!;
+    final destLat = order.deliveryLat ?? (market.lat + 0.012);
+    final destLng = order.deliveryLng ?? (market.lng + 0.010);
+    final curLat = order.shipperLat ?? market.lat;
+    final curLng = order.shipperLng ?? market.lng;
+    final nextLat = curLat + (destLat - curLat) * 0.45;
+    final nextLng = curLng + (destLng - curLng) * 0.45;
+
+    if (isDependencyRegistered<ShipperRepository>()) {
+      await _runMutation(
+        action: () => getIt<ShipperRepository>().updateShipperLocation(
+          orderId: order.orderId,
+          lat: nextLat,
+          lng: nextLng,
+        ),
+        successText: 'Đã cập nhật vị trí GPS cho đơn ${order.orderId}',
+      );
+    }
   }
 
   Future<void> reportIssue({

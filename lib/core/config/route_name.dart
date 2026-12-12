@@ -29,6 +29,10 @@ class RouteName {
   static const String adminTaxes = '/admin/taxes';
   static const String adminLedger = '/admin/ledger';
   static const String adminApprovals = '/admin/approvals';
+  static const String adminDisputes = '/admin/disputes';
+
+  // Buyer Extras
+  static const String buyerMarketMap = '/buyer/market-map';
 
   // Shipper Routes
   static const String shipperMain = '/shipper/main';

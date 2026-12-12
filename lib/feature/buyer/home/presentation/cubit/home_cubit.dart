@@ -6,11 +6,14 @@ import '../../../../../core/dependency/injection.dart';
 import '../../../../../core/error/app_exception.dart';
 import '../../../../../core/models/llm_chat_models.dart';
 import '../../../../../core/services/auth/auth_service.dart';
+import '../../../../../core/services/favorite_stall_service.dart';
+import '../../../../../core/services/flash_sale_service.dart';
 import '../../../../../core/services/llm_chatbot_service.dart';
 import '../../../../../core/services/realtime_notification_service.dart';
 import '../../../../../core/widgets/cart_badge_icon.dart';
 import '../../../cart/domain/usecases/cart_usecases.dart';
 import '../../../ingredient/domain/repositories/ingredient_repository.dart';
+import '../../../order/domain/repositories/order_repository.dart';
 import '../../domain/entities/ai_chat_entity.dart';
 import '../../domain/entities/market_deal_entity.dart';
 import '../../domain/usecases/send_ai_message_usecase.dart';
@@ -74,6 +77,8 @@ class HomeCubit extends Cubit<HomeState> {
     );
 
     final flashSales = await _loadFlashSales();
+    final favoriteStalls = await _loadFavoriteStalls();
+    final recentItems = await _loadRecentItems();
 
     if (isClosed) return;
     emit(state.copyWith(
@@ -81,10 +86,73 @@ class HomeCubit extends Cubit<HomeState> {
       chatMessages: [welcomeMessage],
       flashSales: flashSales,
       budgetCombos: DefaultMarketDeals.defaultBudgetCombos,
+      favoriteStalls: favoriteStalls,
+      recentItems: recentItems,
     ));
   }
 
+  Future<List<FavoriteStallItem>> _loadFavoriteStalls() async {
+    try {
+      final service = isDependencyRegistered<FavoriteStallService>()
+          ? getIt<FavoriteStallService>()
+          : FavoriteStallService();
+      return await service.getFavoriteStallDetails();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<List<MealComboIngredient>> _loadRecentItems() async {
+    if (!isDependencyRegistered<OrderRepository>()) return const [];
+    try {
+      final repo = getIt<OrderRepository>();
+      final orders = await repo.getOrders(limit: 3);
+      final seen = <String>{};
+      final recent = <MealComboIngredient>[];
+      for (final order in orders) {
+        try {
+          final detail = await repo.getOrderDetail(order.orderId);
+          for (final item in detail.items) {
+            if (item.ingredientId.isEmpty || seen.contains(item.ingredientId)) {
+              continue;
+            }
+            seen.add(item.ingredientId);
+            recent.add(MealComboIngredient(
+              ingredientId: item.ingredientId,
+              stallId: item.stallId,
+              stallName:
+                  order.shopName.isNotEmpty ? order.shopName : 'Gian hàng DNGO',
+              name: item.name,
+              imageUrl: item.imageUrl ?? '',
+              price: item.price,
+              quantity: 1,
+              unit: item.unit ?? 'Phần',
+            ));
+            if (recent.length >= 6) return recent;
+          }
+        } catch (_) {
+          continue;
+        }
+      }
+      return recent;
+    } catch (_) {
+      return const [];
+    }
+  }
+
   Future<List<FlashSaleItem>> _loadFlashSales() async {
+    try {
+      final dealService = isDependencyRegistered<FlashSaleService>()
+          ? getIt<FlashSaleService>()
+          : FlashSaleService();
+      final firestoreDeals = await dealService.getActiveFlashSales(limit: 12);
+      if (firestoreDeals.isNotEmpty) {
+        return firestoreDeals;
+      }
+    } catch (e) {
+      debugPrint('⚠️ [HOME] FlashSaleService fallback: $e');
+    }
+
     if (_ingredientRepository != null) {
       try {
         final items = await _ingredientRepository.getIngredients(limit: 12);
@@ -118,6 +186,27 @@ class HomeCubit extends Cubit<HomeState> {
       }
     }
     return DefaultMarketDeals.defaultFlashSales;
+  }
+
+  /// Thêm nhanh 1 món hay mua gần đây vào giỏ
+  Future<bool> addRecentItemToCart(MealComboIngredient item) async {
+    if (_addToCartUseCase == null) return false;
+    try {
+      await _addToCartUseCase(AddToCartParams(
+        ingredientId: item.ingredientId,
+        stallId: item.stallId,
+        quantity: 1,
+        stallName: item.stallName,
+        ingredientName: item.name,
+        imageUrl: item.imageUrl,
+        price: item.price,
+      ));
+      refreshCartBadge();
+      addToCart();
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Thêm 1 món Flash Sale vào giỏ hàng

@@ -69,6 +69,10 @@ class FirebaseOrderDataSource {
         .map((e) => OrderTimelineEventEntity.fromMap(Map<String, dynamic>.from(e)))
         .toList();
 
+    final shipperLoc = data['shipperLocation'] is Map
+        ? Map<String, dynamic>.from(data['shipperLocation'] as Map)
+        : null;
+
     return OrderDetailEntity(
       orderId: doc.id,
       status: status,
@@ -87,6 +91,15 @@ class FirebaseOrderDataSource {
       paymentStatus: data['paymentStatus']?.toString(),
       codAmount: (data['codAmount'] as num?)?.toDouble() ?? 0,
       codCollected: data['codCollected'] == true,
+      marketId: data['marketId']?.toString(),
+      shipperLat: (shipperLoc?['lat'] as num?)?.toDouble(),
+      shipperLng: (shipperLoc?['lng'] as num?)?.toDouble(),
+      deliveryLat: (data['deliveryLat'] as num?)?.toDouble(),
+      deliveryLng: (data['deliveryLng'] as num?)?.toDouble(),
+      proofImageUrl: data['proofImageUrl']?.toString(),
+      deliveryFee: (data['deliveryFee'] as num?)?.toDouble() ?? 0,
+      discountAmount: (data['discountAmount'] as num?)?.toDouble() ?? 0,
+      voucherCode: data['voucherCode']?.toString(),
       createdAt: createdAt,
     );
   }

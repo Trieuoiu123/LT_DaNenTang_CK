@@ -8,6 +8,7 @@ import '../config/firebase_bootstrap.dart';
 import '../dependency/injection.dart';
 import '../models/nhom_nguyen_lieu_model.dart';
 import 'api_service.dart';
+import 'cloud_image_upload_service.dart';
 
 class NhomNguyenLieuService {
   final ApiService _apiService;
@@ -491,6 +492,24 @@ class NhomNguyenLieuService {
     }
     if (files.length > 10) {
       return UploadResponse(success: false, message: 'Tối đa 10 ảnh', urls: []);
+    }
+
+    if (_useFirestore) {
+      try {
+        final uploader = isDependencyRegistered<CloudImageUploadService>()
+            ? getIt<CloudImageUploadService>()
+            : CloudImageUploadService();
+        final urls = await uploader.uploadImages(files, folder: folder);
+        if (urls.isNotEmpty) {
+          return UploadResponse(
+            success: true,
+            message: 'Upload ảnh thành công',
+            urls: urls,
+          );
+        }
+      } catch (e) {
+        debugPrint('[UPLOAD] CloudImageUploadService fallback to REST: $e');
+      }
     }
 
     try {

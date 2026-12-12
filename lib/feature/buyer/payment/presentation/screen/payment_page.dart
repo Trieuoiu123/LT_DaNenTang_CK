@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import '../../../../../core/services/voucher_service.dart';
 import '../../../../../core/widgets/buyer_loading.dart';
 import '../cubit/payment_cubit.dart';
 import '../widgets/delivery_mode_and_prep_section.dart';
+import '../widgets/map_address_picker_sheet.dart';
+import '../widgets/vietqr_payment_dialog.dart';
 import '../../../../../core/config/route_name.dart';
 import '../../../../../core/theme/app_colors.dart';
 
@@ -115,6 +118,20 @@ class _PaymentViewState extends State<PaymentView> with WidgetsBindingObserver {
         } else if (state is PaymentPendingVNPay) {
           // Hiển thị dialog thông báo cần thanh toán
           _showPendingPaymentDialog(context, state);
+        } else if (state is PaymentPendingVietQR) {
+          final cubit = context.read<PaymentCubit>();
+          showVietQrPaymentDialog(
+            context,
+            orderId: state.orderId,
+            amount: state.amount,
+            qrUrl: state.qrUrl,
+            transferContent: state.transferContent,
+            bankLabel: state.bankLabel,
+            accountNumber: state.accountNumber,
+            accountName: state.accountName,
+            onConfirmTransferred: () =>
+                cubit.confirmVietQrTransferred(state.orderId),
+          );
         }
       },
       child: Scaffold(
@@ -259,7 +276,7 @@ class _PaymentViewState extends State<PaymentView> with WidgetsBindingObserver {
 
           if (state.deliveryMode == DeliveryMode.homeDelivery) ...[
             // Delivery address
-            _buildDeliveryAddress(context, state.orderSummary),
+            _buildDeliveryAddress(context, state),
             const SizedBox(height: 16),
           ],
           
@@ -277,7 +294,12 @@ class _PaymentViewState extends State<PaymentView> with WidgetsBindingObserver {
           _buildDeliveryTime(context, state.orderSummary, state.timeSlotId),
           
           const SizedBox(height: 24),
-          
+
+          // Voucher & ưu đãi đi chợ
+          _buildVoucherSection(context, state),
+
+          const SizedBox(height: 16),
+
           // Order summary
           _buildOrderSummary(state.orderSummary),
           
@@ -301,7 +323,13 @@ class _PaymentViewState extends State<PaymentView> with WidgetsBindingObserver {
   }
 
   /// Delivery address section
-  Widget _buildDeliveryAddress(BuildContext context, OrderSummary orderSummary) {
+  Widget _buildDeliveryAddress(BuildContext context, PaymentLoaded state) {
+    final orderSummary = state.orderSummary;
+    final cubit = context.read<PaymentCubit>();
+    String marketId = 'C01';
+    if (state.selectedPickupMarket.contains('Chợ Hàn')) marketId = 'DN01';
+    if (state.selectedPickupMarket.contains('Bắc Mỹ An')) marketId = 'DN02';
+
     return GestureDetector(
       onTap: () => _showAddressEditDialog(context, orderSummary),
       child: Container(
@@ -352,14 +380,70 @@ class _PaymentViewState extends State<PaymentView> with WidgetsBindingObserver {
                           color: Color(0xFF666666),
                         ),
                       ),
-                      const Text(
-                        'Thay đổi',
-                        style: TextStyle(
-                          fontFamily: 'Roboto',
-                          fontWeight: FontWeight.w600,
-                          fontSize: 14,
-                          color: Color(0xFF00B40F),
-                        ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          InkWell(
+                            onTap: () async {
+                              final picked = await showMapAddressPickerSheet(
+                                context,
+                                marketId: marketId,
+                                initialLat: orderSummary.deliveryLat,
+                                initialLng: orderSummary.deliveryLng,
+                                initialAddress: orderSummary.deliveryAddress,
+                              );
+                              if (picked != null && context.mounted) {
+                                cubit.setMapDeliveryLocation(
+                                  address: picked.address,
+                                  lat: picked.lat,
+                                  lng: picked.lng,
+                                  distanceKm: picked.distanceKm,
+                                  shippingFee: picked.shippingFee,
+                                );
+                              }
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.mintSurface,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: AppColors.mintBorder),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.map_outlined,
+                                    size: 14,
+                                    color: AppColors.primaryLight,
+                                  ),
+                                  SizedBox(width: 4),
+                                  Text(
+                                    'Ghim bản đồ',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.primaryLight,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          const Text(
+                            'Sửa',
+                            style: TextStyle(
+                              fontFamily: 'Roboto',
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13.5,
+                              color: Color(0xFF00B40F),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -394,6 +478,17 @@ class _PaymentViewState extends State<PaymentView> with WidgetsBindingObserver {
                       color: Color(0xFF000000),
                     ),
                   ),
+                  if (orderSummary.distanceKm != null) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      'Cách chợ ~${orderSummary.distanceKm!.toStringAsFixed(1)} km • Phí giao ${_formatPrice(orderSummary.deliveryFee)}đ',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.accentOrange,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -1023,6 +1118,93 @@ class _PaymentViewState extends State<PaymentView> with WidgetsBindingObserver {
     );
   }
 
+  Widget _buildVoucherSection(BuildContext context, PaymentLoaded state) {
+    final cubit = context.read<PaymentCubit>();
+    final vouchers = state.availableVouchers;
+    if (vouchers.isEmpty) return const SizedBox.shrink();
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.mintBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.local_offer_outlined,
+                  size: 18, color: AppColors.accentOrange),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Mã giảm giá & Freeship DNGO',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.forestInk,
+                  ),
+                ),
+              ),
+              if (state.appliedVoucher != null)
+                TextButton(
+                  onPressed: () => cubit.applyVoucher(null),
+                  child: const Text('Bỏ chọn',
+                      style: TextStyle(color: Colors.redAccent)),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: vouchers.map((v) {
+              final isSelected = state.appliedVoucher?.code == v.code;
+              final eligible = state.orderSummary.subtotal >= v.minOrderAmount;
+              final previewDiscount = VoucherService.calculateDiscount(
+                v,
+                subtotal: state.orderSummary.subtotal,
+                deliveryFee: state.orderSummary.deliveryFee,
+              );
+              return ChoiceChip(
+                label: Text(
+                  '${v.code}${previewDiscount > 0 ? ' (-${_formatPrice(previewDiscount)}đ)' : ''}',
+                ),
+                selected: isSelected,
+                selectedColor: AppColors.accentOrange,
+                backgroundColor:
+                    eligible ? AppColors.mintSurface : Colors.grey.shade100,
+                labelStyle: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: isSelected
+                      ? Colors.white
+                      : (eligible ? AppColors.forestInk : Colors.grey),
+                ),
+                onSelected: eligible
+                    ? (_) => cubit.applyVoucher(isSelected ? null : v)
+                    : null,
+              );
+            }).toList(),
+          ),
+          if (state.appliedVoucher != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              state.appliedVoucher!.description,
+              style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.primaryLight,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   /// Order summary section
   Widget _buildOrderSummary(OrderSummary orderSummary) {
     return Container(
@@ -1066,12 +1248,27 @@ class _PaymentViewState extends State<PaymentView> with WidgetsBindingObserver {
           const SizedBox(height: 16),
           
           // Subtotal
-          _buildSummaryRow('Tổng phụ', orderSummary.subtotal, false),
+          _buildSummaryRow('Tạm tính tiền hàng', orderSummary.subtotal, false),
           
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           
           // Shipping
-          // _buildSummaryRow('Vận chuyển', orderSummary.shippingFee, false),
+          _buildSummaryRow(
+            orderSummary.distanceKm != null
+                ? 'Phí giao (${orderSummary.distanceKm!.toStringAsFixed(1)} km)'
+                : 'Phí giao hàng',
+            orderSummary.deliveryFee,
+            false,
+          ),
+
+          if (orderSummary.discountAmount > 0) ...[
+            const SizedBox(height: 10),
+            _buildSummaryRow(
+              'Giảm giá (${orderSummary.voucherCode ?? 'Voucher'})',
+              -orderSummary.discountAmount,
+              false,
+            ),
+          ],
           
           const SizedBox(height: 16),
           
@@ -1106,13 +1303,15 @@ class _PaymentViewState extends State<PaymentView> with WidgetsBindingObserver {
           ),
         ),
         Text(
-          '${_formatPrice(amount)}đ',
+          '${amount < 0 ? '-' : ''}${_formatPrice(amount.abs())}đ',
           style: TextStyle(
             fontFamily: 'Roboto',
             fontWeight: isTotal ? FontWeight.w700 : FontWeight.w600,
             fontSize: isTotal ? 20 : 16,
             height: 1.29,
-            color: isTotal ? const Color(0xFF00B40F) : const Color(0xFF000000),
+            color: isTotal
+                ? const Color(0xFF00B40F)
+                : (amount < 0 ? AppColors.accentOrange : const Color(0xFF000000)),
           ),
         ),
       ],
@@ -1167,12 +1366,27 @@ class _PaymentViewState extends State<PaymentView> with WidgetsBindingObserver {
           _buildPaymentMethodOption(
             context,
             PaymentMethod.cashOnDelivery,
-            'Thanh toán khi giao',
+            'Thanh toán khi giao (COD)',
             'assets/img/payment_cash_icon.png',
             state.selectedPaymentMethod == PaymentMethod.cashOnDelivery,
             () => cubit.selectPaymentMethod(PaymentMethod.cashOnDelivery),
           ),
-          
+
+          // VietQR (0đ tích hợp mọi app ngân hàng Việt Nam)
+          _buildPaymentMethodOption(
+            context,
+            PaymentMethod.vietqr,
+            'Chuyển khoản VietQR (Quét mã nhanh)',
+            'assets/img/payment_vnpay_logo-3a23a6.png',
+            state.selectedPaymentMethod == PaymentMethod.vietqr,
+            () => cubit.selectPaymentMethod(PaymentMethod.vietqr),
+            customIcon: const Icon(
+              Icons.qr_code_2_rounded,
+              color: AppColors.primaryLight,
+              size: 30,
+            ),
+          ),
+
           // VNPay
           _buildPaymentMethodOption(
             context,
@@ -1197,6 +1411,7 @@ class _PaymentViewState extends State<PaymentView> with WidgetsBindingObserver {
     bool isSelected,
     VoidCallback onTap, {
     bool isLogo = false,
+    Widget? customIcon,
   }) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -1233,18 +1448,19 @@ class _PaymentViewState extends State<PaymentView> with WidgetsBindingObserver {
                     ),
                   ),
                   alignment: Alignment.center,
-                  child: isLogo
-                      ? Image.asset(
-                          iconPath,
-                          width: 40,
-                          height: 15,
-                          fit: BoxFit.contain,
-                        )
-                      : Image.asset(
-                          iconPath,
-                          width: 30,
-                          height: 30,
-                        ),
+                  child: customIcon ??
+                      (isLogo
+                          ? Image.asset(
+                              iconPath,
+                              width: 40,
+                              height: 15,
+                              fit: BoxFit.contain,
+                            )
+                          : Image.asset(
+                              iconPath,
+                              width: 30,
+                              height: 30,
+                            )),
                 ),
                 
                 const SizedBox(width: 16),

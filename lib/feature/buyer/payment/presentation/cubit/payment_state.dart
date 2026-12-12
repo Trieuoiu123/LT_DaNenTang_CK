@@ -31,6 +31,8 @@ class PaymentLoaded extends PaymentState {
   final DeliveryMode deliveryMode;
   final String selectedPickupMarket;
   final List<String> selectedPrepOptions;
+  final List<VoucherEntity> availableVouchers;
+  final VoucherEntity? appliedVoucher;
 
   const PaymentLoaded({
     required this.orderSummary,
@@ -42,6 +44,8 @@ class PaymentLoaded extends PaymentState {
     this.deliveryMode = DeliveryMode.homeDelivery,
     this.selectedPickupMarket = 'Chợ Bến Thành — Cổng chính (Q.1, TP.HCM)',
     this.selectedPrepOptions = const [],
+    this.availableVouchers = const [],
+    this.appliedVoucher,
   });
 
   @override
@@ -55,6 +59,8 @@ class PaymentLoaded extends PaymentState {
         deliveryMode,
         selectedPickupMarket,
         selectedPrepOptions,
+        availableVouchers,
+        appliedVoucher,
       ];
 
   PaymentLoaded copyWith({
@@ -67,6 +73,9 @@ class PaymentLoaded extends PaymentState {
     DeliveryMode? deliveryMode,
     String? selectedPickupMarket,
     List<String>? selectedPrepOptions,
+    List<VoucherEntity>? availableVouchers,
+    VoucherEntity? appliedVoucher,
+    bool clearAppliedVoucher = false,
   }) {
     return PaymentLoaded(
       orderSummary: orderSummary ?? this.orderSummary,
@@ -79,6 +88,9 @@ class PaymentLoaded extends PaymentState {
       deliveryMode: deliveryMode ?? this.deliveryMode,
       selectedPickupMarket: selectedPickupMarket ?? this.selectedPickupMarket,
       selectedPrepOptions: selectedPrepOptions ?? this.selectedPrepOptions,
+      availableVouchers: availableVouchers ?? this.availableVouchers,
+      appliedVoucher:
+          clearAppliedVoucher ? null : (appliedVoucher ?? this.appliedVoucher),
     );
   }
 }
@@ -126,9 +138,45 @@ class PaymentPendingVNPay extends PaymentState {
   List<Object?> get props => [orderId, message, orderSummary];
 }
 
+/// State đang chờ thanh toán VietQR động (đã tạo đơn trên Firestore)
+class PaymentPendingVietQR extends PaymentState {
+  final String orderId;
+  final double amount;
+  final String qrUrl;
+  final String transferContent;
+  final String bankLabel;
+  final String accountNumber;
+  final String accountName;
+  final OrderSummary orderSummary;
+
+  const PaymentPendingVietQR({
+    required this.orderId,
+    required this.amount,
+    required this.qrUrl,
+    required this.transferContent,
+    required this.bankLabel,
+    required this.accountNumber,
+    required this.accountName,
+    required this.orderSummary,
+  });
+
+  @override
+  List<Object?> get props => [
+        orderId,
+        amount,
+        qrUrl,
+        transferContent,
+        bankLabel,
+        accountNumber,
+        accountName,
+        orderSummary,
+      ];
+}
+
 /// Enum cho phương thức thanh toán
 enum PaymentMethod {
   cashOnDelivery,
+  vietqr,
   vnpay,
 }
 
@@ -139,6 +187,12 @@ class OrderSummary {
   final String estimatedDelivery;
   final List<OrderItem> items;
   final double subtotal;
+  final double deliveryFee;
+  final double discountAmount;
+  final String? voucherCode;
+  final double? distanceKm;
+  final double? deliveryLat;
+  final double? deliveryLng;
   final double total;
   final String? notes;
 
@@ -149,6 +203,12 @@ class OrderSummary {
     required this.estimatedDelivery,
     required this.items,
     required this.subtotal,
+    this.deliveryFee = 0,
+    this.discountAmount = 0,
+    this.voucherCode,
+    this.distanceKm,
+    this.deliveryLat,
+    this.deliveryLng,
     required this.total,
     this.notes,
   });
@@ -165,6 +225,12 @@ class OrderSummary {
               .toList() ??
           [],
       subtotal: (json['subtotal'] ?? 0).toDouble(),
+      deliveryFee: (json['deliveryFee'] ?? 0).toDouble(),
+      discountAmount: (json['discountAmount'] ?? 0).toDouble(),
+      voucherCode: json['voucherCode']?.toString(),
+      distanceKm: (json['distanceKm'] as num?)?.toDouble(),
+      deliveryLat: (json['deliveryLat'] as num?)?.toDouble(),
+      deliveryLng: (json['deliveryLng'] as num?)?.toDouble(),
       total: (json['total'] ?? 0).toDouble(),
     );
   }
@@ -178,6 +244,12 @@ class OrderSummary {
       'notes': notes,
       'items': items.map((item) => item.toJson()).toList(),
       'subtotal': subtotal,
+      'deliveryFee': deliveryFee,
+      'discountAmount': discountAmount,
+      'voucherCode': voucherCode,
+      'distanceKm': distanceKm,
+      'deliveryLat': deliveryLat,
+      'deliveryLng': deliveryLng,
       'total': total,
     };
   }
@@ -189,6 +261,13 @@ class OrderSummary {
     String? estimatedDelivery,
     List<OrderItem>? items,
     double? subtotal,
+    double? deliveryFee,
+    double? discountAmount,
+    String? voucherCode,
+    bool clearVoucher = false,
+    double? distanceKm,
+    double? deliveryLat,
+    double? deliveryLng,
     double? total,
     String? notes,
   }) {
@@ -199,6 +278,12 @@ class OrderSummary {
       estimatedDelivery: estimatedDelivery ?? this.estimatedDelivery,
       items: items ?? this.items,
       subtotal: subtotal ?? this.subtotal,
+      deliveryFee: deliveryFee ?? this.deliveryFee,
+      discountAmount: discountAmount ?? this.discountAmount,
+      voucherCode: clearVoucher ? null : (voucherCode ?? this.voucherCode),
+      distanceKm: distanceKm ?? this.distanceKm,
+      deliveryLat: deliveryLat ?? this.deliveryLat,
+      deliveryLng: deliveryLng ?? this.deliveryLng,
       total: total ?? this.total,
       notes: notes ?? this.notes,
     );

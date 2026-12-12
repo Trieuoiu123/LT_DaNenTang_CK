@@ -99,6 +99,7 @@ class ShopCubit extends Cubit<ShopState> {
       viTri: detail.viTri,
       ngayDangKy: detail.ngayDangKy,
       cho: choInfo,
+      isOpen: detail.tinhTrang == 'dang_mo_cua' || detail.tinhTrang == 'mo_cua',
     );
   }
 

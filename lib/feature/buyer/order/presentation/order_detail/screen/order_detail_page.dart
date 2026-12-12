@@ -1,11 +1,19 @@
+import 'package:dngo/core/config/firebase_bootstrap.dart';
+import 'package:dngo/core/config/route_name.dart';
+import 'package:dngo/core/services/cloud_image_upload_service.dart';
+import 'package:dngo/core/services/dispute_service.dart';
 import 'package:dngo/core/widgets/buyer_loading.dart';
 import 'package:dngo/core/widgets/dngo_image.dart';
 import 'package:dngo/core/widgets/order_timeline_widget.dart';
+import 'package:dngo/core/widgets/smart_image.dart';
 import 'package:dngo/feature/buyer/order/domain/entities/order_entity.dart';
+import 'package:dngo/feature/buyer/review/domain/usecases/review_usecases.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:image_picker/image_picker.dart';
 import '../cubit/order_detail_cubit.dart';
+import '../widgets/live_shipper_map_card.dart';
 import '../../../../../../core/theme/app_colors.dart';
 import '../../../../../../core/dependency/injection.dart';
 import '../../../../../../core/services/order_service.dart';
@@ -115,34 +123,40 @@ class _OrderDetailViewState extends State<OrderDetailView> {
     });
     
     try {
-      // Ghép comment từ text field và tags
       final tags = _itemSelectedTags[itemId]?.join(', ') ?? '';
       final comment = _itemReviewControllers[itemId]?.text ?? '';
       final binhLuan = [tags, comment].where((s) => s.isNotEmpty).join('. ');
-      
-      debugPrint('🔵 [REVIEW DEBUG] tags: $tags');
-      debugPrint('🔵 [REVIEW DEBUG] comment: $comment');
-      debugPrint('🔵 [REVIEW DEBUG] binhLuan: $binhLuan');
-      debugPrint('🔵 [REVIEW DEBUG] Calling ReviewApiService.submitReview...');
-      
-      final response = await _reviewApiService.submitReview(
-        maDonHang: maDonHang,
-        maNguyenLieu: maNguyenLieu,
-        maGianHang: maGianHang,
-        rating: rating,
-        binhLuan: binhLuan.isNotEmpty ? binhLuan : 'Đánh giá $rating sao',
-      );
-      
-      debugPrint('✅ [REVIEW DEBUG] Response success: ${response.success}');
-      debugPrint('✅ [REVIEW DEBUG] Response danhGiaTb: ${response.danhGiaTb}');
-      debugPrint('✅ [REVIEW DEBUG] Response message: ${response.message}');
-      
-      if (response.success && mounted) {
-        setState(() {
-          _submittedItemReviews.add(itemId);
-        });
-        
-        _showThankYouDialog(tenNguyenLieu, response.danhGiaTb);
+      final reviewText = binhLuan.isNotEmpty ? binhLuan : 'Đánh giá $rating sao';
+
+      if (FirebaseBootstrap.isInitialized &&
+          isDependencyRegistered<SubmitReviewUseCase>()) {
+        await getIt<SubmitReviewUseCase>()(SubmitReviewParams(
+          shopId: maGianHang,
+          rating: rating,
+          comment: reviewText,
+          orderId: maDonHang,
+          ingredientId: maNguyenLieu,
+        ));
+        if (mounted) {
+          setState(() => _submittedItemReviews.add(itemId));
+          _showThankYouDialog(tenNguyenLieu, null);
+        }
+      } else {
+        final response = await _reviewApiService.submitReview(
+          maDonHang: maDonHang,
+          maNguyenLieu: maNguyenLieu,
+          maGianHang: maGianHang,
+          rating: rating,
+          binhLuan: reviewText,
+        );
+
+        if (response.success && mounted) {
+          setState(() {
+            _submittedItemReviews.add(itemId);
+          });
+
+          _showThankYouDialog(tenNguyenLieu, response.danhGiaTb);
+        }
       }
     } on ReviewException catch (e) {
       debugPrint('❌ [REVIEW DEBUG] ReviewException: ${e.statusCode} - ${e.message}');
@@ -204,37 +218,48 @@ class _OrderDetailViewState extends State<OrderDetailView> {
     });
     
     try {
-      // Ghép comment từ text field và tags
       final tags = _selectedTags.join(', ');
       final comment = _reviewController.text;
       final binhLuan = [tags, comment].where((s) => s.isNotEmpty).join('. ');
-      
-      debugPrint('🟢 [REVIEW DEBUG] tags: $tags');
-      debugPrint('🟢 [REVIEW DEBUG] comment: $comment');
-      debugPrint('🟢 [REVIEW DEBUG] binhLuan: $binhLuan');
-      debugPrint('🟢 [REVIEW DEBUG] Calling ReviewApiService.submitReview...');
-      
-      final response = await _reviewApiService.submitReview(
-        maDonHang: maDonHang,
-        maNguyenLieu: maNguyenLieu,
-        maGianHang: maGianHang,
-        rating: _selectedRating,
-        binhLuan: binhLuan.isNotEmpty ? binhLuan : 'Đánh giá $_selectedRating sao',
-      );
-      
-      debugPrint('✅ [REVIEW DEBUG] Response success: ${response.success}');
-      debugPrint('✅ [REVIEW DEBUG] Response danhGiaTb: ${response.danhGiaTb}');
-      debugPrint('✅ [REVIEW DEBUG] Response message: ${response.message}');
-      
-      if (response.success && mounted) {
-        _showThankYouDialog(tenNguyenLieu, response.danhGiaTb);
-        
-        // Reset form
-        setState(() {
-          _selectedRating = 0;
-          _selectedTags.clear();
-          _reviewController.clear();
-        });
+      final reviewText =
+          binhLuan.isNotEmpty ? binhLuan : 'Đánh giá $_selectedRating sao';
+
+      if (FirebaseBootstrap.isInitialized &&
+          isDependencyRegistered<SubmitReviewUseCase>()) {
+        await getIt<SubmitReviewUseCase>()(SubmitReviewParams(
+          shopId: maGianHang,
+          rating: _selectedRating,
+          comment: reviewText,
+          orderId: maDonHang,
+          ingredientId: maNguyenLieu,
+        ));
+        if (mounted) {
+          _showThankYouDialog(tenNguyenLieu, null);
+          setState(() {
+            _selectedRating = 0;
+            _selectedTags.clear();
+            _reviewController.clear();
+          });
+        }
+      } else {
+        final response = await _reviewApiService.submitReview(
+          maDonHang: maDonHang,
+          maNguyenLieu: maNguyenLieu,
+          maGianHang: maGianHang,
+          rating: _selectedRating,
+          binhLuan: reviewText,
+        );
+
+        if (response.success && mounted) {
+          _showThankYouDialog(tenNguyenLieu, response.danhGiaTb);
+
+          // Reset form
+          setState(() {
+            _selectedRating = 0;
+            _selectedTags.clear();
+            _reviewController.clear();
+          });
+        }
       }
     } on ReviewException catch (e) {
       debugPrint('❌ [REVIEW DEBUG] ReviewException: ${e.statusCode} - ${e.message}');
@@ -366,7 +391,7 @@ class _OrderDetailViewState extends State<OrderDetailView> {
               backgroundColor: Colors.green,
             ),
           );
-          // Navigate to new order or cart
+          Navigator.of(context).pushNamed(RouteName.cart);
         } else if (state is OrderDetailFailure) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -387,11 +412,15 @@ class _OrderDetailViewState extends State<OrderDetailView> {
               // Content
               Expanded(
                 child: BlocBuilder<OrderDetailCubit, OrderDetailState>(
+                  buildWhen: (_, current) =>
+                      current is OrderDetailLoading ||
+                      current is OrderDetailLoaded ||
+                      current is OrderDetailFailure,
                   builder: (context, state) {
                     if (state is OrderDetailLoading) {
                       return const BuyerLoading(
-              message: 'Đang tải chi tiết đơn hàng...',
-            );
+                        message: 'Đang tải chi tiết đơn hàng...',
+                      );
                     }
 
                     if (state is OrderDetailLoaded) {
@@ -525,6 +554,31 @@ class _OrderDetailViewState extends State<OrderDetailView> {
             ),
           ),
 
+          if (orderDetail.tinhTrangDonHang == 'shipper_da_nhan' ||
+              orderDetail.tinhTrangDonHang == 'da_lay_hang' ||
+              orderDetail.tinhTrangDonHang == 'dang_giao' ||
+              orderDetail.tinhTrangDonHang == 'da_giao' ||
+              orderDetail.tinhTrangDonHang == 'hoan_thanh' ||
+              orderDetail.shipperLat != null ||
+              (orderDetail.proofImageUrl != null &&
+                  orderDetail.proofImageUrl!.isNotEmpty)) ...[
+            const SizedBox(height: 16),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: LiveShipperMapCard(
+                orderId: orderDetail.maDonHang,
+                marketId: orderDetail.marketId ?? 'C01',
+                shipperName: orderDetail.shipperName,
+                initialShipperLat: orderDetail.shipperLat,
+                initialShipperLng: orderDetail.shipperLng,
+                deliveryLat: orderDetail.deliveryLat,
+                deliveryLng: orderDetail.deliveryLng,
+                proofImageUrl: orderDetail.proofImageUrl,
+                status: orderDetail.tinhTrangDonHang,
+              ),
+            ),
+          ],
+
           const SizedBox(height: 16),
           
           // Payment info section
@@ -543,6 +597,11 @@ class _OrderDetailViewState extends State<OrderDetailView> {
           
           const SizedBox(height: 16),
           
+          // Nút Mua lại 1 chạm & Khiếu nại hoàn tiền (2h)
+          _buildQuickActionRow(context, orderDetail),
+
+          const SizedBox(height: 12),
+
           // Cancel order button - ẩn với đơn đã giao và đã huỷ
           if (orderDetail.tinhTrangDonHang != 'da_giao' &&
               orderDetail.tinhTrangDonHang != 'da_huy')
@@ -1600,6 +1659,257 @@ class _OrderDetailViewState extends State<OrderDetailView> {
         ],
       ),
     );
+  }
+
+  Widget _buildQuickActionRow(
+      BuildContext context, OrderDetailData orderDetail) {
+    final canDispute = orderDetail.tinhTrangDonHang == 'da_giao' ||
+        orderDetail.tinhTrangDonHang == 'hoan_thanh';
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Row(
+        children: [
+          Expanded(
+            child: ElevatedButton.icon(
+              onPressed: () =>
+                  context.read<OrderDetailCubit>().reorder(orderDetail.maDonHang),
+              icon: const Icon(Icons.replay_rounded,
+                  size: 18, color: Colors.white),
+              label: const Text(
+                'Mua lại đơn này',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primaryLight,
+                padding: const EdgeInsets.symmetric(vertical: 13),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+            ),
+          ),
+          if (canDispute) ...[
+            const SizedBox(width: 10),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => _showDisputeBottomSheet(context, orderDetail),
+                icon: const Icon(Icons.support_agent_outlined,
+                    size: 18, color: AppColors.accentOrange),
+                label: const Text(
+                  'Khiếu nại (2h)',
+                  style: TextStyle(
+                    color: AppColors.accentOrange,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  side: const BorderSide(color: AppColors.accentOrange),
+                  padding: const EdgeInsets.symmetric(vertical: 13),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showDisputeBottomSheet(
+    BuildContext context,
+    OrderDetailData orderDetail,
+  ) async {
+    const reasons = [
+      'Thiếu số lượng / cân thiếu',
+      'Thực phẩm không tươi / dập nát',
+      'Giao nhầm món / sai quy cách',
+      'Khác (ghi rõ mô tả)',
+    ];
+    String selectedReason = reasons.first;
+    final descController = TextEditingController();
+    String? evidenceUrl;
+    bool isUploading = false;
+    bool isSubmitting = false;
+    final picker = ImagePicker();
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (_, setModalState) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            18,
+            20,
+            MediaQuery.of(sheetCtx).viewInsets.bottom + 20,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Row(
+                  children: [
+                    Icon(Icons.report_problem_outlined,
+                        color: AppColors.accentOrange),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Khiếu nại / Hoàn tiền đồ tươi (2h)',
+                        style: TextStyle(
+                          fontSize: 16.5,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.forestInk,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  initialValue: selectedReason,
+                  decoration: const InputDecoration(
+                    labelText: 'Vấn đề gặp phải',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: reasons
+                      .map((r) => DropdownMenuItem(value: r, child: Text(r)))
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) setModalState(() => selectedReason = v);
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: descController,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    labelText: 'Mô tả chi tiết',
+                    hintText: 'Ví dụ: Cá bị ươn, thiếu 0.5kg rau...',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: isUploading
+                      ? null
+                      : () async {
+                          final picked = await picker.pickImage(
+                            source: ImageSource.gallery,
+                            imageQuality: 70,
+                            maxWidth: 960,
+                          );
+                          if (picked == null) return;
+                          setModalState(() => isUploading = true);
+                          try {
+                            final uploader = isDependencyRegistered<
+                                    CloudImageUploadService>()
+                                ? getIt<CloudImageUploadService>()
+                                : CloudImageUploadService();
+                            final uploaded = await uploader.uploadSingleImage(
+                              picked,
+                              folder: 'dngo_disputes',
+                            );
+                            setModalState(() {
+                              evidenceUrl = uploaded;
+                              isUploading = false;
+                            });
+                          } catch (_) {
+                            setModalState(() => isUploading = false);
+                          }
+                        },
+                  icon: isUploading
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.photo_camera_outlined, size: 18),
+                  label: Text(
+                    evidenceUrl == null
+                        ? 'Đính kèm ảnh đối chứng'
+                        : 'Đã chọn ảnh (Bấm để đổi)',
+                  ),
+                ),
+                if (evidenceUrl != null && evidenceUrl!.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  SmartImage(
+                    source: evidenceUrl,
+                    height: 110,
+                    width: double.infinity,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ],
+                const SizedBox(height: 14),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: isSubmitting || isUploading
+                        ? null
+                        : () async {
+                            setModalState(() => isSubmitting = true);
+                            try {
+                              final service =
+                                  isDependencyRegistered<DisputeService>()
+                                      ? getIt<DisputeService>()
+                                      : DisputeService();
+                              await service.submitDispute(
+                                orderId: orderDetail.maDonHang,
+                                reason: selectedReason,
+                                description: descController.text.trim(),
+                                evidenceImageUrl: evidenceUrl,
+                                refundAmount: orderDetail.tongTien,
+                              );
+                              if (!context.mounted) return;
+                              Navigator.of(sheetCtx).pop();
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Đã gửi yêu cầu hoàn tiền tới Ban quản lý chợ!',
+                                  ),
+                                  backgroundColor: AppColors.primaryLight,
+                                ),
+                              );
+                            } catch (e) {
+                              setModalState(() => isSubmitting = false);
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('Không thể gửi khiếu nại: $e'),
+                                  backgroundColor: Colors.red,
+                                ),
+                              );
+                            }
+                          },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.accentOrange,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    child: Text(
+                      isSubmitting ? 'Đang gửi...' : 'Gửi yêu cầu hoàn tiền',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    descController.dispose();
   }
 
   /// Format price helper

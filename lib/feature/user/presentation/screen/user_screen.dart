@@ -4,6 +4,8 @@ import '../cubit/user_cubit.dart';
 import '../cubit/user_state.dart';
 import '../../../../core/dependency/injection.dart';
 import '../../../../core/services/auth/auth_service.dart';
+import '../../../../core/services/voucher_service.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/config/route_name.dart';
 import '../../../../core/widgets/buyer_loading.dart';
 
@@ -81,11 +83,67 @@ class _UserView extends StatelessWidget {
           const SizedBox(height: 77),
           _buildProfileSection(context, state),
           const SizedBox(height: 24),
+          _buildLoyaltyCard(),
+          const SizedBox(height: 16),
           _buildMenuSection(context),
           const SizedBox(height: 40),
           _buildLogoutButton(context),
           const SizedBox(height: 100),
         ],
+      ),
+    );
+  }
+
+  Widget _buildLoyaltyCard() {
+    final voucherService = isDependencyRegistered<VoucherService>()
+        ? getIt<VoucherService>()
+        : VoucherService();
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: FutureBuilder<int>(
+        future: voucherService.getUserLoyaltyPoints(),
+        builder: (context, snapshot) {
+          final points = snapshot.data ?? 0;
+          return Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [AppColors.primaryLight, AppColors.secondaryLight],
+              ),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.stars_rounded, color: Colors.amber, size: 30),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Điểm thưởng đi chợ DNGO',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '$points điểm • Tích lũy khi đơn hàng hoàn tất',
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.card_giftcard, color: Colors.white),
+              ],
+            ),
+          );
+        },
       ),
     );
   }

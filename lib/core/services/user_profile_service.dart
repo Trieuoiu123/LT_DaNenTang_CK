@@ -41,6 +41,10 @@ class UserProfileService {
               gioiTinh: data['gender']?.toString(),
               sdt: data['phone']?.toString(),
               diaChi: data['address']?.toString(),
+              soTaiKhoan: data['bankAccount']?.toString(),
+              nganHang: data['bankName']?.toString(),
+              canNang: UserProfileData._parseDouble(data['weight']),
+              chieuCao: UserProfileData._parseDouble(data['height']),
             ),
           );
         }
@@ -82,11 +86,15 @@ class UserProfileService {
             if (gioiTinh != null) 'gender': gioiTinh.trim(),
             if (sdt != null) 'phone': sdt.trim(),
             if (diaChi != null) 'address': diaChi.trim(),
+            if (soTaiKhoan != null) 'bankAccount': soTaiKhoan.trim(),
+            if (nganHang != null) 'bankName': nganHang.trim(),
+            if (canNang != null) 'weight': canNang,
+            if (chieuCao != null) 'height': chieuCao,
             'updatedAt': FieldValue.serverTimestamp(),
           };
           final userRef =
               FirebaseFirestore.instance.collection('users').doc(fbUser.uid);
-          await userRef.update(updates);
+          await userRef.set(updates, SetOptions(merge: true));
           if (trimmedName.isNotEmpty) {
             await fbUser.updateDisplayName(trimmedName);
           }
@@ -101,6 +109,10 @@ class UserProfileService {
             gioiTinh: data['gender']?.toString(),
             sdt: data['phone']?.toString(),
             diaChi: data['address']?.toString(),
+            soTaiKhoan: data['bankAccount']?.toString(),
+            nganHang: data['bankName']?.toString(),
+            canNang: UserProfileData._parseDouble(data['weight']),
+            chieuCao: UserProfileData._parseDouble(data['height']),
           );
           if (isDependencyRegistered<LocalStorageService>()) {
             await getIt<LocalStorageService>().saveUserData({

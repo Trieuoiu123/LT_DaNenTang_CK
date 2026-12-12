@@ -22,18 +22,18 @@ Tài liệu này tổng hợp toàn bộ **15–20% hạng mục còn lại** đ
 
 Mục tiêu: Tắt hoàn toàn `mock_server.js` local mà **100% tính năng của cả 4 vai trò vẫn hoạt động bình thường trên Cloud**.
 
-- [ ] **1.1. Upload ảnh thật lên Cloud (Cloudinary Free Tier — miễn phí 25GB/tháng)**
+- [x] **1.1. Upload ảnh thật lên Cloud (Cloudinary Free Tier — miễn phí 25GB/tháng)**
   - **Hiện trạng:** `NhomNguyenLieuService.uploadImages` trong `lib/core/services/nhom_nguyen_lieu_service.dart` đang gọi `POST /upload/multiple` về server local.
   - **Hướng nâng cấp:** Tích hợp upload trực tiếp lên Cloudinary qua HTTPS (Unsigned Upload Preset — không cần Cloud Functions), trả về link ảnh HTTPS và lưu vào Firestore cho: ảnh sản phẩm tiểu thương, ảnh đại diện user/gian hàng, ảnh đánh giá của người mua và ảnh bằng chứng giao hàng của Shipper.
-- [ ] **1.2. Chuyển nốt nút "Đánh giá" & "Mua lại" sang Firestore-first**
+- [x] **1.2. Chuyển nốt nút "Đánh giá" & "Mua lại" sang Firestore-first**
   - **Hiện trạng:** `lib/feature/buyer/order/presentation/order_detail/screen/order_detail_page.dart` đang gọi trực tiếp `ReviewApiService` (REST) khi gửi đánh giá, và `order_detail_cubit.dart` gọi `CartApiService` khi bấm "Mua lại".
   - **Hướng nâng cấp:** Nối sang `ReviewRepository` (đã có `FirebaseReviewDataSource`) và `AddToCartUseCase` / `CartRepository` để lưu đánh giá và thêm lại giỏ hàng 100% trên Cloud Firestore.
-- [ ] **1.3. Chuyển các service thống kê, tìm kiếm & hồ sơ sang Firestore-first**
+- [x] **1.3. Chuyển các service thống kê, tìm kiếm & hồ sơ sang Firestore-first**
   - **`lib/core/services/revenue_service.dart`:** Tính doanh thu ngày/tuần/tháng của Seller trực tiếp từ collection `orders` trên Firestore theo `sellerIds` / `stallIds`.
   - **`lib/core/services/user_profile_service.dart`:** Đọc và cập nhật thông tin cá nhân (`fullName`, `phone`, `address`, `gender`, `avatarUrl`) trực tiếp trên document `users/{uid}`.
   - **`lib/core/services/search_service.dart`:** Tìm kiếm món ăn, nguyên liệu, gian hàng trực tiếp từ Firestore + lọc phía client mượt mà theo tên/danh mục/giá.
   - **`lib/core/services/market_manager_service.dart`:** Quản lý thông tin chợ, kiot, tiểu thương trực tiếp từ `markets` & `stalls` trên Firestore.
-- [ ] **1.4. Tiểu thương tự tạo Flash Sale & Combo thật trên Firestore**
+- [x] **1.4. Tiểu thương tự tạo Flash Sale & Combo thật trên Firestore**
   - **Hiện trạng:** Flash Sale / Combo trên Buyer Home hiện lấy từ dữ liệu showcase kết hợp danh mục.
   - **Hướng nâng cấp:** Tạo collection `deals` trên Firestore (`firestore.rules`: cho phép Seller chủ gian hàng tạo/sửa deal của sạp mình). Thêm màn hình/form **"Tạo Flash Sale giờ chót"** trong app Seller (chọn món, % giảm, khung giờ, số lượng giới hạn) → hiển thị realtime có đếm ngược trên trang chủ Người mua.
 
@@ -43,16 +43,16 @@ Mục tiêu: Tắt hoàn toàn `mock_server.js` local mà **100% tính năng c�
 
 Mục tiêu: Biến khâu thanh toán và theo dõi đơn hàng thành điểm nhấn thực tế nhất khi sử dụng hoặc demo.
 
-- [ ] **2.1. Thanh toán VietQR động (chuẩn thói quen tiểu thương & người Việt)**
+- [x] **2.1. Thanh toán VietQR động (chuẩn thói quen tiểu thương & người Việt)**
   - **Hướng nâng cấp:** Trong `lib/feature/buyer/payment/presentation/screen/payment_page.dart` và `payment_cubit.dart`, bổ sung phương thức **Chuyển khoản VietQR**:
     - Sinh mã QR động (qua `img.vietqr.io`) tự điền sẵn số tài khoản nhận, **đúng số tiền tổng đơn** và **nội dung chuyển khoản `DNGO <MaDon>`**.
     - Hỗ trợ nút **"Lưu ảnh QR"** / **"Mở app Ngân hàng"** và nút **"Tôi đã chuyển khoản"** → cập nhật trạng thái đơn + bắn thông báo realtime cho Seller/Admin xác nhận 1 chạm.
-- [ ] **2.2. Theo dõi Shipper Realtime trên bản đồ (`flutter_map`)**
+- [x] **2.2. Theo dõi Shipper Realtime trên bản đồ (`flutter_map`)**
   - **Hiện trạng:** Dự án đã cài sẵn `flutter_map` và `latlong2` trong `pubspec.yaml`.
   - **Hướng nâng cấp:** Khi Shipper bật nhận đơn / đang giao (`dang_giao_hang`), app Shipper định kỳ cập nhật tọa độ vào `orders/{orderId}.shipperLocation` → màn hình `OrderDetailPage` của Người mua tự động lắng nghe stream Firestore, vẽ tuyến đường **Chợ → Shipper → Điểm giao**, kèm ước tính khoảng cách và thời gian dự kiến (ETA).
-- [ ] **2.3. Ghim vị trí nhận hàng trên bản đồ & tự tính phí ship theo km**
+- [x] **2.3. Ghim vị trí nhận hàng trên bản đồ & tự tính phí ship theo km**
   - **Hướng nâng cấp:** Ở màn `payment_page.dart` / `edit_profile_page.dart`, cho phép Người mua chạm ghim vị trí nhà trên bản đồ OpenStreetMap (reverse geocoding qua `geocoding_service.dart` / Nominatim miễn phí). Tự động tính khoảng cách Haversine từ Chợ (`C01`, `DN01`, `DN02`) tới nhà khách để ra phí giao minh bạch theo km (vẫn giữ **0đ** khi chọn *Nhận tại chợ*).
-- [ ] **2.4. Bằng chứng giao hàng (Proof of Delivery) & Xác nhận thu hộ COD**
+- [x] **2.4. Bằng chứng giao hàng (Proof of Delivery) & Xác nhận thu hộ COD**
   - **Hướng nâng cấp:** Trước khi Shipper bấm "Hoàn thành giao hàng", yêu cầu chụp/chọn 1 ảnh bàn giao thực phẩm (upload Cloudinary, lưu `proofImageUrl`) và xác nhận tick *"Đã thu đủ tiền mặt COD"* (nếu đơn COD) để tránh tranh chấp giữa Khách – Tiểu thương – Shipper.
 
 ---
@@ -61,21 +61,21 @@ Mục tiêu: Biến khâu thanh toán và theo dõi đơn hàng thành điểm n
 
 Mục tiêu: Đưa vào đúng những nghiệp vụ đặc trưng của chợ tươi sống truyền thống mà người dùng thật cần hàng ngày.
 
-- [ ] **3.1. Hệ thống Voucher / Mã giảm giá & Điểm thưởng đi chợ**
+- [x] **3.1. Hệ thống Voucher / Mã giảm giá & Điểm thưởng đi chợ**
   - Tạo collection `vouchers` trên Firestore (Freeship đơn từ 150k, Giảm 15k cho khách mới, Mã giảm riêng của sạp).
   - Thêm ô chọn/nhập mã giảm giá ngay trên `payment_page.dart` để khấu trừ trước khi tạo đơn, đồng thời tích điểm thành viên sau mỗi đơn `da_giao`.
-- [ ] **3.2. "Sạp ruột" (Yêu thích) & Đặt lại thực đơn cũ trong 1 chạm**
+- [x] **3.2. "Sạp ruột" (Yêu thích) & Đặt lại thực đơn cũ trong 1 chạm**
   - Lưu danh sách `favoriteStallIds` trong `users/{uid}` để người nội trợ ghim 2–3 sạp thịt/cá/rau quen ngay đầu trang `HomeScreen`.
   - Thêm dải **"Hay mua gần đây"** giúp mua lại nhanh các nguyên liệu quen thuộc không cần tìm lại từ đầu.
-- [ ] **3.3. Nâng cấp Chat trực tiếp giữa Khách – Sạp (`ChatHubScreen`)**
+- [x] **3.3. Nâng cấp Chat trực tiếp giữa Khách – Sạp (`ChatHubScreen`)**
   - **Nút "Hỏi sạp" trên trang chi tiết nguyên liệu/gian hàng:** Bấm vào tự mở phòng chat kèm thẻ thông tin món đang hỏi (*"Mớ này sáng nay còn tươi không cô?"*).
   - **Gửi ảnh chụp thực tế hàng trước khi đóng gói** (upload Cloudinary) để tạo niềm tin cho đồ tươi sống.
   - **Bộ câu trả lời nhanh cho Tiểu thương:** (*"Sạp đang cân & làm sạch cho bạn"*, *"Món này vừa hết, bạn đổi sang loại tương đương nhé"*).
-- [ ] **3.4. Sơ đồ chợ tương tác cho Người mua**
+- [x] **3.4. Sơ đồ chợ tương tác cho Người mua**
   - Kế thừa dữ liệu `AdminMapScreen` và collection `stalls`, mở bản đồ sạp (Khu Thịt, Khu Hải sản, Khu Rau củ, Khu Gia vị) cho Người mua: chạm vào từng kiot trên sơ đồ để xem đánh giá và vào mua thẳng tại sạp đó.
-- [ ] **3.5. Trung tâm Khiếu nại / Hoàn tiền đồ tươi (trong vòng 2 giờ)**
+- [x] **3.5. Trung tâm Khiếu nại / Hoàn tiền đồ tươi (trong vòng 2 giờ)**
   - Tạo collection `disputes` cho phép Người mua gửi yêu cầu kèm ảnh nếu bị thiếu ký, giao nhầm món hoặc rau/cá không đạt chất lượng → Quản lý chợ duyệt hoàn tiền / cấp voucher đền bù ngay trên giao diện Admin.
-- [ ] **3.6. Công tắc "Đang mở sạp / Tạm nghỉ hết hàng"**
+- [x] **3.6. Công tắc "Đang mở sạp / Tạm nghỉ hết hàng"**
   - Seller có nút gạt trạng thái ngay tại trang chủ Seller (`tinh_trang: dang_mo_cua | tam_nghi`). Khi sạp đóng/nghỉ trưa, app Người mua hiển thị rõ nhãn *"Tạm nghỉ"* và khóa nút thêm vào giỏ để tránh đơn ảo.
 
 ---

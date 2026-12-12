@@ -268,6 +268,30 @@ class SellerOrderService {
     }
   }
 
+  /// Tiểu thương xác nhận đã nhận tiền chuyển khoản VietQR
+  Future<bool> confirmVietQrPayment(String maDonHang) async {
+    final firebaseUid = _activeFirebaseUid;
+    if (firebaseUid != null && firebaseUid.isNotEmpty) {
+      await _db.collection('orders').doc(maDonHang).update({
+        'paymentStatus': 'da_thanh_toan',
+        'updatedAt': FieldValue.serverTimestamp(),
+        'timeline': FieldValue.arrayUnion([
+          {
+            'id': 'evt_seller_paid_${DateTime.now().millisecondsSinceEpoch}',
+            'kind': 'paid',
+            'title': 'Tiểu thương đã xác nhận nhận tiền VietQR',
+            'status': 'da_xac_nhan',
+            'actorRole': 'seller',
+            'timestamp': DateTime.now().toIso8601String(),
+            'note': 'Đã đối soát chuyển khoản',
+          },
+        ]),
+      });
+      return true;
+    }
+    return false;
+  }
+
   /// Lấy danh sách lý do từ chối
   Future<RejectionReasonsResponse> getRejectionReasons() async {
     final firebaseUid = _activeFirebaseUid;

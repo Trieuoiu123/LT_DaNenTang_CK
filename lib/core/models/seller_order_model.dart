@@ -136,6 +136,8 @@ class PaymentInfo {
     switch (hinhThucThanhToan) {
       case 'tien_mat':
         return 'Tiền mặt';
+      case 'vietqr':
+        return 'VietQR';
       case 'chuyen_khoan':
         return 'Chuyển khoản';
       default:
@@ -148,6 +150,10 @@ class PaymentInfo {
     switch (tinhTrangThanhToan) {
       case 'chua_thanh_toan':
         return 'Chưa thanh toán';
+      case 'cho_xac_nhan_ck':
+        return 'Chờ xác nhận CK VietQR';
+      case 'cho_thanh_toan':
+        return 'Chờ thanh toán';
       case 'da_thanh_toan':
         return 'Đã thanh toán';
       default:

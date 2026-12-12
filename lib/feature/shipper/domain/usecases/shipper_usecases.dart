@@ -89,11 +89,13 @@ class CompleteDeliveryParams {
   final String orderId;
   final bool codCollected;
   final String note;
+  final String? proofImageUrl;
 
   const CompleteDeliveryParams({
     required this.orderId,
     required this.codCollected,
     this.note = '',
+    this.proofImageUrl,
   });
 }
 
@@ -109,6 +111,7 @@ class CompleteDeliveryUseCase
       orderId: params.orderId,
       codCollected: params.codCollected,
       note: params.note,
+      proofImageUrl: params.proofImageUrl,
     );
   }
 }

@@ -83,6 +83,15 @@ class FirebaseCartDataSource {
     String? deliveryAddress,
     Map<String, dynamic>? recipient,
     String? timeSlotId,
+    double deliveryFee = 0,
+    double discountAmount = 0,
+    String? voucherCode,
+    double? deliveryLat,
+    double? deliveryLng,
+    double? distanceKm,
+    String? marketId,
+    String? marketName,
+    String? deliveryMode,
   }) async {
     final user = _auth.currentUser;
     if (user == null) {
@@ -205,6 +214,9 @@ class FirebaseCartDataSource {
         .where((name) => name.isNotEmpty)
         .firstOrNull;
 
+    final finalTotal =
+        (totalAmount + deliveryFee - discountAmount).clamp(0.0, double.infinity);
+
     final batch = _firestore.batch();
     batch.set(orderRef, {
       'orderId': orderRef.id,
@@ -214,8 +226,10 @@ class FirebaseCartDataSource {
       'shopName': firstStallName ?? 'Đơn hàng DNGO',
       'status': 'cho_xac_nhan',
       'paymentMethod': paymentMethod,
-      'paymentStatus': paymentMethod == 'chuyen_khoan' ? 'cho_thanh_toan' : 'chua_thanh_toan',
-      'codAmount': paymentMethod == 'tien_mat' ? totalAmount : 0,
+      'paymentStatus': (paymentMethod == 'chuyen_khoan' || paymentMethod == 'vietqr')
+          ? 'cho_thanh_toan'
+          : 'chua_thanh_toan',
+      'codAmount': paymentMethod == 'tien_mat' ? finalTotal : 0,
       'codCollected': false,
       'pickedUpStallIds': <String>[],
       'timeline': [
@@ -232,7 +246,18 @@ class FirebaseCartDataSource {
       if (deliveryAddress != null) 'deliveryAddress': deliveryAddress,
       if (recipient != null) 'recipient': recipient,
       if (timeSlotId != null) 'timeSlotId': timeSlotId,
-      'totalAmount': totalAmount,
+      if (deliveryFee > 0) 'deliveryFee': deliveryFee,
+      if (discountAmount > 0) 'discountAmount': discountAmount,
+      if (voucherCode != null && voucherCode.isNotEmpty) 'voucherCode': voucherCode,
+      if (deliveryLat != null) 'deliveryLat': deliveryLat,
+      if (deliveryLng != null) 'deliveryLng': deliveryLng,
+      if (distanceKm != null) 'distanceKm': distanceKm,
+      if (marketId != null && marketId.isNotEmpty) 'marketId': marketId,
+      if (marketName != null && marketName.isNotEmpty) 'marketName': marketName,
+      if (deliveryMode != null && deliveryMode.isNotEmpty)
+        'deliveryMode': deliveryMode,
+      if (paymentMethod == 'vietqr') 'vietQrRef': 'DNGO ${orderRef.id}',
+      'totalAmount': finalTotal,
       'items': verifiedItemMaps,
       'createdAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),

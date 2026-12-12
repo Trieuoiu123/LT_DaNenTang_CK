@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/config/route_name.dart';
 import '../../../../core/dependency/injection.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/services/auth/auth_service.dart';
+import '../../../../core/services/cloud_image_upload_service.dart';
 import '../../../../core/utils/status_formatter.dart';
 import '../../../../core/widgets/order_timeline_widget.dart';
+import '../../../../core/widgets/smart_image.dart';
 import '../../../auth/domain/usecases/logout_usecase.dart';
 import '../../../../core/usecase/usecase.dart';
 import '../../domain/entities/shipper_entities.dart';
@@ -211,6 +214,8 @@ class _ShipperMainView extends StatelessWidget {
           onReportIssue: () => _showIssueDialog(context, order),
           onShowTimeline: () => _showTimelineModal(context, order),
           onOpenMaps: () => _openDirections(order.deliveryAddress),
+          onUpdateGps: () =>
+              context.read<ShipperCubit>().advanceShipperGps(order),
         );
       },
     );
@@ -369,33 +374,90 @@ class _ShipperMainView extends StatelessWidget {
     ShipperOrderEntity order,
   ) async {
     bool codCollected = order.isCod;
+    String? proofUrl;
+    bool isUploadingProof = false;
     final noteController = TextEditingController();
+    final picker = ImagePicker();
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogCtx) => StatefulBuilder(
         builder: (_, setState) => AlertDialog(
           title: const Text('Hoàn tất giao hàng'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Đơn hàng: ${order.orderId}'),
-              if (order.isCod) ...[
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Đơn hàng: ${order.orderId}'),
+                if (order.isCod) ...[
+                  const SizedBox(height: 8),
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: codCollected,
+                    onChanged: (v) => setState(() => codCollected = v ?? true),
+                    title: Text('Đã thu tiền mặt COD ${_currency(order.totalAmount)}'),
+                  ),
+                ],
+                const SizedBox(height: 6),
+                OutlinedButton.icon(
+                  onPressed: isUploadingProof
+                      ? null
+                      : () async {
+                          final picked = await picker.pickImage(
+                            source: ImageSource.gallery,
+                            imageQuality: 70,
+                            maxWidth: 960,
+                          );
+                          if (picked == null) return;
+                          setState(() => isUploadingProof = true);
+                          try {
+                            final uploader =
+                                isDependencyRegistered<CloudImageUploadService>()
+                                    ? getIt<CloudImageUploadService>()
+                                    : CloudImageUploadService();
+                            final uploaded = await uploader.uploadSingleImage(
+                              picked,
+                              folder: 'dngo_proof',
+                            );
+                            setState(() {
+                              proofUrl = uploaded;
+                              isUploadingProof = false;
+                            });
+                          } catch (_) {
+                            setState(() => isUploadingProof = false);
+                          }
+                        },
+                  icon: isUploadingProof
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.camera_alt_outlined, size: 18),
+                  label: Text(
+                    proofUrl == null
+                        ? 'Đính kèm ảnh bằng chứng giao hàng'
+                        : 'Đã đính kèm ảnh (Đổi ảnh)',
+                  ),
+                ),
+                if (proofUrl != null && proofUrl!.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  SmartImage(
+                    source: proofUrl,
+                    height: 100,
+                    width: double.infinity,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ],
                 const SizedBox(height: 8),
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: codCollected,
-                  onChanged: (v) => setState(() => codCollected = v ?? true),
-                  title: Text('Đã thu tiền mặt ${_currency(order.totalAmount)}'),
+                TextField(
+                  controller: noteController,
+                  decoration: const InputDecoration(
+                    labelText: 'Ghi chú giao hàng (tuỳ chọn)',
+                  ),
                 ),
               ],
-              TextField(
-                controller: noteController,
-                decoration: const InputDecoration(
-                  labelText: 'Ghi chú giao hàng (tuỳ chọn)',
-                ),
-              ),
-            ],
+            ),
           ),
           actions: [
             TextButton(
@@ -403,7 +465,9 @@ class _ShipperMainView extends StatelessWidget {
               child: const Text('Hủy'),
             ),
             ElevatedButton(
-              onPressed: () => Navigator.of(dialogCtx).pop(true),
+              onPressed: isUploadingProof
+                  ? null
+                  : () => Navigator.of(dialogCtx).pop(true),
               style: ElevatedButton.styleFrom(backgroundColor: _brandGreen),
               child: const Text('Xác nhận', style: TextStyle(color: Colors.white)),
             ),
@@ -417,6 +481,7 @@ class _ShipperMainView extends StatelessWidget {
             orderId: order.orderId,
             codCollected: codCollected,
             note: noteController.text.trim(),
+            proofImageUrl: proofUrl,
           );
     }
     noteController.dispose();
@@ -582,6 +647,7 @@ class _ActiveOrderCard extends StatelessWidget {
   final VoidCallback onReportIssue;
   final VoidCallback onShowTimeline;
   final VoidCallback onOpenMaps;
+  final VoidCallback onUpdateGps;
 
   const _ActiveOrderCard({
     required this.order,
@@ -592,6 +658,7 @@ class _ActiveOrderCard extends StatelessWidget {
     required this.onReportIssue,
     required this.onShowTimeline,
     required this.onOpenMaps,
+    required this.onUpdateGps,
   });
 
   @override
@@ -658,6 +725,11 @@ class _ActiveOrderCard extends StatelessWidget {
                   onPressed: onShowTimeline,
                   icon: const Icon(Icons.timeline_rounded, size: 18),
                   label: const Text('Hành trình'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: isSubmitting ? null : onUpdateGps,
+                  icon: const Icon(Icons.my_location_outlined, size: 18),
+                  label: const Text('Cập nhật GPS'),
                 ),
                 if (order.status != 'dang_giao')
                   ElevatedButton(

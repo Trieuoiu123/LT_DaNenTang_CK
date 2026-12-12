@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math' as math;
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:equatable/equatable.dart';
@@ -11,9 +14,9 @@ import '../../../../../core/services/cart_api_service.dart';
 import '../../../../../core/services/user_profile_service.dart';
 import '../../../../../core/services/geocoding_service.dart';
 import '../../../../../core/services/realtime_notification_service.dart';
+import '../../../../../core/services/voucher_service.dart';
 import '../../../../../core/widgets/cart_badge_icon.dart';
 import '../../../cart/domain/usecases/cart_usecases.dart';
-import 'dart:async';
 
 part 'payment_state.dart';
 
@@ -25,6 +28,7 @@ class PaymentCubit extends Cubit<PaymentState> {
   final AddToCartUseCase? _addToCartUseCase;
   final CheckoutCartUseCase? _checkoutCartUseCase;
   final RealtimeNotificationService? _notificationService;
+  final VoucherService _voucherService;
   Timer? _debounce;
   PaymentMethod _selectedPaymentMethod = PaymentMethod.cashOnDelivery;
   OrderSummary? _orderSummary;
@@ -39,6 +43,7 @@ class PaymentCubit extends Cubit<PaymentState> {
     AddToCartUseCase? addToCartUseCase,
     CheckoutCartUseCase? checkoutCartUseCase,
     RealtimeNotificationService? notificationService,
+    VoucherService? voucherService,
   })  : _geocodingService = geocodingService ?? getIt<GeocodingService>(),
         _vnpayService = vnpayService ??
             (isDependencyRegistered<VNPayService>()
@@ -66,6 +71,10 @@ class PaymentCubit extends Cubit<PaymentState> {
             (isDependencyRegistered<RealtimeNotificationService>()
                 ? getIt<RealtimeNotificationService>()
                 : null),
+        _voucherService = voucherService ??
+            (isDependencyRegistered<VoucherService>()
+                ? getIt<VoucherService>()
+                : VoucherService()),
         super(PaymentInitial());
 
   /// Tải thông tin đơn hàng
@@ -100,6 +109,16 @@ class PaymentCubit extends Cubit<PaymentState> {
       _orderSummary = await _attachUserInfo(_orderSummary!);
       if (isClosed) return;
 
+      // Phí ship mặc định nội vùng 12.000đ cho giao tận nơi
+      final initialShipping = 12000.0;
+      _orderSummary = _orderSummary!.copyWith(
+        deliveryFee: initialShipping,
+        total: _orderSummary!.subtotal + initialShipping,
+      );
+
+      final vouchers = await _voucherService.getAvailableVouchers();
+      if (isClosed) return;
+
       if (AppConfig.enableApiLogging) {
         AppLogger.info('✅ [PAYMENT] Tải thành công thông tin đơn hàng');
         AppLogger.info('💰 [PAYMENT] Tổng tiền: ${_orderSummary!.total}đ');
@@ -116,6 +135,7 @@ class PaymentCubit extends Cubit<PaymentState> {
         selectedPaymentMethod: _selectedPaymentMethod,
         orderCode: _maDonHang,
         timeSlotId: 'KG01', // Khung giờ hợp lệ đầu tiên (07:00 - 09:00)
+        availableVouchers: vouchers,
       ));
     } catch (e) {
       if (AppConfig.enableApiLogging) {
@@ -229,12 +249,16 @@ class PaymentCubit extends Cubit<PaymentState> {
 
     if (_orderSummary != null) {
       final currentState = state;
-      emit(PaymentLoaded(
-        orderSummary: _orderSummary!,
-        selectedPaymentMethod: _selectedPaymentMethod,
-        orderCode: _maDonHang,
-        timeSlotId: currentState is PaymentLoaded ? currentState.timeSlotId : 'KG01',
-      ));
+      if (currentState is PaymentLoaded) {
+        emit(currentState.copyWith(selectedPaymentMethod: _selectedPaymentMethod));
+      } else {
+        emit(PaymentLoaded(
+          orderSummary: _orderSummary!,
+          selectedPaymentMethod: _selectedPaymentMethod,
+          orderCode: _maDonHang,
+          timeSlotId: 'KG01',
+        ));
+      }
     }
   }
 
@@ -295,20 +319,162 @@ class PaymentCubit extends Cubit<PaymentState> {
     });
   }
 
-  /// Chọn một gợi ý địa chỉ
+  /// Chọn một gợi ý địa chỉ & tự tính phí giao hàng nếu có tọa độ
   void selectAddressSuggestion(MapSuggestion suggestion) {
     if (_orderSummary != null) {
-      _orderSummary = _orderSummary!.copyWith(
-        deliveryAddress: suggestion.displayName,
-      );
-      
       final currentState = state;
-      if (currentState is PaymentLoaded) {
-        emit(currentState.copyWith(
-          orderSummary: _orderSummary!,
-          addressSuggestions: [],
-        ));
-      }
+      final isPickup = currentState is PaymentLoaded &&
+          currentState.deliveryMode == DeliveryMode.marketPickup;
+      final marketCoord =
+          _resolveMarketCoord(currentState is PaymentLoaded ? currentState.selectedPickupMarket : '');
+      final distanceKm = (suggestion.lat != 0 || suggestion.lon != 0)
+          ? GeocodingService.calculateDistanceKm(
+              marketCoord.$2,
+              marketCoord.$3,
+              suggestion.lat,
+              suggestion.lon,
+            )
+          : _orderSummary!.distanceKm;
+      final fee = GeocodingService.calculateShippingFee(
+        distanceKm: distanceKm ?? 1.5,
+        isMarketPickup: isPickup,
+      );
+
+      _recalculateSummary(
+        currentState is PaymentLoaded ? currentState : null,
+        deliveryAddress: suggestion.displayName,
+        deliveryFee: fee,
+        distanceKm: distanceKm,
+        deliveryLat: suggestion.lat != 0 ? suggestion.lat : null,
+        deliveryLng: suggestion.lon != 0 ? suggestion.lon : null,
+        clearSuggestions: true,
+      );
+    }
+  }
+
+  /// Cập nhật vị trí ghim trực tiếp từ bản đồ OpenStreetMap
+  void setMapDeliveryLocation({
+    required String address,
+    required double lat,
+    required double lng,
+    required double distanceKm,
+    required double shippingFee,
+  }) {
+    final currentState = state;
+    final loaded = currentState is PaymentLoaded ? currentState : null;
+    final effectiveFee =
+        loaded?.deliveryMode == DeliveryMode.marketPickup ? 0.0 : shippingFee;
+    _recalculateSummary(
+      loaded,
+      deliveryAddress: address,
+      deliveryFee: effectiveFee,
+      distanceKm: distanceKm,
+      deliveryLat: lat,
+      deliveryLng: lng,
+      clearSuggestions: true,
+    );
+  }
+
+  /// Áp dụng hoặc bỏ chọn Voucher giảm giá
+  void applyVoucher(VoucherEntity? voucher) {
+    final currentState = state;
+    if (currentState is! PaymentLoaded || _orderSummary == null) return;
+    _recalculateSummary(
+      currentState,
+      voucher: voucher,
+      clearVoucher: voucher == null,
+    );
+  }
+
+  Future<bool> applyVoucherCode(String code) async {
+    final found = await _voucherService.findVoucherByCode(code);
+    if (found == null) return false;
+    applyVoucher(found);
+    return true;
+  }
+
+  (String, double, double) _resolveMarketCoord(String marketLabel) {
+    if (marketLabel.contains('Chợ Hàn')) {
+      final m = kMarketCoordinates['DN01']!;
+      return ('DN01', m.lat, m.lng);
+    }
+    if (marketLabel.contains('Bắc Mỹ An')) {
+      final m = kMarketCoordinates['DN02']!;
+      return ('DN02', m.lat, m.lng);
+    }
+    final m = kMarketCoordinates['C01']!;
+    return ('C01', m.lat, m.lng);
+  }
+
+  void _recalculateSummary(
+    PaymentLoaded? loaded, {
+    String? deliveryAddress,
+    double? deliveryFee,
+    double? distanceKm,
+    double? deliveryLat,
+    double? deliveryLng,
+    VoucherEntity? voucher,
+    bool clearVoucher = false,
+    bool clearSuggestions = false,
+    DeliveryMode? overrideDeliveryMode,
+    String? overridePickupMarket,
+  }) {
+    final summary = _orderSummary;
+    if (summary == null) return;
+
+    final effectiveMode =
+        overrideDeliveryMode ?? loaded?.deliveryMode ?? DeliveryMode.homeDelivery;
+    final effectiveVoucher = clearVoucher ? null : (voucher ?? loaded?.appliedVoucher);
+    final nextFee = effectiveMode == DeliveryMode.marketPickup
+        ? 0.0
+        : (deliveryFee ??
+            (summary.distanceKm != null
+                ? GeocodingService.calculateShippingFee(
+                    distanceKm: summary.distanceKm!,
+                    isMarketPickup: false,
+                  )
+                : (summary.deliveryFee > 0 ? summary.deliveryFee : 12000.0)));
+
+    final nextDiscount = effectiveVoucher != null
+        ? VoucherService.calculateDiscount(
+            effectiveVoucher,
+            subtotal: summary.subtotal,
+            deliveryFee: nextFee,
+          )
+        : 0.0;
+    final nextTotal = math.max(0.0, summary.subtotal + nextFee - nextDiscount);
+
+    _orderSummary = summary.copyWith(
+      deliveryAddress: deliveryAddress ?? summary.deliveryAddress,
+      deliveryFee: nextFee,
+      discountAmount: nextDiscount,
+      voucherCode: effectiveVoucher?.code,
+      clearVoucher: effectiveVoucher == null,
+      distanceKm: distanceKm ?? summary.distanceKm,
+      deliveryLat: deliveryLat ?? summary.deliveryLat,
+      deliveryLng: deliveryLng ?? summary.deliveryLng,
+      total: nextTotal,
+    );
+
+    if (loaded != null) {
+      emit(loaded.copyWith(
+        orderSummary: _orderSummary!,
+        deliveryMode: effectiveMode,
+        selectedPickupMarket:
+            overridePickupMarket ?? loaded.selectedPickupMarket,
+        appliedVoucher: effectiveVoucher,
+        clearAppliedVoucher: effectiveVoucher == null,
+        addressSuggestions:
+            clearSuggestions ? const [] : loaded.addressSuggestions,
+      ));
+    } else {
+      emit(PaymentLoaded(
+        orderSummary: _orderSummary!,
+        selectedPaymentMethod: _selectedPaymentMethod,
+        orderCode: _maDonHang,
+        deliveryMode: effectiveMode,
+        appliedVoucher: effectiveVoucher,
+      ));
     }
   }
 
@@ -344,7 +510,7 @@ class PaymentCubit extends Cubit<PaymentState> {
   void selectDeliveryMode(DeliveryMode mode) {
     final currentState = state;
     if (currentState is PaymentLoaded) {
-      emit(currentState.copyWith(deliveryMode: mode));
+      _recalculateSummary(currentState, overrideDeliveryMode: mode);
     }
   }
 
@@ -352,7 +518,7 @@ class PaymentCubit extends Cubit<PaymentState> {
   void selectPickupMarket(String market) {
     final currentState = state;
     if (currentState is PaymentLoaded) {
-      emit(currentState.copyWith(selectedPickupMarket: market));
+      _recalculateSummary(currentState, overridePickupMarket: market);
     }
   }
 
@@ -820,33 +986,41 @@ class PaymentCubit extends Cubit<PaymentState> {
           AppLogger.info('💳 [PAYMENT] Recipient: $recipient');
         }
 
-        // Gọi CheckoutUseCase (Firestore) hoặc fallback REST checkout COD
+        // Gọi CheckoutUseCase (Firestore) hoặc fallback REST checkout (COD / VietQR)
+        final isVietQr = _selectedPaymentMethod == PaymentMethod.vietqr;
+        final backendPayMethod = isVietQr ? 'vietqr' : 'tien_mat';
         final effectiveSlotId = loadedBefore?.timeSlotId ?? 'KG01';
+        final marketInfo =
+            _resolveMarketCoord(loadedBefore?.selectedPickupMarket ?? '');
         final String orderId;
         if (FirebaseBootstrap.isInitialized && _checkoutCartUseCase != null) {
           orderId = await _checkoutCartUseCase.callWithDetails(
             selectedItems: selectedItems,
-            paymentMethod: 'tien_mat',
+            paymentMethod: backendPayMethod,
             deliveryAddress: address,
             recipient: recipient,
             timeSlotId: effectiveSlotId,
+            deliveryFee: _orderSummary?.deliveryFee ?? 0,
+            discountAmount: _orderSummary?.discountAmount ?? 0,
+            voucherCode: _orderSummary?.voucherCode,
+            deliveryLat: _orderSummary?.deliveryLat,
+            deliveryLng: _orderSummary?.deliveryLng,
+            distanceKm: _orderSummary?.distanceKm,
+            marketId: marketInfo.$1,
+            marketName: loadedBefore?.selectedPickupMarket ?? 'Chợ Bến Thành',
+            deliveryMode: loadedBefore?.deliveryMode.name ?? 'homeDelivery',
           );
+          if (_orderSummary?.voucherCode != null) {
+            await _voucherService.markVoucherUsed(_orderSummary!.voucherCode!);
+          }
         } else {
           final checkoutResponse = await _cartApiService.checkout(
             selectedItems: selectedItems,
-            paymentMethod: 'tien_mat',
+            paymentMethod: isVietQr ? 'chuyen_khoan' : 'tien_mat',
             recipient: recipient,
             deliveryAddress: address,
             timeSlotId: effectiveSlotId,
           );
-
-          if (AppConfig.enableApiLogging) {
-            AppLogger.info('📦 [PAYMENT] Checkout response:');
-            AppLogger.info('   success: ${checkoutResponse.success}');
-            AppLogger.info('   maDonHang: "${checkoutResponse.maDonHang}"');
-            AppLogger.info('   maThanhToan: "${checkoutResponse.maThanhToan}"');
-            AppLogger.info('   tongTien: ${checkoutResponse.tongTien}');
-          }
 
           if (!checkoutResponse.success || checkoutResponse.maDonHang.isEmpty) {
             throw Exception('Checkout failed: Không nhận được mã đơn hàng');
@@ -858,6 +1032,31 @@ class PaymentCubit extends Cubit<PaymentState> {
 
         _maDonHang = orderId;
         refreshCartBadge();
+
+        if (isVietQr) {
+          final amount = (_orderSummary?.total ?? 0).round();
+          final shortCode = orderId.length > 8
+              ? orderId.substring(orderId.length - 8).toUpperCase()
+              : orderId.toUpperCase();
+          final content = 'DNGO $shortCode';
+          const bankBin = '970422'; // MB Bank
+          const accountNo = '0901234567';
+          const accountName = 'DNGO MARKET';
+          final qrUrl =
+              'https://img.vietqr.io/image/$bankBin-$accountNo-compact2.png?amount=$amount&addInfo=${Uri.encodeComponent(content)}&accountName=${Uri.encodeComponent(accountName)}';
+          emit(PaymentPendingVietQR(
+            orderId: orderId,
+            amount: amount.toDouble(),
+            qrUrl: qrUrl,
+            transferContent: content,
+            bankLabel: 'MB Bank (VietQR)',
+            accountNumber: accountNo,
+            accountName: accountName,
+            orderSummary: _orderSummary!,
+          ));
+          return;
+        }
+
         final shortOrderId = orderId.length > 8
             ? orderId.substring(orderId.length - 6)
             : orderId;
@@ -870,11 +1069,6 @@ class PaymentCubit extends Cubit<PaymentState> {
           orderId: orderId,
           playSound: false,
         );
-
-        if (AppConfig.enableApiLogging) {
-          AppLogger.info('🎉 [PAYMENT] Đặt hàng COD thành công!');
-          AppLogger.info('📝 [PAYMENT] Mã đơn hàng: $orderId');
-        }
 
         emit(PaymentSuccess(
           message: 'Đặt hàng thành công! Thanh toán khi nhận hàng.',
@@ -893,6 +1087,36 @@ class PaymentCubit extends Cubit<PaymentState> {
     }
   }
 
+  /// Khách xác nhận đã chuyển khoản VietQR
+  Future<void> confirmVietQrTransferred(String orderId) async {
+    if (FirebaseBootstrap.isInitialized) {
+      try {
+        await FirebaseFirestore.instance.collection('orders').doc(orderId).update({
+          'paymentStatus': 'cho_xac_nhan_ck',
+          'vietQrRef': 'DNGO ${orderId.toUpperCase()}',
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      } catch (e) {
+        debugPrint('⚠️ [VIETQR] Không thể cập nhật paymentStatus: $e');
+      }
+    }
+
+    _notificationService?.pushLocalNotification(
+      title: 'Đã ghi nhận chuyển khoản VietQR',
+      body: 'Đơn hàng đang chờ tiểu thương đối soát & chuẩn bị hàng.',
+      type: 'order_status',
+      orderId: orderId,
+      playSound: false,
+    );
+
+    if (!isClosed) {
+      emit(PaymentSuccess(
+        message: 'Đã ghi nhận chuyển khoản VietQR! Sạp sẽ đối soát và chuẩn bị đơn ngay.',
+        orderId: orderId,
+      ));
+    }
+  }
+
   /// Get phương thức thanh toán đã chọn
   PaymentMethod get selectedPaymentMethod => _selectedPaymentMethod;
 
@@ -901,6 +1125,8 @@ class PaymentCubit extends Cubit<PaymentState> {
     switch (method) {
       case PaymentMethod.cashOnDelivery:
         return 'Thanh toán khi giao';
+      case PaymentMethod.vietqr:
+        return 'Chuyển khoản VietQR';
       case PaymentMethod.vnpay:
         return 'VNpay';
     }

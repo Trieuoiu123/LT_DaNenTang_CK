@@ -86,6 +86,19 @@ class SellerOrderCubit extends Cubit<SellerOrderState> {
     emit(state.copyWith(selectedTab: tab));
   }
 
+  /// Xác nhận đã nhận tiền chuyển khoản VietQR
+  Future<bool> confirmVietQrPayment(String orderId) async {
+    try {
+      final ok = await _orderService.confirmVietQrPayment(orderId);
+      if (ok) {
+        await loadOrders();
+      }
+      return ok;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Xác nhận đơn hàng và trả về response
   Future<ConfirmOrderResult?> confirmOrder(String orderId) async {
     try {

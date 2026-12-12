@@ -62,6 +62,11 @@ class ShipperOrderModel extends ShipperOrderEntity {
     super.timeline,
     super.shipperId,
     super.deliveryNote,
+    super.shipperLat,
+    super.shipperLng,
+    super.deliveryLat,
+    super.deliveryLng,
+    super.proofImageUrl,
     super.createdAt,
   });
 
@@ -129,6 +134,10 @@ class ShipperOrderModel extends ShipperOrderEntity {
             OrderTimelineEventEntity.fromMap(Map<String, dynamic>.from(e)))
         .toList();
 
+    final shipperLoc = json['shipperLocation'] is Map
+        ? Map<String, dynamic>.from(json['shipperLocation'] as Map)
+        : null;
+
     return ShipperOrderModel(
       orderId: (id ?? json['orderId'] ?? '').toString(),
       marketId: (json['marketId'] ?? 'C01').toString(),
@@ -157,6 +166,11 @@ class ShipperOrderModel extends ShipperOrderEntity {
       ),
       shipperId: json['shipperId']?.toString(),
       deliveryNote: json['deliveryNote']?.toString(),
+      shipperLat: (shipperLoc?['lat'] ?? json['shipperLat'] as num?)?.toDouble(),
+      shipperLng: (shipperLoc?['lng'] ?? json['shipperLng'] as num?)?.toDouble(),
+      deliveryLat: (json['deliveryLat'] as num?)?.toDouble(),
+      deliveryLng: (json['deliveryLng'] as num?)?.toDouble(),
+      proofImageUrl: json['proofImageUrl']?.toString(),
       createdAt: createdAt,
     );
   }
@@ -191,6 +205,11 @@ class ShipperOrderModel extends ShipperOrderEntity {
       'timeline': timeline.map((e) => e.toMap()).toList(),
       'shipperId': shipperId,
       'deliveryNote': deliveryNote,
+      if (shipperLat != null) 'shipperLat': shipperLat,
+      if (shipperLng != null) 'shipperLng': shipperLng,
+      if (deliveryLat != null) 'deliveryLat': deliveryLat,
+      if (deliveryLng != null) 'deliveryLng': deliveryLng,
+      if (proofImageUrl != null) 'proofImageUrl': proofImageUrl,
       'createdAt': createdAt?.toIso8601String(),
     };
   }

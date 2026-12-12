@@ -124,6 +124,15 @@ class CheckoutCartUseCase
     String? deliveryAddress,
     Map<String, dynamic>? recipient,
     String? timeSlotId,
+    double deliveryFee = 0,
+    double discountAmount = 0,
+    String? voucherCode,
+    double? deliveryLat,
+    double? deliveryLng,
+    double? distanceKm,
+    String? marketId,
+    String? marketName,
+    String? deliveryMode,
   }) {
     return _repository.checkout(
       selectedItems: selectedItems,
@@ -131,6 +140,15 @@ class CheckoutCartUseCase
       deliveryAddress: deliveryAddress,
       recipient: recipient,
       timeSlotId: timeSlotId,
+      deliveryFee: deliveryFee,
+      discountAmount: discountAmount,
+      voucherCode: voucherCode,
+      deliveryLat: deliveryLat,
+      deliveryLng: deliveryLng,
+      distanceKm: distanceKm,
+      marketId: marketId,
+      marketName: marketName,
+      deliveryMode: deliveryMode,
     );
   }
 }

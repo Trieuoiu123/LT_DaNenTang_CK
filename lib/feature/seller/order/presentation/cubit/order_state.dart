@@ -57,6 +57,7 @@ class SellerOrder extends Equatable {
   final double amount;
   final OrderStatus status;
   final String paymentMethod;
+  final String paymentStatus;
   final bool isPaid;
 
   const SellerOrder({
@@ -70,6 +71,7 @@ class SellerOrder extends Equatable {
     required this.amount,
     required this.status,
     required this.paymentMethod,
+    this.paymentStatus = 'chua_thanh_toan',
     required this.isPaid,
   });
 
@@ -92,6 +94,7 @@ class SellerOrder extends Equatable {
       amount: model.tongTien,
       status: parseOrderStatus(model.tinhTrangDonHang),
       paymentMethod: model.thanhToan?.hinhThucText ?? '',
+      paymentStatus: model.thanhToan?.tinhTrangThanhToan ?? 'chua_thanh_toan',
       isPaid: model.thanhToan?.daThanhToan ?? false,
     );
   }
@@ -113,7 +116,7 @@ class SellerOrder extends Equatable {
   }
 
   @override
-  List<Object?> get props => [id, orderId, customerName, customerPhone, customerAddress, orderTime, products, amount, status, paymentMethod, isPaid];
+  List<Object?> get props => [id, orderId, customerName, customerPhone, customerAddress, orderTime, products, amount, status, paymentMethod, paymentStatus, isPaid];
 }
 
 class SellerOrderState extends Equatable {

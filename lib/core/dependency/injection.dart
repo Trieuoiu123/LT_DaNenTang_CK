@@ -7,7 +7,12 @@ import '../offline/desktop_sqflite_initializer.dart';
 import '../offline/local_database_service.dart';
 import '../offline/sync_manager.dart';
 import '../services/api_service.dart';
+import '../services/cloud_image_upload_service.dart';
+import '../services/dispute_service.dart';
+import '../services/favorite_stall_service.dart';
+import '../services/flash_sale_service.dart';
 import '../services/local_storage_service.dart';
+import '../services/voucher_service.dart';
 import '../services/auth/auth_service.dart';
 import '../services/category_service.dart';
 import '../services/mon_an_service.dart';
@@ -223,6 +228,15 @@ Future<void> initDependencies() async {
   getIt.registerLazySingleton<RevenueService>(
     () => RevenueService(apiService: apiService),
   );
+  getIt.registerLazySingleton<CloudImageUploadService>(
+    () => CloudImageUploadService(dio: apiService.dio),
+  );
+  getIt.registerLazySingleton<FlashSaleService>(() => FlashSaleService());
+  getIt.registerLazySingleton<VoucherService>(() => VoucherService());
+  getIt.registerLazySingleton<FavoriteStallService>(
+    () => FavoriteStallService(),
+  );
+  getIt.registerLazySingleton<DisputeService>(() => DisputeService());
 
   // ==================== DataSources ====================
   getIt.registerLazySingleton<LocalIngredientDataSource>(

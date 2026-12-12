@@ -148,10 +148,26 @@ class FirebaseShipperDataSource {
     return ShipperOrderModel.fromJson(updated.data() ?? {}, id: updated.id);
   }
 
+  Future<void> updateShipperLocation({
+    required String orderId,
+    required double lat,
+    required double lng,
+  }) async {
+    await _firestore.collection('orders').doc(orderId).update({
+      'shipperLocation': {
+        'lat': lat,
+        'lng': lng,
+        'updatedAt': FieldValue.serverTimestamp(),
+      },
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
   Future<ShipperOrderModel> completeDelivery({
     required String orderId,
     required bool codCollected,
     String note = '',
+    String? proofImageUrl,
   }) async {
     final docRef = _firestore.collection('orders').doc(orderId);
     final nowIso = DateTime.now().toIso8601String();
@@ -160,6 +176,8 @@ class FirebaseShipperDataSource {
       'codCollected': codCollected,
       if (codCollected) 'paymentStatus': 'da_thanh_toan',
       'deliveryNote': note,
+      if (proofImageUrl != null && proofImageUrl.isNotEmpty)
+        'proofImageUrl': proofImageUrl,
       'updatedAt': FieldValue.serverTimestamp(),
       'timeline': FieldValue.arrayUnion([
         {

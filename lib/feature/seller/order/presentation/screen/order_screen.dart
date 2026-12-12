@@ -393,9 +393,65 @@ class _SellerOrderViewState extends State<SellerOrderView> {
                   const SizedBox(height: 4),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(color: order.isPaid ? const Color(0xFFD1FAE5) : const Color(0xFFFEE2E2), borderRadius: BorderRadius.circular(4)),
-                    child: Text(order.isPaid ? 'Đã thanh toán' : 'Chưa thanh toán', style: TextStyle(fontFamily: 'Inter', fontSize: 11, fontWeight: FontWeight.w500, color: order.isPaid ? const Color(0xFF059669) : const Color(0xFFDC2626))),
+                    decoration: BoxDecoration(
+                      color: order.isPaid
+                          ? const Color(0xFFD1FAE5)
+                          : (order.paymentStatus == 'cho_xac_nhan_ck'
+                              ? AppColors.accentOrangeSoft
+                              : const Color(0xFFFEE2E2)),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(
+                      order.isPaid
+                          ? 'Đã thanh toán'
+                          : (order.paymentStatus == 'cho_xac_nhan_ck'
+                              ? 'Khách đã CK VietQR — chờ xác nhận'
+                              : 'Chưa thanh toán'),
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: order.isPaid
+                            ? const Color(0xFF059669)
+                            : (order.paymentStatus == 'cho_xac_nhan_ck'
+                                ? AppColors.accentOrange
+                                : const Color(0xFFDC2626)),
+                      ),
+                    ),
                   ),
+                  if (!order.isPaid && order.paymentStatus == 'cho_xac_nhan_ck') ...[
+                    const SizedBox(height: 6),
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        final ok = await context
+                            .read<SellerOrderCubit>()
+                            .confirmVietQrPayment(order.orderId);
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              ok
+                                  ? 'Đã xác nhận nhận tiền VietQR cho đơn ${order.orderId}'
+                                  : 'Không thể xác nhận chuyển khoản lúc này',
+                            ),
+                            backgroundColor:
+                                ok ? AppColors.primaryLight : Colors.red,
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.verified_outlined, size: 15),
+                      label: const Text('Xác nhận đã nhận tiền',
+                          style: TextStyle(fontSize: 12)),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.primaryLight,
+                        side: const BorderSide(color: AppColors.primaryLight),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 4),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                    ),
+                  ],
                 ],
               ),
               Column(

@@ -81,7 +81,13 @@ void main() {
       expect(cubit.state, isA<PaymentLoaded>());
       final loaded = cubit.state as PaymentLoaded;
       expect(loaded.orderSummary.subtotal, 200000);
-      expect(loaded.orderSummary.total, 200000);
+      expect(loaded.orderSummary.deliveryFee, 12000);
+      expect(loaded.orderSummary.total, 212000);
+
+      cubit.selectDeliveryMode(DeliveryMode.marketPickup);
+      final pickupState = cubit.state as PaymentLoaded;
+      expect(pickupState.orderSummary.deliveryFee, 0);
+      expect(pickupState.orderSummary.total, 200000);
 
       cubit.selectPaymentMethod(PaymentMethod.vnpay);
       expect(

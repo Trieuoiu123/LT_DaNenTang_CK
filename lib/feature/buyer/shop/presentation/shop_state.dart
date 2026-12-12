@@ -102,6 +102,7 @@ class ShopInfo {
   final String viTri;
   final DateTime? ngayDangKy;
   final ShopChoInfo? cho;
+  final bool isOpen;
 
   const ShopInfo({
     required this.shopId,
@@ -113,6 +114,7 @@ class ShopInfo {
     this.viTri = '',
     this.ngayDangKy,
     this.cho,
+    this.isOpen = true,
   });
 }
 

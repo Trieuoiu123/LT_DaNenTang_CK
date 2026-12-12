@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/dependency/injection.dart';
+import '../../../../core/services/favorite_stall_service.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/buyer_loading.dart';
 import 'shop_cubit.dart';
 import '../../../../core/utils/price_formatter.dart';
@@ -19,10 +22,41 @@ class ShopPage extends StatefulWidget {
 }
 
 class _ShopPageState extends State<ShopPage> {
+  bool _isFavoriteStall = false;
+  late final FavoriteStallService _favoriteService =
+      isDependencyRegistered<FavoriteStallService>()
+          ? getIt<FavoriteStallService>()
+          : FavoriteStallService();
+
   @override
   void initState() {
     super.initState();
     context.read<ShopCubit>().loadShop(widget.shopId);
+    _loadFavorite();
+  }
+
+  Future<void> _loadFavorite() async {
+    final fav = await _favoriteService.isFavorite(widget.shopId);
+    if (mounted) {
+      setState(() => _isFavoriteStall = fav);
+    }
+  }
+
+  Future<void> _toggleFavorite(String shopName) async {
+    final nowFav = await _favoriteService.toggleFavoriteStall(widget.shopId);
+    if (!mounted) return;
+    setState(() => _isFavoriteStall = nowFav);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          nowFav
+              ? 'Đã thêm "$shopName" vào Sạp ruột!'
+              : 'Đã bỏ "$shopName" khỏi Sạp ruột.',
+        ),
+        backgroundColor: nowFav ? AppColors.primaryLight : Colors.grey.shade700,
+        duration: const Duration(seconds: 1),
+      ),
+    );
   }
 
   @override
@@ -90,11 +124,59 @@ class _ShopPageState extends State<ShopPage> {
           ),
           actions: [
             IconButton(
-              icon: const Icon(Icons.share_outlined, color: Colors.black),
-              onPressed: () {},
+              icon: Icon(
+                _isFavoriteStall ? Icons.favorite : Icons.favorite_border,
+                color: _isFavoriteStall ? const Color(0xFFE11D48) : Colors.black,
+              ),
+              tooltip: 'Lưu Sạp ruột',
+              onPressed: () => _toggleFavorite(state.shopInfo.shopName),
+            ),
+            IconButton(
+              icon: const Icon(Icons.chat_bubble_outline, color: Colors.black),
+              tooltip: 'Hỏi sạp',
+              onPressed: () => Navigator.pushNamed(
+                context,
+                RouteName.chat,
+                arguments: {
+                  'stallId': state.shopInfo.shopId,
+                  'stallName': state.shopInfo.shopName,
+                },
+              ),
             ),
           ],
         ),
+
+        if (!state.shopInfo.isOpen)
+          SliverToBoxAdapter(
+            child: Container(
+              margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.accentOrangeSoft,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: AppColors.accentOrange.withValues(alpha: 0.4),
+                ),
+              ),
+              child: const Row(
+                children: [
+                  Icon(Icons.pause_circle_outline,
+                      color: AppColors.accentOrange),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Sạp đang tạm nghỉ hoặc hết hàng trong buổi. Bạn có thể bấm Tim lưu sạp hoặc nhắn Hỏi sạp trước!',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.accentOrange,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
 
         // Shop header với banner và avatar
         SliverToBoxAdapter(
@@ -134,10 +216,12 @@ class _ShopPageState extends State<ShopPage> {
             delegate: SliverChildBuilderDelegate(
               (context, index) {
                 final product = state.products[index];
+                final isOpen = state.shopInfo.isOpen;
                 return IngredientGridCard(
                   name: product.productName,
                   price: PriceFormatter.formatPrice(product.price),
                   imagePath: product.productImage,
+                  isShopOpen: isOpen,
                   onTap: () {
                     Navigator.pushNamed(
                       context,
@@ -148,39 +232,44 @@ class _ShopPageState extends State<ShopPage> {
                       },
                     );
                   },
-                  onAddToCart: () async {
-                    final success = await context
-                        .read<ShopCubit>()
-                        .addToCart(product.productId, 1);
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(success
-                              ? 'Đã thêm ${product.productName} vào giỏ'
-                              : 'Không thể thêm vào giỏ hàng'),
-                          backgroundColor:
-                              success ? const Color(0xFF00B40F) : Colors.red,
-                          duration: const Duration(seconds: 1),
-                        ),
-                      );
-                    }
-                  },
-                  onBuyNow: () {
-                    // Navigate to payment with buy now
-                    Navigator.pushNamed(
-                      context,
-                      RouteName.payment,
-                      arguments: {
-                        'isBuyNow': true,
-                        'maNguyenLieu': product.productId,
-                        'tenNguyenLieu': product.productName,
-                        'maGianHang': product.shopId,
-                        'hinhAnh': product.productImage,
-                        'gia': product.price.toString(),
-                        'soLuong': 1,
-                      },
-                    );
-                  },
+                  onAddToCart: !isOpen
+                      ? null
+                      : () async {
+                          final success = await context
+                              .read<ShopCubit>()
+                              .addToCart(product.productId, 1);
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(success
+                                    ? 'Đã thêm ${product.productName} vào giỏ'
+                                    : 'Không thể thêm vào giỏ hàng'),
+                                backgroundColor: success
+                                    ? const Color(0xFF00B40F)
+                                    : Colors.red,
+                                duration: const Duration(seconds: 1),
+                              ),
+                            );
+                          }
+                        },
+                  onBuyNow: !isOpen
+                      ? null
+                      : () {
+                          // Navigate to payment with buy now
+                          Navigator.pushNamed(
+                            context,
+                            RouteName.payment,
+                            arguments: {
+                              'isBuyNow': true,
+                              'maNguyenLieu': product.productId,
+                              'tenNguyenLieu': product.productName,
+                              'maGianHang': product.shopId,
+                              'hinhAnh': product.productImage,
+                              'gia': product.price.toString(),
+                              'soLuong': 1,
+                            },
+                          );
+                        },
                 );
               },
               childCount: state.products.length,

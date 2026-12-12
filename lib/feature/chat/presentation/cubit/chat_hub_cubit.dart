@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/dependency/injection.dart';
 import '../../domain/entities/chat_entities.dart';
+import '../../domain/repositories/chat_repository.dart';
 import '../../domain/usecases/chat_usecases.dart';
 import 'chat_hub_state.dart';
 
@@ -11,6 +12,7 @@ class ChatHubCubit extends Cubit<ChatHubState> {
   final WatchChatRoomsUseCase _watchRoomsUseCase;
   final WatchChatMessagesUseCase _watchMessagesUseCase;
   final SendChatMessageUseCase _sendMessageUseCase;
+  final ChatRepository? _chatRepository;
 
   StreamSubscription<List<ChatRoomEntity>>? _roomsSub;
   StreamSubscription<List<ChatMessageEntity>>? _messagesSub;
@@ -21,6 +23,7 @@ class ChatHubCubit extends Cubit<ChatHubState> {
     WatchChatRoomsUseCase? watchRoomsUseCase,
     WatchChatMessagesUseCase? watchMessagesUseCase,
     SendChatMessageUseCase? sendMessageUseCase,
+    ChatRepository? chatRepository,
   })  : _getBackendStatusUseCase =
             getBackendStatusUseCase ?? getIt<GetChatBackendStatusUseCase>(),
         _getCurrentUserIdUseCase =
@@ -31,6 +34,10 @@ class ChatHubCubit extends Cubit<ChatHubState> {
             watchMessagesUseCase ?? getIt<WatchChatMessagesUseCase>(),
         _sendMessageUseCase =
             sendMessageUseCase ?? getIt<SendChatMessageUseCase>(),
+        _chatRepository = chatRepository ??
+            (isDependencyRegistered<ChatRepository>()
+                ? getIt<ChatRepository>()
+                : null),
         super(const ChatHubState());
 
   void initialize() {
@@ -122,18 +129,52 @@ class ChatHubCubit extends Cubit<ChatHubState> {
     ));
   }
 
-  Future<void> sendMessage(String text) async {
+  Future<void> openStallConversation({
+    required String stallId,
+    required String stallName,
+    String? sellerUid,
+    Map<String, dynamic>? initialProductCard,
+  }) async {
+    if (_chatRepository == null) return;
+    try {
+      final room = await _chatRepository.openOrCreateStallRoom(
+        stallId: stallId,
+        stallName: stallName,
+        sellerUid: sellerUid,
+        initialProductCard: initialProductCard,
+      );
+      if (!isClosed) {
+        selectRoom(room);
+      }
+    } catch (e) {
+      if (!isClosed) {
+        emit(state.copyWith(errorMessage: 'Không thể mở chat với sạp: $e'));
+      }
+    }
+  }
+
+  Future<void> sendMessage(
+    String text, {
+    String? imageUrl,
+    Map<String, dynamic>? productCard,
+  }) async {
     final trimmed = text.trim();
     final roomId = state.selectedRoomId;
     final uid = state.currentUserId;
-    if (trimmed.isEmpty || roomId == null || uid == null) return;
+    if ((trimmed.isEmpty && (imageUrl == null || imageUrl.isEmpty)) ||
+        roomId == null ||
+        uid == null) {
+      return;
+    }
 
     try {
       await _sendMessageUseCase(
         SendChatMessageParams(
           roomId: roomId,
           senderId: uid,
-          text: trimmed,
+          text: trimmed.isNotEmpty ? trimmed : '[Hình ảnh]',
+          imageUrl: imageUrl,
+          productCard: productCard,
         ),
       );
     } catch (e) {

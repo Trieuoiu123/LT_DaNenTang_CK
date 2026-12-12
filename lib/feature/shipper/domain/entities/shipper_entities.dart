@@ -39,6 +39,11 @@ class ShipperOrderEntity {
   final List<OrderTimelineEventEntity> timeline;
   final String? shipperId;
   final String? deliveryNote;
+  final double? shipperLat;
+  final double? shipperLng;
+  final double? deliveryLat;
+  final double? deliveryLng;
+  final String? proofImageUrl;
   final DateTime? createdAt;
 
   const ShipperOrderEntity({
@@ -60,6 +65,11 @@ class ShipperOrderEntity {
     this.timeline = const [],
     this.shipperId,
     this.deliveryNote,
+    this.shipperLat,
+    this.shipperLng,
+    this.deliveryLat,
+    this.deliveryLng,
+    this.proofImageUrl,
     this.createdAt,
   });
 
@@ -75,6 +85,9 @@ class ShipperOrderEntity {
     List<OrderTimelineEventEntity>? timeline,
     String? shipperId,
     String? deliveryNote,
+    double? shipperLat,
+    double? shipperLng,
+    String? proofImageUrl,
   }) {
     return ShipperOrderEntity(
       orderId: orderId,
@@ -95,6 +108,11 @@ class ShipperOrderEntity {
       timeline: timeline ?? this.timeline,
       shipperId: shipperId ?? this.shipperId,
       deliveryNote: deliveryNote ?? this.deliveryNote,
+      shipperLat: shipperLat ?? this.shipperLat,
+      shipperLng: shipperLng ?? this.shipperLng,
+      deliveryLat: deliveryLat,
+      deliveryLng: deliveryLng,
+      proofImageUrl: proofImageUrl ?? this.proofImageUrl,
       createdAt: createdAt,
     );
   }

@@ -1,21 +1,50 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
+import '../config/firebase_bootstrap.dart';
 import '../dependency/injection.dart';
 import '../models/market_info_model.dart';
 import '../models/market_map_model.dart';
 import '../models/seller_list_model.dart';
 import 'api_service.dart';
 
-/// Service để quản lý thông tin chợ cho market manager
+/// Service để quản lý thông tin chợ & sơ đồ chợ (ưu tiên Cloud Firestore, fallback REST).
 class MarketManagerService {
-  final ApiService _apiService;
+  final ApiService? _apiService;
 
   MarketManagerService({ApiService? apiService})
-      : _apiService = apiService ?? getIt<ApiService>();
+      : _apiService = apiService ??
+            (isDependencyRegistered<ApiService>() ? getIt<ApiService>() : null);
 
-  /// Lấy thông tin chợ của market manager
-  Future<MarketInfoResponse> getMarketInfo() async {
+  bool get _useFirestore => FirebaseBootstrap.isInitialized;
+
+  /// Lấy thông tin chợ
+  Future<MarketInfoResponse> getMarketInfo({String marketId = 'C01'}) async {
+    if (_useFirestore) {
+      try {
+        final firestore = FirebaseFirestore.instance;
+        final doc = await firestore.collection('markets').doc(marketId).get();
+        if (doc.exists && doc.data() != null) {
+          final d = doc.data()!;
+          return MarketInfoResponse(
+            success: true,
+            data: MarketInfoModel.fromJson({
+              ...d,
+              'ma_cho': (d['ma_cho'] ?? doc.id).toString(),
+              'grid_rows': d['grid_rows'] ?? 10,
+              'grid_columns': d['grid_columns'] ?? 10,
+              'grid_cell_width': d['grid_cell_width'] ?? 100,
+              'grid_cell_height': d['grid_cell_height'] ?? 100,
+            }),
+          );
+        }
+      } catch (e) {
+        debugPrint('❌ [MARKET MANAGER Firestore] Error: $e');
+      }
+    }
+
     try {
-      final response = await _apiService.dio.get('/market-manager/market');
+      final dio = _apiService?.dio ?? getIt<ApiService>().dio;
+      final response = await dio.get('/market-manager/market');
       return MarketInfoResponse.fromJson(
         Map<String, dynamic>.from(response.data as Map),
       );
@@ -25,10 +54,99 @@ class MarketManagerService {
     }
   }
 
-  /// Lấy dữ liệu sơ đồ chợ
-  Future<MarketMapResponse> getMapData() async {
+  /// Lấy dữ liệu sơ đồ chợ (kèm danh sách gian hàng)
+  Future<MarketMapResponse> getMapData({String? marketId}) async {
+    if (_useFirestore) {
+      try {
+        final firestore = FirebaseFirestore.instance;
+        final targetMarketId = (marketId ?? '').isEmpty ? 'C01' : marketId!;
+        final marketDoc =
+            await firestore.collection('markets').doc(targetMarketId).get();
+
+        final Query<Map<String, dynamic>> stallsQuery =
+            (marketId != null && marketId.isNotEmpty)
+                ? firestore
+                    .collection('stalls')
+                    .where('ma_cho', isEqualTo: marketId)
+                : firestore.collection('stalls');
+        final stallsSnap = await stallsQuery.limit(120).get();
+
+        final md = marketDoc.data() ??
+            <String, dynamic>{
+              'ma_cho': targetMarketId,
+              'ten_cho': targetMarketId == 'DN01'
+                  ? 'Chợ Hàn'
+                  : (targetMarketId == 'DN02'
+                      ? 'Chợ Bắc Mỹ An'
+                      : 'Chợ Bến Thành'),
+              'dia_chi': 'Trung tâm thành phố',
+              'grid_rows': 6,
+              'grid_columns': 6,
+            };
+
+        final rows = (md['grid_rows'] as num?)?.toInt() ?? 6;
+        final cols = (md['grid_columns'] as num?)?.toInt() ?? 6;
+        final stores = <MapStoreInfo>[];
+
+        for (int i = 0; i < stallsSnap.docs.length; i++) {
+          final doc = stallsSnap.docs[i];
+          final d = doc.data();
+          final rawRow = (d['grid_row'] as num?)?.toInt();
+          final rawCol = (d['grid_col'] as num?)?.toInt();
+          // Firestore lưu 0-based trong seed_firestore hoặc 1-based khi Admin đặt;
+          // chuẩn hóa 1-based để MapStoreInfo hiển thị chính xác trong ô grid.
+          final gridRow = rawRow != null
+              ? (rawRow <= 0 ? rawRow + 1 : rawRow)
+              : ((i ~/ cols) + 1);
+          final gridCol = rawCol != null
+              ? (rawCol <= 0 ? rawCol + 1 : rawCol)
+              : ((i % cols) + 1);
+
+          stores.add(MapStoreInfo(
+            maGianHang: (d['ma_gian_hang'] ?? doc.id).toString(),
+            tenGianHang: (d['ten_gian_hang'] ?? 'Gian hàng DNGO').toString(),
+            viTri: d['vi_tri']?.toString(),
+            gridRow: gridRow,
+            gridCol: gridCol,
+            gridFloor: (d['grid_floor'] as num?)?.toInt() ?? 1,
+            hinhAnh: d['hinh_anh']?.toString(),
+            danhGiaTb: (d['danh_gia'] ?? d['rating'] as num?)?.toDouble(),
+            tinhTrang: (d['tinh_trang'] ?? 'dang_mo_cua').toString(),
+            maCho: (d['ma_cho'] ?? targetMarketId).toString(),
+            nguoiDung: StoreOwnerInfo(
+              maNguoiDung: (d['ownerId'] ?? '').toString(),
+              tenNguoiDung: (d['ownerName'] ?? 'Tiểu thương').toString(),
+              sdt: d['so_dien_thoai']?.toString(),
+            ),
+          ));
+        }
+
+        return MarketMapResponse(
+          success: true,
+          market: MapMarketInfo(
+            maCho: (md['ma_cho'] ?? targetMarketId).toString(),
+            tenCho: (md['ten_cho'] ?? 'Chợ Bến Thành').toString(),
+            diaChi: (md['dia_chi'] ?? '').toString(),
+            hinhAnh: md['hinh_anh']?.toString(),
+            gridRows: rows,
+            gridColumns: cols,
+          ),
+          grid: MapGridInfo(
+            cellWidth: (md['grid_cell_width'] as num?)?.toInt() ?? 100,
+            cellHeight: (md['grid_cell_height'] as num?)?.toInt() ?? 100,
+            rows: rows,
+            columns: cols,
+          ),
+          stores: stores,
+        );
+      } catch (e) {
+        debugPrint('❌ [MARKET MAP Firestore] Error: $e');
+      }
+    }
+
     try {
-      final response = await _apiService.dio.get('/market-manager/map');
+      final dio = _apiService?.dio ?? getIt<ApiService>().dio;
+      final response = await dio.get('/market-manager/map');
       return MarketMapResponse.fromJson(
         Map<String, dynamic>.from(response.data as Map),
       );
@@ -44,9 +162,29 @@ class MarketManagerService {
     required int gridCellHeight,
     required int gridColumns,
     required int gridRows,
+    String marketId = 'C01',
   }) async {
+    if (_useFirestore) {
+      try {
+        await FirebaseFirestore.instance
+            .collection('markets')
+            .doc(marketId)
+            .set({
+          'grid_cell_width': gridCellWidth,
+          'grid_cell_height': gridCellHeight,
+          'grid_columns': gridColumns,
+          'grid_rows': gridRows,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+        return true;
+      } catch (e) {
+        debugPrint('❌ [GRID CONFIG Firestore] Error: $e');
+      }
+    }
+
     try {
-      final response = await _apiService.dio.put(
+      final dio = _apiService?.dio ?? getIt<ApiService>().dio;
+      final response = await dio.put(
         '/market-manager/grid-config',
         data: {
           'grid_cell_width': gridCellWidth,
@@ -69,8 +207,26 @@ class MarketManagerService {
     required int gridCol,
     int gridFloor = 1,
   }) async {
+    if (_useFirestore) {
+      try {
+        await FirebaseFirestore.instance
+            .collection('stalls')
+            .doc(maGianHang)
+            .update({
+          'grid_row': gridRow,
+          'grid_col': gridCol,
+          'grid_floor': gridFloor,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+        return true;
+      } catch (e) {
+        debugPrint('❌ [STORE POSITION Firestore] Error: $e');
+      }
+    }
+
     try {
-      final response = await _apiService.dio.put(
+      final dio = _apiService?.dio ?? getIt<ApiService>().dio;
+      final response = await dio.put(
         '/market-manager/map/$maGianHang',
         data: {
           'grid_row': gridRow,
@@ -90,8 +246,73 @@ class MarketManagerService {
     int page = 1,
     int limit = 10,
   }) async {
+    if (_useFirestore) {
+      try {
+        final snap = await FirebaseFirestore.instance
+            .collection('stalls')
+            .limit(100)
+            .get();
+        final grouped = <String, List<SellerStallInfo>>{};
+        final ownerInfo = <String, Map<String, dynamic>>{};
+
+        for (final doc in snap.docs) {
+          final d = doc.data();
+          final ownerId = (d['ownerId'] ?? doc.id).toString();
+          ownerInfo.putIfAbsent(ownerId, () => d);
+          grouped.putIfAbsent(ownerId, () => <SellerStallInfo>[]).add(
+                SellerStallInfo(
+                  maGianHang: (d['ma_gian_hang'] ?? doc.id).toString(),
+                  tenGianHang: (d['ten_gian_hang'] ?? '').toString(),
+                  viTri: d['vi_tri']?.toString(),
+                  gridRow: (d['grid_row'] as num?)?.toInt(),
+                  gridCol: (d['grid_col'] as num?)?.toInt(),
+                  gridFloor: (d['grid_floor'] as num?)?.toInt(),
+                ),
+              );
+        }
+
+        final allSellers = grouped.entries.map((entry) {
+          final d = ownerInfo[entry.key]!;
+          final status = (d['tinh_trang'] ?? 'dang_mo_cua').toString();
+          return SellerInfo(
+            maNguoiDung: entry.key,
+            tenNguoiDung: (d['ownerName'] ?? 'Tiểu thương').toString(),
+            sdt: d['so_dien_thoai']?.toString(),
+            diaChi: d['dia_chi']?.toString(),
+            tinhTrang: status != 'dang_mo_cua' && status != 'mo_cua',
+            gianHang: entry.value,
+          );
+        }).toList();
+
+        final start = (page - 1) * limit;
+        final paged = start >= allSellers.length
+            ? <SellerInfo>[]
+            : allSellers.sublist(
+                start,
+                (start + limit > allSellers.length)
+                    ? allSellers.length
+                    : start + limit,
+              );
+        return SellerListResponse(
+          success: true,
+          sellers: paged,
+          pagination: SellerPagination(
+            page: page,
+            limit: limit,
+            total: allSellers.length,
+            totalPages: allSellers.isEmpty
+                ? 1
+                : ((allSellers.length + limit - 1) ~/ limit),
+          ),
+        );
+      } catch (e) {
+        debugPrint('❌ [SELLERS Firestore] Error: $e');
+      }
+    }
+
     try {
-      final response = await _apiService.dio.get(
+      final dio = _apiService?.dio ?? getIt<ApiService>().dio;
+      final response = await dio.get(
         '/market-manager/sellers',
         queryParameters: {'page': page, 'limit': limit},
       );
@@ -116,7 +337,8 @@ class MarketManagerService {
     required String viTri,
   }) async {
     try {
-      final response = await _apiService.dio.post(
+      final dio = _apiService?.dio ?? getIt<ApiService>().dio;
+      final response = await dio.post(
         '/market-manager/sellers',
         data: {
           'ten_dang_nhap': tenDangNhap,

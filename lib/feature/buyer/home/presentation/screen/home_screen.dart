@@ -113,6 +113,8 @@ class _HomeViewState extends State<_HomeView>
                         MarketShowcaseStrip(
                           flashSales: state.flashSales,
                           budgetCombos: state.budgetCombos,
+                          favoriteStalls: state.favoriteStalls,
+                          recentItems: state.recentItems,
                           addingSaleId: state.addingSaleId,
                           addingComboId: state.addingComboId,
                           onAddFlashSale: (item) =>
@@ -122,6 +124,24 @@ class _HomeViewState extends State<_HomeView>
                           onAskAiAboutCombo: (combo) {
                             context.read<HomeCubit>().sendMessage(combo.aiPrompt);
                             _scrollToBottom();
+                          },
+                          onAddRecentItem: (item) async {
+                            final ok = await context
+                                .read<HomeCubit>()
+                                .addRecentItemToCart(item);
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                behavior: SnackBarBehavior.floating,
+                                backgroundColor:
+                                    ok ? AppColors.primaryLight : Colors.red,
+                                content: Text(
+                                  ok
+                                      ? 'Đã mua lại ${item.name}'
+                                      : 'Không thể thêm ${item.name} vào giỏ',
+                                ),
+                              ),
+                            );
                           },
                         ),
                         const SizedBox(height: 8),
@@ -194,6 +214,24 @@ class _HomeViewState extends State<_HomeView>
             ),
           ),
           const SizedBox(width: 8),
+          Material(
+            color: Colors.white.withValues(alpha: 0.2),
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              onTap: () =>
+                  Navigator.pushNamed(context, RouteName.buyerMarketMap),
+              borderRadius: BorderRadius.circular(14),
+              child: const Padding(
+                padding: EdgeInsets.all(9),
+                child: Icon(
+                  Icons.grid_view_rounded,
+                  size: 18,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
           Material(
             color: Colors.white,
             borderRadius: BorderRadius.circular(14),

@@ -4,6 +4,7 @@ String? _resolveSearchImage(String? rawImage) {
   if (rawImage == null || rawImage.isEmpty) return null;
   if (rawImage.startsWith('http://') ||
       rawImage.startsWith('https://') ||
+      rawImage.startsWith('data:image/') ||
       rawImage.startsWith('assets/')) {
     return rawImage;
   }

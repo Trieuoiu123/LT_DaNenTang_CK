@@ -86,6 +86,8 @@ class MapStoreInfo {
   final int? gridFloor;
   final String? hinhAnh;
   final double? danhGiaTb;
+  final String tinhTrang;
+  final String? maCho;
   final StoreOwnerInfo? nguoiDung;
 
   MapStoreInfo({
@@ -97,6 +99,8 @@ class MapStoreInfo {
     this.gridFloor,
     this.hinhAnh,
     this.danhGiaTb,
+    this.tinhTrang = 'dang_mo_cua',
+    this.maCho,
     this.nguoiDung,
   });
 
@@ -110,11 +114,15 @@ class MapStoreInfo {
       gridFloor: json['grid_floor'] as int?,
       hinhAnh: json['hinh_anh'] as String?,
       danhGiaTb: (json['danh_gia_tb'] as num?)?.toDouble(),
+      tinhTrang: (json['tinh_trang'] ?? 'dang_mo_cua').toString(),
+      maCho: json['ma_cho']?.toString(),
       nguoiDung: json['nguoi_dung'] != null
           ? StoreOwnerInfo.fromJson(json['nguoi_dung'] as Map<String, dynamic>)
           : null,
     );
   }
+
+  bool get isOpen => tinhTrang == 'dang_mo_cua' || tinhTrang == 'mo_cua';
 
   /// Kiểm tra gian hàng đã được đặt vị trí trên grid chưa
   bool get hasPosition => gridRow != null && gridCol != null;

@@ -1,19 +1,25 @@
 import 'package:flutter/material.dart';
+import '../../../../../core/config/route_name.dart';
+import '../../../../../core/services/favorite_stall_service.dart';
 import '../../../../../core/theme/app_colors.dart';
 import '../../../../../core/utils/price_formatter.dart';
 import '../../../../../core/widgets/dngo_image.dart';
 import '../../domain/entities/market_deal_entity.dart';
 
-/// Dải hiển thị Flash Sale cuối chợ & Mâm cơm theo ngân sách 1 chạm
+/// Dải hiển thị Flash Sale cuối chợ, Mâm cơm theo ngân sách 1 chạm & Sạp ruột
 /// thiết kế theo phong cách Vibrant & Block-based (`ui-ux-pro-max`).
 class MarketShowcaseStrip extends StatefulWidget {
   final List<FlashSaleItem> flashSales;
   final List<BudgetMealCombo> budgetCombos;
+  final List<FavoriteStallItem> favoriteStalls;
+  final List<MealComboIngredient> recentItems;
   final String? addingSaleId;
   final String? addingComboId;
   final ValueChanged<FlashSaleItem> onAddFlashSale;
   final ValueChanged<BudgetMealCombo> onAddMealCombo;
   final ValueChanged<BudgetMealCombo> onAskAiAboutCombo;
+  final ValueChanged<FavoriteStallItem>? onOpenFavoriteStall;
+  final ValueChanged<MealComboIngredient>? onAddRecentItem;
 
   const MarketShowcaseStrip({
     super.key,
@@ -22,6 +28,10 @@ class MarketShowcaseStrip extends StatefulWidget {
     required this.onAddFlashSale,
     required this.onAddMealCombo,
     required this.onAskAiAboutCombo,
+    this.favoriteStalls = const [],
+    this.recentItems = const [],
+    this.onOpenFavoriteStall,
+    this.onAddRecentItem,
     this.addingSaleId,
     this.addingComboId,
   });
@@ -86,6 +96,17 @@ class _MarketShowcaseStripState extends State<MarketShowcaseStrip> {
                             _isExpanded = true;
                           }),
                         ),
+                        const SizedBox(width: 6),
+                        _SegmentTabButton(
+                          label: 'Sạp ruột',
+                          icon: Icons.favorite_rounded,
+                          isSelected: _selectedTab == 2,
+                          activeColor: const Color(0xFFE11D48),
+                          onTap: () => setState(() {
+                            _selectedTab = 2;
+                            _isExpanded = true;
+                          }),
+                        ),
                       ],
                     ),
                   ),
@@ -137,24 +158,200 @@ class _MarketShowcaseStripState extends State<MarketShowcaseStrip> {
                         );
                       },
                     )
-                  : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(10, 2, 10, 10),
-                      scrollDirection: Axis.horizontal,
-                      itemCount: widget.budgetCombos.length,
-                      separatorBuilder: (_, __) => const SizedBox(width: 10),
-                      itemBuilder: (context, index) {
-                        final combo = widget.budgetCombos[index];
-                        return _BudgetComboMiniCard(
-                          combo: combo,
-                          isAdding: widget.addingComboId == combo.id,
-                          onAddCombo: () => widget.onAddMealCombo(combo),
-                          onAskAi: () => widget.onAskAiAboutCombo(combo),
-                        );
-                      },
-                    ),
+                  : _selectedTab == 1
+                      ? ListView.separated(
+                          padding: const EdgeInsets.fromLTRB(10, 2, 10, 10),
+                          scrollDirection: Axis.horizontal,
+                          itemCount: widget.budgetCombos.length,
+                          separatorBuilder: (_, __) => const SizedBox(width: 10),
+                          itemBuilder: (context, index) {
+                            final combo = widget.budgetCombos[index];
+                            return _BudgetComboMiniCard(
+                              combo: combo,
+                              isAdding: widget.addingComboId == combo.id,
+                              onAddCombo: () => widget.onAddMealCombo(combo),
+                              onAskAi: () => widget.onAskAiAboutCombo(combo),
+                            );
+                          },
+                        )
+                      : _buildFavoritesAndRecentStrip(context),
             ),
         ],
       ),
+    );
+  }
+
+  Widget _buildFavoritesAndRecentStrip(BuildContext context) {
+    if (widget.favoriteStalls.isEmpty && widget.recentItems.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        child: Row(
+          children: [
+            const Icon(Icons.storefront_outlined, color: AppColors.primaryLight),
+            const SizedBox(width: 10),
+            const Expanded(
+              child: Text(
+                'Thả tim gian hàng quen hoặc đặt đơn đầu tiên để hiện Sạp ruột & món hay mua tại đây!',
+                style: TextStyle(fontSize: 12.5, color: Color(0xFF374151)),
+              ),
+            ),
+            const SizedBox(width: 8),
+            TextButton(
+              onPressed: () =>
+                  Navigator.pushNamed(context, RouteName.buyerMarketMap),
+              child: const Text('Xem sơ đồ chợ'),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final totalCount =
+        widget.favoriteStalls.length + widget.recentItems.length;
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(10, 2, 10, 10),
+      scrollDirection: Axis.horizontal,
+      itemCount: totalCount,
+      separatorBuilder: (_, __) => const SizedBox(width: 10),
+      itemBuilder: (context, index) {
+        if (index < widget.favoriteStalls.length) {
+          final stall = widget.favoriteStalls[index];
+          return InkWell(
+            onTap: () {
+              if (widget.onOpenFavoriteStall != null) {
+                widget.onOpenFavoriteStall!(stall);
+              } else {
+                Navigator.pushNamed(context, RouteName.shop,
+                    arguments: stall.stallId);
+              }
+            },
+            borderRadius: BorderRadius.circular(14),
+            child: Container(
+              width: 175,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF1F2),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFFFECDD3)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.favorite, size: 15, color: Color(0xFFE11D48)),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          stall.stallName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF881337),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  Text(
+                    stall.viTri.isNotEmpty ? stall.viTri : 'Sạp ruột của bạn',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 11.5, color: Colors.black54),
+                  ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        stall.isOpen ? 'Đang mở' : 'Tạm nghỉ',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: stall.isOpen
+                              ? AppColors.primaryLight
+                              : Colors.redAccent,
+                        ),
+                      ),
+                      const Text(
+                        'Ghé sạp →',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFFE11D48),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+
+        final recent = widget.recentItems[index - widget.favoriteStalls.length];
+        return Container(
+          width: 175,
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: AppColors.mintSurface,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.mintBorder),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                recent.name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.forestInk,
+                ),
+              ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    PriceFormatter.formatPrice(recent.price),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.primaryLight,
+                    ),
+                  ),
+                  InkWell(
+                    onTap: () => widget.onAddRecentItem?.call(recent),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryLight,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Text(
+                        '+ Mua lại',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 

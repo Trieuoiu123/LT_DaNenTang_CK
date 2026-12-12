@@ -98,7 +98,22 @@ service cloud.firestore {
         && isOptionalString(request.resource.data, 'avatarUrl', 1000);
       allow update: if isAdmin()
         || (isOwner(uid)
-            && changedKeysOnly(['fullName', 'phone', 'address', 'gender', 'avatarUrl', 'stallName', 'marketId', 'updatedAt'])
+            && changedKeysOnly([
+              'fullName',
+              'phone',
+              'address',
+              'gender',
+              'avatarUrl',
+              'stallName',
+              'marketId',
+              'favoriteStallIds',
+              'loyaltyPoints',
+              'bankAccount',
+              'bankName',
+              'weight',
+              'height',
+              'updatedAt'
+            ])
             && (!('fullName' in request.resource.data.diff(resource.data).affectedKeys())
                 || isNonEmptyString(request.resource.data.fullName, 120))
             && isOptionalString(request.resource.data, 'stallName', 120)
@@ -106,7 +121,16 @@ service cloud.firestore {
             && isOptionalString(request.resource.data, 'phone', 30)
             && isOptionalString(request.resource.data, 'address', 300)
             && isOptionalString(request.resource.data, 'gender', 20)
-            && isOptionalString(request.resource.data, 'avatarUrl', 1000));
+            && isOptionalString(request.resource.data, 'avatarUrl', 150000)
+            && isOptionalString(request.resource.data, 'bankAccount', 40)
+            && isOptionalString(request.resource.data, 'bankName', 80)
+            && (!('favoriteStallIds' in request.resource.data.diff(resource.data).affectedKeys())
+                || (request.resource.data.favoriteStallIds is list
+                    && request.resource.data.favoriteStallIds.size() <= 100))
+            && (!('loyaltyPoints' in request.resource.data.diff(resource.data).affectedKeys())
+                || (request.resource.data.loyaltyPoints is int
+                    && request.resource.data.loyaltyPoints >= 0
+                    && request.resource.data.loyaltyPoints <= 1000000)));
       allow delete: if isAdmin();
     }
 
@@ -201,18 +225,28 @@ service cloud.firestore {
           'recipient',
           'timeSlotId',
           'totalAmount',
+          'deliveryFee',
+          'discountAmount',
+          'voucherCode',
+          'deliveryLat',
+          'deliveryLng',
+          'distanceKm',
+          'marketId',
+          'marketName',
+          'vietQrRef',
+          'deliveryMode',
           'items',
           'createdAt',
           'updatedAt'
         ])
         && request.resource.data.buyerId == request.auth.uid
         && request.resource.data.status == 'cho_xac_nhan'
-        && request.resource.data.paymentStatus in ['chua_thanh_toan', 'cho_thanh_toan']
+        && request.resource.data.paymentStatus in ['chua_thanh_toan', 'cho_thanh_toan', 'cho_xac_nhan_ck']
         && request.resource.data.codCollected == false
         && request.resource.data.pickedUpStallIds is list
         && request.resource.data.pickedUpStallIds.size() == 0
         && request.resource.data.totalAmount is number
-        && request.resource.data.totalAmount > 0
+        && request.resource.data.totalAmount >= 0
         && request.resource.data.codAmount is number
         && request.resource.data.codAmount >= 0
         && request.resource.data.codAmount <= request.resource.data.totalAmount
@@ -224,10 +258,15 @@ service cloud.firestore {
             && resource.data.status in ['cho_xac_nhan', 'chua_xac_nhan']
             && request.resource.data.status == 'da_huy'
             && changedKeysOnly(['status', 'updatedAt', 'timeline']))
+        || (isOwner(resource.data.buyerId)
+            && changedKeysOnly(['paymentStatus', 'vietQrRef', 'updatedAt', 'timeline'])
+            && request.resource.data.paymentStatus == 'cho_xac_nhan_ck')
         || (isSeller()
             && request.auth.uid in resource.data.sellerIds
-            && changedKeysOnly(['status', 'updatedAt', 'timeline'])
-            && request.resource.data.status in ['da_xac_nhan', 'dang_chuan_bi', 'da_huy'])
+            && changedKeysOnly(['status', 'paymentStatus', 'updatedAt', 'timeline'])
+            && request.resource.data.status in ['cho_xac_nhan', 'da_xac_nhan', 'dang_chuan_bi', 'da_huy']
+            && (!('paymentStatus' in request.resource.data.diff(resource.data).affectedKeys())
+                || request.resource.data.paymentStatus in ['da_thanh_toan', 'cho_xac_nhan_ck']))
         || (isShipper()
             && resource.data.status in ['cho_xac_nhan', 'da_xac_nhan']
             && (!('shipperId' in resource.data)
@@ -235,7 +274,7 @@ service cloud.firestore {
                 || resource.data.shipperId == '')
             && request.resource.data.shipperId == request.auth.uid
             && request.resource.data.status == 'shipper_da_nhan'
-            && changedKeysOnly(['status', 'shipperId', 'shipperName', 'shipperPhone', 'updatedAt', 'timeline']))
+            && changedKeysOnly(['status', 'shipperId', 'shipperName', 'shipperPhone', 'shipperLocation', 'updatedAt', 'timeline']))
         || (isShipper()
             && resource.data.shipperId == request.auth.uid
             && changedKeysOnly([
@@ -245,6 +284,8 @@ service cloud.firestore {
               'codSettled',
               'paymentStatus',
               'deliveryNote',
+              'shipperLocation',
+              'proofImageUrl',
               'updatedAt',
               'timeline'
             ])
@@ -338,6 +379,38 @@ service cloud.firestore {
       }
     }
 
+    // Flash Sale / Ưu đãi giờ chót của tiểu thương
+    match /deals/{dealId} {
+      allow read: if true;
+      allow create: if isAdmin()
+        || (isSeller() && request.resource.data.sellerId == request.auth.uid);
+      allow update, delete: if isAdmin()
+        || (isSeller() && resource.data.sellerId == request.auth.uid);
+    }
+
+    // Mã giảm giá / Voucher chợ
+    match /vouchers/{voucherId} {
+      allow read: if true;
+      allow create, delete: if isAdmin() || isSeller();
+      allow update: if isAdmin()
+        || isSeller()
+        || (isSignedIn() && changedKeysOnly(['usedCount', 'updatedAt']));
+    }
+
+    // Khiếu nại / Hoàn tiền đồ tươi sống trong 2 giờ
+    match /disputes/{disputeId} {
+      allow read: if isAdmin()
+        || (isSignedIn()
+            && (resource.data.buyerId == request.auth.uid
+                || (isSeller() && request.auth.uid in resource.data.get('sellerIds', []))));
+      allow create: if isSignedIn()
+        && request.resource.data.buyerId == request.auth.uid
+        && request.resource.data.status == 'cho_xu_ly'
+        && isNonEmptyString(request.resource.data.orderId, 120)
+        && isNonEmptyString(request.resource.data.reason, 120);
+      allow update, delete: if isAdmin();
+    }
+
     // Phòng chat giữa người mua và người bán
     match /chat_rooms/{roomId} {
       allow read: if isSignedIn()
@@ -350,7 +423,7 @@ service cloud.firestore {
       allow update: if isSignedIn()
         && request.auth.uid in resource.data.participants
         && request.resource.data.participants == resource.data.participants
-        && changedKeysOnly(['lastMessage', 'updatedAt', 'peerName', 'stallName']);
+        && changedKeysOnly(['lastMessage', 'updatedAt', 'peerName', 'stallName', 'stallId']);
       allow delete: if isAdmin();
       match /messages/{messageId} {
         allow read: if isSignedIn()
@@ -358,7 +431,8 @@ service cloud.firestore {
         allow create: if isSignedIn()
           && request.auth.uid in get(/databases/$(database)/documents/chat_rooms/$(roomId)).data.participants
           && request.resource.data.senderId == request.auth.uid
-          && isNonEmptyString(request.resource.data.text, 4000);
+          && isNonEmptyString(request.resource.data.text, 4000)
+          && isOptionalString(request.resource.data, 'imageUrl', 150000);
         allow update: if false;
         allow delete: if isAdmin();
       }

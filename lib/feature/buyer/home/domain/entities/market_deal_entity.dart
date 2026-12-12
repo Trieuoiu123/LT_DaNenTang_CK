@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 
 /// Món nguyên liệu giảm giá cuối chợ (Flash Sale).
 class FlashSaleItem extends Equatable {
+  final String? dealId;
   final String ingredientId;
   final String stallId;
   final String name;
@@ -12,8 +13,10 @@ class FlashSaleItem extends Equatable {
   final int discountPercent;
   final String unit;
   final int remainingStock;
+  final DateTime? endsAt;
 
   const FlashSaleItem({
+    this.dealId,
     required this.ingredientId,
     required this.stallId,
     required this.name,
@@ -24,10 +27,12 @@ class FlashSaleItem extends Equatable {
     required this.discountPercent,
     required this.unit,
     required this.remainingStock,
+    this.endsAt,
   });
 
   @override
   List<Object?> get props => [
+        dealId,
         ingredientId,
         stallId,
         name,
@@ -38,6 +43,7 @@ class FlashSaleItem extends Equatable {
         discountPercent,
         unit,
         remainingStock,
+        endsAt,
       ];
 }
 

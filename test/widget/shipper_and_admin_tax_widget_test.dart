@@ -58,8 +58,20 @@ class _FakeShipperRepository implements ShipperRepository {
     required String orderId,
     required bool codCollected,
     String note = '',
+    String? proofImageUrl,
   }) async =>
-      _available.first.copyWith(status: 'da_giao', codCollected: codCollected);
+      _available.first.copyWith(
+        status: 'da_giao',
+        codCollected: codCollected,
+        proofImageUrl: proofImageUrl,
+      );
+
+  @override
+  Future<void> updateShipperLocation({
+    required String orderId,
+    required double lat,
+    required double lng,
+  }) async {}
 
   @override
   Future<ShipperOrderEntity> reportDeliveryIssue({

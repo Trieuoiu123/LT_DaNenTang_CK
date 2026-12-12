@@ -285,6 +285,15 @@ class OrderDetailData {
   final String? shipperName;
   final String? shipperPhone;
   final bool codCollected;
+  final String? marketId;
+  final double? shipperLat;
+  final double? shipperLng;
+  final double? deliveryLat;
+  final double? deliveryLng;
+  final String? proofImageUrl;
+  final double deliveryFee;
+  final double discountAmount;
+  final String? voucherCode;
 
   OrderDetailData({
     required this.maDonHang,
@@ -300,6 +309,15 @@ class OrderDetailData {
     this.shipperName,
     this.shipperPhone,
     this.codCollected = false,
+    this.marketId,
+    this.shipperLat,
+    this.shipperLng,
+    this.deliveryLat,
+    this.deliveryLng,
+    this.proofImageUrl,
+    this.deliveryFee = 0,
+    this.discountAmount = 0,
+    this.voucherCode,
   });
 
   OrderDetailData copyWith({
@@ -316,6 +334,15 @@ class OrderDetailData {
     String? shipperName,
     String? shipperPhone,
     bool? codCollected,
+    String? marketId,
+    double? shipperLat,
+    double? shipperLng,
+    double? deliveryLat,
+    double? deliveryLng,
+    String? proofImageUrl,
+    double? deliveryFee,
+    double? discountAmount,
+    String? voucherCode,
   }) {
     return OrderDetailData(
       maDonHang: maDonHang ?? this.maDonHang,
@@ -331,6 +358,15 @@ class OrderDetailData {
       shipperName: shipperName ?? this.shipperName,
       shipperPhone: shipperPhone ?? this.shipperPhone,
       codCollected: codCollected ?? this.codCollected,
+      marketId: marketId ?? this.marketId,
+      shipperLat: shipperLat ?? this.shipperLat,
+      shipperLng: shipperLng ?? this.shipperLng,
+      deliveryLat: deliveryLat ?? this.deliveryLat,
+      deliveryLng: deliveryLng ?? this.deliveryLng,
+      proofImageUrl: proofImageUrl ?? this.proofImageUrl,
+      deliveryFee: deliveryFee ?? this.deliveryFee,
+      discountAmount: discountAmount ?? this.discountAmount,
+      voucherCode: voucherCode ?? this.voucherCode,
     );
   }
 

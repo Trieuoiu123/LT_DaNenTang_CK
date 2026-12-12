@@ -203,6 +203,15 @@ class OrderDetailEntity {
   final String? paymentStatus;
   final double codAmount;
   final bool codCollected;
+  final String? marketId;
+  final double? shipperLat;
+  final double? shipperLng;
+  final double? deliveryLat;
+  final double? deliveryLng;
+  final String? proofImageUrl;
+  final double deliveryFee;
+  final double discountAmount;
+  final String? voucherCode;
   final DateTime? createdAt;
 
   const OrderDetailEntity({
@@ -219,6 +228,15 @@ class OrderDetailEntity {
     this.paymentStatus,
     this.codAmount = 0,
     this.codCollected = false,
+    this.marketId,
+    this.shipperLat,
+    this.shipperLng,
+    this.deliveryLat,
+    this.deliveryLng,
+    this.proofImageUrl,
+    this.deliveryFee = 0,
+    this.discountAmount = 0,
+    this.voucherCode,
     this.createdAt,
   });
 }

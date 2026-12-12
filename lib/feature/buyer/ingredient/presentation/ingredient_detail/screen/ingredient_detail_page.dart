@@ -971,7 +971,25 @@ class _IngredientDetailView extends StatelessWidget {
             children: [
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTap: () => Navigator.pushNamed(context, '/chat'),
+                onTap: () {
+                  final seller = state.selectedSeller;
+                  Navigator.pushNamed(
+                    context,
+                    '/chat',
+                    arguments: seller != null
+                        ? {
+                            'stallId': seller.maGianHang,
+                            'stallName': seller.tenGianHang,
+                            'productCard': {
+                              'ingredientId': state.maNguyenLieu,
+                              'name': state.ingredientName,
+                              'price': '${state.price}đ',
+                              'imageUrl': state.ingredientImage,
+                            },
+                          }
+                        : null,
+                  );
+                },
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [

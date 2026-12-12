@@ -20,6 +20,13 @@ abstract interface class ShipperRepository {
     required String orderId,
     required bool codCollected,
     String note = '',
+    String? proofImageUrl,
+  });
+
+  Future<void> updateShipperLocation({
+    required String orderId,
+    required double lat,
+    required double lng,
   });
 
   Future<ShipperOrderEntity> reportDeliveryIssue({

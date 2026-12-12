@@ -10,9 +10,18 @@ abstract interface class ChatRepository {
 
   Stream<List<ChatMessageEntity>> watchMessages(String roomId);
 
+  Future<ChatRoomEntity> openOrCreateStallRoom({
+    required String stallId,
+    required String stallName,
+    String? sellerUid,
+    Map<String, dynamic>? initialProductCard,
+  });
+
   Future<void> sendMessage({
     required String roomId,
     required String senderId,
     required String text,
+    String? imageUrl,
+    Map<String, dynamic>? productCard,
   });
 }

@@ -41,11 +41,15 @@ class SendChatMessageParams {
   final String roomId;
   final String senderId;
   final String text;
+  final String? imageUrl;
+  final Map<String, dynamic>? productCard;
 
   const SendChatMessageParams({
     required this.roomId,
     required this.senderId,
     required this.text,
+    this.imageUrl,
+    this.productCard,
   });
 }
 
@@ -59,6 +63,8 @@ class SendChatMessageUseCase {
       roomId: params.roomId,
       senderId: params.senderId,
       text: params.text,
+      imageUrl: params.imageUrl,
+      productCard: params.productCard,
     );
   }
 }

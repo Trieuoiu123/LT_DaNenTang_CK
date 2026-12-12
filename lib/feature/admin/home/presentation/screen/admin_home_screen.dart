@@ -601,6 +601,15 @@ class AdminHomeView extends StatelessWidget {
           const SizedBox(height: 14),
           _buildUtilityItem(
             context,
+            icon: Icons.report_problem_outlined,
+            label: 'Khiếu nại & Hoàn tiền',
+            onTap: () {
+              AppRouter.navigateTo(context, RouteName.adminDisputes);
+            },
+          ),
+          const SizedBox(height: 14),
+          _buildUtilityItem(
+            context,
             icon: Icons.person_outline,
             label: 'Quản lý Tài khoản Cá nhân',
             onTap: () {

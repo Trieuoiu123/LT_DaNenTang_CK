@@ -21,6 +21,8 @@ class ChatMessageEntity {
   final String roomId;
   final String senderId;
   final String text;
+  final String? imageUrl;
+  final Map<String, dynamic>? productCard;
   final DateTime? createdAt;
   final bool isPendingSync;
 
@@ -29,6 +31,8 @@ class ChatMessageEntity {
     required this.roomId,
     required this.senderId,
     required this.text,
+    this.imageUrl,
+    this.productCard,
     this.createdAt,
     this.isPendingSync = false,
   });

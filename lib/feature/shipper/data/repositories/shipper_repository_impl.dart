@@ -210,10 +210,37 @@ class ShipperRepositoryImpl implements ShipperRepository {
   }
 
   @override
+  Future<void> updateShipperLocation({
+    required String orderId,
+    required double lat,
+    required double lng,
+  }) async {
+    final online = await _connectivityService.isOnline;
+    if (_useFirebase && online) {
+      try {
+        await _firebaseDataSource!.updateShipperLocation(
+          orderId: orderId,
+          lat: lat,
+          lng: lng,
+        );
+      } catch (_) {}
+    }
+
+    final active = await getMyActiveOrders();
+    final idx = active.indexWhere((o) => o.orderId == orderId);
+    if (idx >= 0) {
+      final updated = active[idx].copyWith(shipperLat: lat, shipperLng: lng);
+      final next = [...active]..[idx] = updated;
+      await _saveOrderList(_cacheActiveKey, next);
+    }
+  }
+
+  @override
   Future<ShipperOrderEntity> completeDelivery({
     required String orderId,
     required bool codCollected,
     String note = '',
+    String? proofImageUrl,
   }) async {
     final online = await _connectivityService.isOnline;
     if (_useFirebase && online) {
@@ -222,6 +249,7 @@ class ShipperRepositoryImpl implements ShipperRepository {
           orderId: orderId,
           codCollected: codCollected,
           note: note,
+          proofImageUrl: proofImageUrl,
         );
       } catch (_) {}
     }
@@ -234,6 +262,7 @@ class ShipperRepositoryImpl implements ShipperRepository {
       status: 'da_giao',
       codCollected: codCollected,
       deliveryNote: note,
+      proofImageUrl: proofImageUrl,
       timeline: [
         ...current.timeline,
         OrderTimelineEventEntity(

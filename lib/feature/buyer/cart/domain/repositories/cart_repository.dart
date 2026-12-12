@@ -32,5 +32,14 @@ abstract interface class CartRepository {
     String? deliveryAddress,
     Map<String, dynamic>? recipient,
     String? timeSlotId,
+    double deliveryFee = 0,
+    double discountAmount = 0,
+    String? voucherCode,
+    double? deliveryLat,
+    double? deliveryLng,
+    double? distanceKm,
+    String? marketId,
+    String? marketName,
+    String? deliveryMode,
   });
 }

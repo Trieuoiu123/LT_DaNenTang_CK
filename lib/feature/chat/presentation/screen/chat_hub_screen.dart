@@ -1,17 +1,40 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../../../core/dependency/injection.dart';
+import '../../../../core/services/cloud_image_upload_service.dart';
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/smart_image.dart';
 import '../cubit/chat_hub_cubit.dart';
 import '../cubit/chat_hub_state.dart';
 
 /// Màn hình nhắn tin realtime giữa Người mua và Người bán thông qua Clean Architecture (`ChatHubCubit`).
 class ChatHubScreen extends StatelessWidget {
-  const ChatHubScreen({super.key});
+  final Map<String, dynamic>? initialArgs;
+
+  const ChatHubScreen({super.key, this.initialArgs});
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider<ChatHubCubit>(
-      create: (_) => getIt<ChatHubCubit>()..initialize(),
+      create: (_) {
+        final cubit = getIt<ChatHubCubit>()..initialize();
+        final stallId = initialArgs?['stallId']?.toString() ?? '';
+        final stallName =
+            initialArgs?['stallName']?.toString() ?? 'Gian hàng DNGO';
+        if (stallId.isNotEmpty) {
+          cubit.openStallConversation(
+            stallId: stallId,
+            stallName: stallName,
+            sellerUid: initialArgs?['sellerUid']?.toString(),
+            initialProductCard: initialArgs?['productCard'] is Map
+                ? Map<String, dynamic>.from(
+                    initialArgs!['productCard'] as Map)
+                : null,
+          );
+        }
+        return cubit;
+      },
       child: const ChatHubView(),
     );
   }
@@ -26,6 +49,37 @@ class ChatHubView extends StatefulWidget {
 
 class _ChatHubViewState extends State<ChatHubView> {
   final TextEditingController _messageController = TextEditingController();
+  bool _isUploadingImage = false;
+
+  static const List<String> _quickReplies = [
+    'Đồ hôm nay mới về tươi không ạ?',
+    'Sạp giúp mình làm sạch & chia túi nhé!',
+    'Đơn mình đang được chuẩn bị tới đâu rồi?',
+    'Sạp đang cân hàng và đóng gói cho bạn ngay!',
+  ];
+
+  Future<void> _pickAndSendImage(BuildContext context) async {
+    if (_isUploadingImage) return;
+    final cubit = context.read<ChatHubCubit>();
+    final picked = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 70,
+      maxWidth: 960,
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _isUploadingImage = true);
+    try {
+      final uploader = isDependencyRegistered<CloudImageUploadService>()
+          ? getIt<CloudImageUploadService>()
+          : CloudImageUploadService();
+      final url = await uploader.uploadSingleImage(picked, folder: 'dngo_chat');
+      if (url != null && url.isNotEmpty && mounted) {
+        await cubit.sendMessage('[Hình ảnh thực tế]', imageUrl: url);
+      }
+    } finally {
+      if (mounted) setState(() => _isUploadingImage = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -155,12 +209,46 @@ class _ChatHubViewState extends State<ChatHubView> {
           Expanded(
             child: _buildMessagesList(state, currentUid),
           ),
+          SizedBox(
+            height: 40,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              itemCount: _quickReplies.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 6),
+              itemBuilder: (context, idx) => ActionChip(
+                label: Text(
+                  _quickReplies[idx],
+                  style: const TextStyle(fontSize: 11.5),
+                ),
+                backgroundColor: AppColors.mintSurface,
+                side: const BorderSide(color: AppColors.mintBorder),
+                onPressed: () =>
+                    context.read<ChatHubCubit>().sendMessage(_quickReplies[idx]),
+              ),
+            ),
+          ),
           SafeArea(
             top: false,
             child: Padding(
               padding: const EdgeInsets.all(8),
               child: Row(
                 children: [
+                  IconButton(
+                    onPressed:
+                        _isUploadingImage ? null : () => _pickAndSendImage(context),
+                    icon: _isUploadingImage
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(
+                            Icons.add_photo_alternate_outlined,
+                            color: AppColors.primaryLight,
+                          ),
+                    tooltip: 'Gửi ảnh thực tế',
+                  ),
                   Expanded(
                     child: TextField(
                       controller: _messageController,
@@ -218,9 +306,68 @@ class _ChatHubViewState extends State<ChatHubView> {
               borderRadius: BorderRadius.circular(12),
             ),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
+              crossAxisAlignment:
+                  isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (msg.productCard != null) ...[
+                  Container(
+                    width: 210,
+                    margin: const EdgeInsets.only(bottom: 6),
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppColors.mintBorder),
+                    ),
+                    child: Row(
+                      children: [
+                        SmartImage(
+                          source: msg.productCard!['imageUrl']?.toString(),
+                          width: 40,
+                          height: 40,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                (msg.productCard!['name'] ?? '').toString(),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.forestInk,
+                                ),
+                              ),
+                              if (msg.productCard!['price'] != null)
+                                Text(
+                                  msg.productCard!['price'].toString(),
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.accentOrange,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                if (msg.imageUrl != null && msg.imageUrl!.isNotEmpty) ...[
+                  SmartImage(
+                    source: msg.imageUrl,
+                    width: 190,
+                    height: 150,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  const SizedBox(height: 6),
+                ],
                 Text(
                   msg.text,
                   style: TextStyle(

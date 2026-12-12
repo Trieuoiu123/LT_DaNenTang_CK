@@ -106,13 +106,34 @@ class ChatRepositoryImpl implements ChatRepository {
   }
 
   @override
+  Future<ChatRoomEntity> openOrCreateStallRoom({
+    required String stallId,
+    required String stallName,
+    String? sellerUid,
+    Map<String, dynamic>? initialProductCard,
+  }) async {
+    if (!isBackendReady) {
+      throw Exception('Chat cần kết nối Firebase để mở phòng với gian hàng.');
+    }
+    return _firebaseDataSource!.openOrCreateStallRoom(
+      stallId: stallId,
+      stallName: stallName,
+      sellerUid: sellerUid,
+      initialProductCard: initialProductCard,
+    );
+  }
+
+  @override
   Future<void> sendMessage({
     required String roomId,
     required String senderId,
     required String text,
+    String? imageUrl,
+    Map<String, dynamic>? productCard,
   }) async {
     final trimmed = text.trim();
-    if (trimmed.isEmpty) return;
+    if (trimmed.isEmpty && (imageUrl == null || imageUrl.isEmpty)) return;
+    final effectiveText = trimmed.isNotEmpty ? trimmed : '[Hình ảnh]';
 
     final online = await _connectivityService.isOnline;
     if (!online || !isBackendReady) {
@@ -124,7 +145,9 @@ class ChatRepositoryImpl implements ChatRepository {
           id: pendingId,
           roomId: roomId,
           senderId: senderId,
-          text: trimmed,
+          text: effectiveText,
+          imageUrl: imageUrl,
+          productCard: productCard,
           createdAt: DateTime.now(),
           isPendingSync: true,
         ),
@@ -137,7 +160,7 @@ class ChatRepositoryImpl implements ChatRepository {
         payload: {
           'roomId': roomId,
           'senderId': senderId,
-          'text': trimmed,
+          'text': effectiveText,
         },
       );
       await _syncManager?.refreshPendingCount(isOnlineOverride: online);
@@ -147,7 +170,9 @@ class ChatRepositoryImpl implements ChatRepository {
     await _firebaseDataSource!.sendMessage(
       roomId: roomId,
       senderId: senderId,
-      text: trimmed,
+      text: effectiveText,
+      imageUrl: imageUrl,
+      productCard: productCard,
     );
   }
 
@@ -201,6 +226,8 @@ class ChatRepositoryImpl implements ChatRepository {
                   'roomId': m.roomId,
                   'senderId': m.senderId,
                   'text': m.text,
+                  if (m.imageUrl != null) 'imageUrl': m.imageUrl,
+                  if (m.productCard != null) 'productCard': m.productCard,
                   'createdAt': m.createdAt?.toIso8601String(),
                   'isPendingSync': m.isPendingSync,
                 })
@@ -219,6 +246,10 @@ class ChatRepositoryImpl implements ChatRepository {
         roomId: (m['roomId'] ?? roomId).toString(),
         senderId: (m['senderId'] ?? '').toString(),
         text: (m['text'] ?? '').toString(),
+        imageUrl: m['imageUrl']?.toString(),
+        productCard: m['productCard'] is Map
+            ? Map<String, dynamic>.from(m['productCard'] as Map)
+            : null,
         createdAt: DateTime.tryParse(m['createdAt']?.toString() ?? ''),
         isPendingSync: m['isPendingSync'] == true,
       );

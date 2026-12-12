@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 
 import '../../../../../core/models/llm_chat_models.dart';
+import '../../../../../core/services/favorite_stall_service.dart';
 import '../../domain/entities/market_deal_entity.dart';
 
 /// State cho Home Screen
@@ -16,6 +17,8 @@ class HomeState extends Equatable {
   final List<LlmChatHistoryItem> history;
   final List<FlashSaleItem> flashSales;
   final List<BudgetMealCombo> budgetCombos;
+  final List<FavoriteStallItem> favoriteStalls;
+  final List<MealComboIngredient> recentItems;
   final String? addingComboId;
   final String? addingSaleId;
 
@@ -31,6 +34,8 @@ class HomeState extends Equatable {
     this.history = const [],
     this.flashSales = const [],
     this.budgetCombos = const [],
+    this.favoriteStalls = const [],
+    this.recentItems = const [],
     this.addingComboId,
     this.addingSaleId,
   });
@@ -47,6 +52,8 @@ class HomeState extends Equatable {
     List<LlmChatHistoryItem>? history,
     List<FlashSaleItem>? flashSales,
     List<BudgetMealCombo>? budgetCombos,
+    List<FavoriteStallItem>? favoriteStalls,
+    List<MealComboIngredient>? recentItems,
     String? addingComboId,
     bool clearAddingComboId = false,
     String? addingSaleId,
@@ -64,6 +71,8 @@ class HomeState extends Equatable {
       history: history ?? this.history,
       flashSales: flashSales ?? this.flashSales,
       budgetCombos: budgetCombos ?? this.budgetCombos,
+      favoriteStalls: favoriteStalls ?? this.favoriteStalls,
+      recentItems: recentItems ?? this.recentItems,
       addingComboId:
           clearAddingComboId ? null : (addingComboId ?? this.addingComboId),
       addingSaleId:
@@ -84,6 +93,8 @@ class HomeState extends Equatable {
         history,
         flashSales,
         budgetCombos,
+        favoriteStalls,
+        recentItems,
         addingComboId,
         addingSaleId,
       ];

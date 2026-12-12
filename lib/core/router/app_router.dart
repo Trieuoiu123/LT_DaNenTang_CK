@@ -13,6 +13,8 @@ import '../../feature/seller/main/presentation/screen/seller_main_screen.dart';
 import '../../feature/seller/order/presentation/screen/order_screen.dart';
 import '../../feature/seller/revenue/presentation/screen/revenue_screen.dart';
 import '../../feature/admin/approval/presentation/screen/account_approval_screen.dart';
+import '../../feature/admin/dispute/presentation/screen/admin_dispute_screen.dart';
+import '../../feature/buyer/market_map/presentation/screen/buyer_market_map_screen.dart';
 import '../../feature/admin/home/presentation/screen/admin_home_screen.dart';
 import '../../feature/admin/map/presentation/screen/admin_map_screen.dart';
 import '../../feature/admin/map/update/presentation/screen/update_stall_screen.dart';
@@ -134,7 +136,16 @@ class AppRouter {
         return _buildRoute(settings, const SearchScreen());
 
       case RouteName.chat:
-        return _buildRoute(settings, const ChatHubScreen());
+        final args = settings.arguments is Map<String, dynamic>
+            ? settings.arguments as Map<String, dynamic>
+            : null;
+        return _buildRoute(settings, ChatHubScreen(initialArgs: args));
+
+      case RouteName.buyerMarketMap:
+        return _buildRoute(settings, const BuyerMarketMapScreen());
+
+      case RouteName.adminDisputes:
+        return _buildRoute(settings, const AdminDisputeScreen());
 
       case RouteName.aiScanner:
         return _buildRoute(settings, const AiScannerScreen());
