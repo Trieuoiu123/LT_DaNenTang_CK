@@ -50,11 +50,15 @@ class _MarketShowcaseStripState extends State<MarketShowcaseStrip> {
       return const SizedBox.shrink();
     }
 
+    final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: cs.surfaceContainerLowest,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.mintBorder),
+        border: Border.all(
+          color: isDark ? cs.outlineVariant : AppColors.mintBorder,
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.05),

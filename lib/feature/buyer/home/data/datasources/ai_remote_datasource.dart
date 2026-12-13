@@ -208,7 +208,9 @@ class AiRemoteDataSource {
           sessionId: sessionId,
           history: history,
         );
-        yield* _emitProgressiveReply(reply);
+        await for (final event in _emitProgressiveReply(reply)) {
+          yield event;
+        }
         return;
       }
 
@@ -217,11 +219,13 @@ class AiRemoteDataSource {
               _firebaseAiRunner != null ||
               FirebaseBootstrap.isInitialized)) {
         try {
-          yield* _streamViaFirebaseAiLogic(
+          await for (final event in _streamViaFirebaseAiLogic(
             message: message,
             sessionId: sessionId,
             history: history,
-          );
+          )) {
+            yield event;
+          }
           return;
         } catch (e) {
           AppLogger.warning(
@@ -239,7 +243,9 @@ class AiRemoteDataSource {
             sessionId: sessionId,
             history: history,
           );
-          yield* _emitProgressiveReply(reply);
+          await for (final event in _emitProgressiveReply(reply)) {
+            yield event;
+          }
           return;
         } catch (e) {
           AppLogger.warning('⚠️ [AI] Gemini direct stream fallback: $e');
@@ -251,7 +257,9 @@ class AiRemoteDataSource {
         sessionId: sessionId,
         history: history,
       );
-      yield* _emitProgressiveReply(fallbackReply);
+      await for (final event in _emitProgressiveReply(fallbackReply)) {
+        yield event;
+      }
     } on DioException catch (e) {
       throw _mapDioError(e);
     }

@@ -32,6 +32,12 @@ void main() {
         'https://example.com/a.png',
       );
       expect(
+        CatalogImageResolver.resolveImagePath(
+          'data:image/png;base64,iVBORw0KGgo=',
+        ),
+        'data:image/png;base64,iVBORw0KGgo=',
+      );
+      expect(
         CatalogImageResolver.resolveImagePath('/uploads/fish.png'),
         '${AppConfig.imageBaseUrl}/uploads/fish.png',
       );

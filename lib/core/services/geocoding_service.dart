@@ -2,12 +2,11 @@ import 'dart:math' as math;
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:latlong2/latlong.dart';
-import '../dependency/injection.dart';
 import 'api_service.dart';
 
 /// Tile bản đồ CartoDB Voyager hiện đại, rõ nét tên đường Việt Nam (miễn phí).
 const String kCartoVoyagerTileUrl =
-    'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png';
+    'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png';
 const List<String> kCartoTileSubdomains = ['a', 'b', 'c', 'd'];
 const String kMapUserAgentPackage = 'com.dngo.market';
 
@@ -42,15 +41,13 @@ class GeocodingService {
       'https://router.project-osrm.org/route/v1/driving';
   static const String _goongApiKey = String.fromEnvironment('GOONG_API_KEY');
 
-  final ApiService? _apiService;
-  final Dio? _dioOverride;
+  final Dio _dio;
 
+  // Dùng Dio sạch (không gắn NetworkInterceptor Authorization) cho các API bản đồ công khai
+  // để tránh lỗi CORS preflight với header `authorization` trên Flutter Web.
+  // ignore: avoid_unused_constructor_parameters
   GeocodingService({ApiService? apiService, Dio? dio})
-      : _apiService = apiService ??
-            (isDependencyRegistered<ApiService>() ? getIt<ApiService>() : null),
-        _dioOverride = dio;
-
-  Dio get _dio => _dioOverride ?? _apiService?.dio ?? Dio();
+      : _dio = dio ?? Dio();
 
   /// Tính khoảng cách đường chim bay (km) giữa 2 tọa độ bằng latlong2.
   static double calculateDistanceKm(

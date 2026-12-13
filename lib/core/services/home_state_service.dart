@@ -1,3 +1,4 @@
+import 'dart:async';
 import '../../feature/buyer/home/presentation/cubit/home_cubit.dart';
 
 /// Service để quản lý global state của Home
@@ -16,10 +17,17 @@ class HomeStateService {
     return _homeCubit;
   }
 
-  /// Reset HomeCubit (khi logout)
+  /// Reset HomeCubit (khi logout) — đóng ở microtask sau để tránh lỗi với frame đang chuyển route.
   static void reset() {
-    _homeCubit?.close();
+    final old = _homeCubit;
     _homeCubit = null;
+    if (old != null && !old.isClosed) {
+      unawaited(Future<void>.microtask(() async {
+        if (!old.isClosed) {
+          await old.close();
+        }
+      }));
+    }
   }
 
   /// Kiểm tra xem HomeCubit đã được khởi tạo chưa

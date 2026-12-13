@@ -102,9 +102,22 @@ class _HomeViewState extends State<_HomeView>
     return Scaffold(
       backgroundColor: isDark ? cs.surface : AppColors.mintSurface,
       body: BlocConsumer<HomeCubit, HomeState>(
-        listenWhen: (prev, curr) =>
-            prev.chatMessages.length != curr.chatMessages.length ||
-            prev.isTyping != curr.isTyping,
+        listenWhen: (prev, curr) {
+          if (prev.chatMessages.length != curr.chatMessages.length ||
+              prev.isTyping != curr.isTyping) {
+            return true;
+          }
+          if (prev.chatMessages.isEmpty || curr.chatMessages.isEmpty) {
+            return false;
+          }
+          final prevLast = prev.chatMessages.last;
+          final currLast = curr.chatMessages.last;
+          return prevLast.message != currLast.message ||
+              (prevLast.monAnSuggestions?.length ?? 0) !=
+                  (currLast.monAnSuggestions?.length ?? 0) ||
+              (prevLast.nguyenLieuSuggestions?.length ?? 0) !=
+                  (currLast.nguyenLieuSuggestions?.length ?? 0);
+        },
         listener: (context, state) => _scrollToBottom(),
         builder: (context, state) {
           return SafeArea(

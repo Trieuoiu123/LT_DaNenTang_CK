@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../../../core/utils/platform_image_source.dart';
 import '../../../../../core/widgets/buyer_loading.dart';
+import '../../../../../core/widgets/smart_image.dart';
 import '../../../../../core/widgets/theme_mode_selector.dart';
 import '../../../../../core/config/route_name.dart';
 import '../cubit/user_cubit.dart';
@@ -160,16 +161,13 @@ class _SellerUserView extends StatelessWidget {
                     ],
                   ),
                   child: ClipOval(
-                    child: info.avatarUrl.startsWith('http')
-                        ? Image.network(info.avatarUrl, fit: BoxFit.cover)
-                        : Image.asset(
-                            info.avatarUrl, 
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) => Container(
-                              color: Colors.grey[300],
-                              child: const Icon(Icons.store, color: Colors.white, size: 40),
-                            ),
-                          ),
+                    child: SmartImage(
+                      source: info.avatarUrl,
+                      width: 80,
+                      height: 80,
+                      fit: BoxFit.cover,
+                      fallbackIcon: Icons.store,
+                    ),
                   ),
                 ),
               ),

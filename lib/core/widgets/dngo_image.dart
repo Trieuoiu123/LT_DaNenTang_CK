@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../utils/catalog_image_resolver.dart';
 
@@ -29,6 +30,24 @@ class DngoImage extends StatelessWidget {
 
     if (resolved.isEmpty) {
       child = _buildFallback();
+    } else if (resolved.startsWith('data:image/')) {
+      final commaIdx = resolved.indexOf(',');
+      if (commaIdx > 0 && commaIdx + 1 < resolved.length) {
+        try {
+          final bytes = base64Decode(resolved.substring(commaIdx + 1));
+          child = Image.memory(
+            bytes,
+            width: width,
+            height: height,
+            fit: fit,
+            errorBuilder: (context, error, stackTrace) => _buildFallback(),
+          );
+        } catch (_) {
+          child = _buildFallback();
+        }
+      } else {
+        child = _buildFallback();
+      }
     } else if (resolved.startsWith('http://') ||
         resolved.startsWith('https://')) {
       child = Image.network(

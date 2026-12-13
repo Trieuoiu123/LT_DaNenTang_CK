@@ -562,15 +562,17 @@ class _UserView extends StatelessWidget {
           ),
           TextButton(
             onPressed: () async {
+              final userCubit = context.read<UserCubit>();
+              final navigator = Navigator.of(context);
               // Đóng dialog trước
               Navigator.pop(dialogContext);
-              
+
               // Gọi logout từ cubit
-              await context.read<UserCubit>().logout();
-              
+              await userCubit.logout();
+
               // Navigate về màn hình login
-              if (context.mounted) {
-                Navigator.of(context).pushNamedAndRemoveUntil(
+              if (navigator.mounted) {
+                navigator.pushNamedAndRemoveUntil(
                   '/login',
                   (route) => false,
                 );

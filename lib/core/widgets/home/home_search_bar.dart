@@ -16,6 +16,7 @@ class HomeSearchBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Row(
       children: [
         Expanded(
@@ -23,40 +24,43 @@ class HomeSearchBar extends StatelessWidget {
             height: 56,
             padding: const EdgeInsets.symmetric(horizontal: 16),
             decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.all(Radius.circular(8)),
+              color: cs.surfaceContainerLowest,
+              borderRadius: const BorderRadius.all(Radius.circular(8)),
+              border: Border.all(
+                color: cs.outlineVariant.withValues(alpha: 0.6),
+              ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.1),
+                  color: Colors.black.withValues(alpha: 0.08),
                   blurRadius: 4,
                   offset: const Offset(0, 2),
                 ),
-              ]
+              ],
             ),
             child: TextField(
               controller: controller,
               onChanged: onChanged,
               onSubmitted: (_) => onSubmitted(),
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: 'Inter',
                 fontSize: 16,
-                color: Colors.black,
+                color: cs.onSurface,
               ),
-              decoration:  InputDecoration(
+              decoration: InputDecoration(
                 hintText: 'Nhập câu hỏi ...',
                 hintStyle: TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 16,
-                  color: Color.fromARGB(255, 149, 148, 148),
+                  color: cs.onSurfaceVariant,
                 ),
                 border: InputBorder.none,
-    enabledBorder: InputBorder.none,
-    focusedBorder: InputBorder.none,
-    errorBorder: InputBorder.none,
-    disabledBorder: InputBorder.none,
-    focusedErrorBorder: InputBorder.none,
-    filled: true,
-fillColor: const Color.fromARGB(255, 255, 255, 255),
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                errorBorder: InputBorder.none,
+                disabledBorder: InputBorder.none,
+                focusedErrorBorder: InputBorder.none,
+                filled: true,
+                fillColor: cs.surfaceContainerLowest,
               ),
             ),
           ),

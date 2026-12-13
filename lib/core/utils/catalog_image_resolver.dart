@@ -36,6 +36,7 @@ class CatalogImageResolver {
     }
     if (raw.startsWith('http://') ||
         raw.startsWith('https://') ||
+        raw.startsWith('data:image/') ||
         raw.startsWith('assets/')) {
       return raw;
     }

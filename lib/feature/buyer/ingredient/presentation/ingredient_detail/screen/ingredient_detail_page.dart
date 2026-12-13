@@ -177,9 +177,12 @@ class _IngredientDetailView extends StatelessWidget {
 
   Widget _buildProductImage(IngredientDetailState state) {
     final imagePath = state.ingredientImage;
-    // Đảm bảo imagePath là URL tuyệt đối nếu không bắt đầu bằng assets
+    // Đảm bảo imagePath là URL tuyệt đối nếu không bắt đầu bằng http/data:image/assets
     String finalPath = imagePath;
-    if (imagePath.isNotEmpty && !imagePath.startsWith('http') && !imagePath.startsWith('assets')) {
+    if (imagePath.isNotEmpty &&
+        !imagePath.startsWith('http') &&
+        !imagePath.startsWith('data:image/') &&
+        !imagePath.startsWith('assets')) {
       finalPath = '${AppConfig.imageBaseUrl}${imagePath.startsWith('/') ? '' : '/'}$imagePath';
     }
 

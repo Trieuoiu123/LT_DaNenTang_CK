@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:dngo/core/models/llm_chat_models.dart';
 import 'package:dngo/core/offline/connectivity_service.dart';
 import 'package:dngo/core/offline/local_database_service.dart';
 import 'package:dngo/core/services/llm_chatbot_service.dart';
@@ -110,6 +111,44 @@ void main() {
       expect(cached[1].content, 'Xin chào từ DNGO AI!');
 
       await localDb.close();
+    });
+
+    test('sendMessageStream tự fallback sang LlmChatbotService khi stream Firebase AI lỗi 401 bất đồng bộ',
+        () async {
+      final mockFallback = _MockLlmChatbotService();
+      when(() => mockFallback.sendMessage(
+            message: any(named: 'message'),
+            sessionId: any(named: 'sessionId'),
+            history: any(named: 'history'),
+          )).thenAnswer(
+        (_) async => const LlmChatResponse(
+          reply: 'Chào bạn! Đây là gợi ý bữa tối 150k từ Firestore Smart Engine.',
+          sessionId: 'fallback_stream_1',
+          responseType: 'suggestions',
+        ),
+      );
+
+      final dataSource = AiRemoteDataSource(
+        fallbackService: mockFallback,
+        fallbackChunkDelay: Duration.zero,
+        firebaseAiStreamRunner: ({
+          required systemPrompt,
+          required history,
+          required message,
+        }) async* {
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+          throw Exception('401 Firebase App Check token is invalid');
+        },
+      );
+
+      final events = await dataSource
+          .sendMessageStream(message: 'Bữa tối 150k cho 4 người')
+          .toList();
+
+      expect(events, isNotEmpty);
+      expect(events.last.isDone, isTrue);
+      expect(events.last.finalReply?.sessionId, 'fallback_stream_1');
+      expect(events.last.accumulatedText, contains('Firestore Smart Engine'));
     });
   });
 
